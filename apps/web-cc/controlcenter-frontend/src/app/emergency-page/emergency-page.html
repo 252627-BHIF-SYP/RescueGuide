@@ -71,13 +71,45 @@
   </header>
 
   <!-- 2-COLUMN MAIN LAYOUT: Live-Video (~28%) + Workspace (~72%) -->
-  <main class="content-2col">
-    <!-- LINKER BEREICH: Konstantes Live-Video (~28% Breite, 9:16 Portrait) -->
-    <aside class="video-column">
+  <main class="content-2col" [class.video-popped-out]="isVideoPoppedOut()">
+    <!-- LINKER BEREICH: Konstantes Live-Video -->
+    <aside
+      class="video-column"
+      [class.is-landscape]="videoOrientation() === 'landscape'"
+      [class.is-collapsed]="isVideoPoppedOut()"
+      [attr.inert]="isVideoPoppedOut() ? '' : null"
+    >
       <div class="video-container">
-        <app-video-call></app-video-call>
+        <app-video-call
+          (orientationChange)="onVideoOrientationChange($event)"
+          (popoutChange)="onVideoPopoutChange($event)"
+        ></app-video-call>
       </div>
     </aside>
+
+    @if (isVideoPoppedOut()) {
+      <aside class="video-dock-strip" aria-label="Ausgelagertes Live-Video">
+        <button
+          type="button"
+          class="dock-return-btn"
+          (click)="returnExternalVideo()"
+          aria-label="Live-Video zurück ins Hauptfenster holen"
+          title="Live-Video zurückholen"
+        >
+          <mat-icon aria-hidden="true">close_fullscreen</mat-icon>
+        </button>
+        <button
+          type="button"
+          class="dock-focus-btn"
+          (click)="focusExternalVideo()"
+          aria-label="Separates Live-Video-Fenster fokussieren"
+          title="Video-Fenster in den Vordergrund holen"
+        >
+          <mat-icon class="dock-video-icon" aria-hidden="true">videocam</mat-icon>
+          <span class="dock-label">Live-Video extern</span>
+        </button>
+      </aside>
+    }
 
     <!-- RECHTER BEREICH: Workspace mit Tabs (Protokoll / Maßnahmen & Pläne) (~72% Breite) -->
     <section class="workspace-column">

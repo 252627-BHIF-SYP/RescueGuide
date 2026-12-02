@@ -43,8 +43,10 @@ export class EmergencyPage implements OnInit, OnDestroy {
   @ViewChild('mapToggleBtn') mapToggleBtn?: ElementRef<HTMLElement>;
   @ViewChild('endCallBtn', { read: ElementRef }) endCallBtn?: ElementRef<HTMLElement>;
 
-  // Tab State für den Arbeitsbereich
+  // Tab State & Video Orientation
   activeTab: 'checklist' | 'plans' = 'checklist';
+  videoOrientation = signal<'portrait' | 'landscape'>('portrait');
+  isVideoPoppedOut = signal<boolean>(false);
 
   // Karten & Standort-Zustände
   showMap = signal<boolean>(false);
@@ -139,6 +141,22 @@ export class EmergencyPage implements OnInit, OnDestroy {
     this.emergencyService.stopTimer();
   }
 
+  onVideoOrientationChange(mode: 'portrait' | 'landscape'): void {
+    this.videoOrientation.set(mode);
+  }
+
+  onVideoPopoutChange(poppedOut: boolean): void {
+    this.isVideoPoppedOut.set(poppedOut);
+  }
+
+  focusExternalVideo(): void {
+    this.videoCallComponent?.focusVideoPopout();
+  }
+
+  returnExternalVideo(): void {
+    this.videoCallComponent?.closeVideoPopout();
+  }
+
   toggleMap(event?: Event) {
     if (this.showMap()) {
       this.closeMap();
@@ -189,6 +207,10 @@ export class EmergencyPage implements OnInit, OnDestroy {
 
   @HostListener('window:keydown', ['$event'])
   handleKeyboardEvent(event: KeyboardEvent): void {
+    if (document.fullscreenElement) {
+      return;
+    }
+
     const target = event.target as HTMLElement | null;
     const tag = target?.tagName?.toLowerCase();
     const isEditable =
