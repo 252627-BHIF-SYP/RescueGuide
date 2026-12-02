@@ -14,16 +14,18 @@ $surface:        var(--rg-surface);
 $canvas:         var(--rg-bg);
 $border:         var(--rg-border);
 $border-light:   var(--rg-border-light);
+$border-alpha:        oklch(0.2077 0.0398 265.75 / 0.14);
+$border-alpha-strong: oklch(0.2077 0.0398 265.75 / 0.26);
+$border-light-alpha:  oklch(0.2077 0.0398 265.75 / 0.08);
 $text:           var(--rg-text);
 $text-muted:     oklch(0.4455 0.0374 257.28);
 $success:        var(--rg-success);
 $success-soft:   var(--rg-success-soft);
-$radius:         6px;
 
 .dashboard {
   box-sizing: border-box;
   min-height: 100dvh;
-  padding: 24px clamp(16px, 3vw, 44px);
+  padding: 24px clamp(16px, 3vw, 44px) 84px;
   background: $canvas;
 }
 
@@ -95,7 +97,6 @@ h2 {
   border: 1px solid var(--rg-primary-border);
 }
 
-.active-count,
 .active-status {
   color: $rg-red-dark;
   background: $rg-red-soft;
@@ -141,7 +142,7 @@ h2 {
   }
 
   tbody tr.emergency-row {
-    border-bottom: 1px solid $border-light;
+    border-bottom: 1px solid $border-light-alpha;
     background: $surface;
     transition: background-color 150ms ease-out;
 
@@ -154,11 +155,6 @@ h2 {
 
       &:hover {
         background: $rg-blue-soft;
-      }
-
-      &:focus-visible {
-        outline: 2px solid $rg-blue;
-        outline-offset: -2px;
       }
     }
 
@@ -239,13 +235,27 @@ h2 {
   min-width: 0;
 }
 
-.incident-type {
+.incident-link {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  font-family: inherit;
   font-size: 0.88rem;
   font-weight: 700;
   color: $text;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-align: left;
+  cursor: pointer;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: 2px;
+  transition: color 150ms ease-out;
+
+  &:hover {
+    color: $rg-blue;
+  }
 }
 
 .incident-address {
@@ -352,26 +362,26 @@ h2 {
       }
 
       &.pdf-btn {
-        background: $rg-red-soft;
-        color: $rg-red;
-        border-color: $rg-red-border;
+        background: $surface;
+        color: $text;
+        border-color: $border-alpha;
 
-        &:hover {
-          background: $rg-red;
-          color: #ffffff;
-          border-color: $rg-red;
+        &:hover:not(:disabled) {
+          background: $rg-blue-soft;
+          color: $rg-blue;
+          border-color: $rg-blue-border;
         }
       }
 
       &.archive-btn {
         background: $surface;
         color: $text-muted;
-        border-color: $border;
+        border-color: $border-alpha;
 
         &:hover:not(:disabled) {
-          background: #f1f5f9;
+          background: oklch(0.965 0.008 258);
           color: $text;
-          border-color: #94a3b8;
+          border-color: $border-alpha-strong;
         }
       }
 
@@ -406,8 +416,8 @@ h2 {
   padding: 24px;
   color: $text-muted;
   text-align: center;
-  border: 1px dashed $border;
-  border-radius: $radius;
+  border: 1px dashed $border-alpha;
+  border-radius: var(--rg-radius-md);
   background: $surface;
   font-size: 0.88rem;
 }
@@ -420,6 +430,7 @@ h2 {
 }
 
 .btn-reset-inline {
+  position: relative;
   appearance: none;
   -webkit-appearance: none;
   border: 1px solid $rg-blue-border;
@@ -432,6 +443,12 @@ h2 {
   border-radius: var(--rg-radius-sm);
   cursor: pointer;
   transition: var(--rg-transition-ui);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -6px -4px;
+  }
 
   &:hover {
     background: $rg-blue;
@@ -466,24 +483,28 @@ h2 {
 }
 
 .selection-bar {
-  position: sticky;
-  top: 12px;
-  z-index: 20;
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  width: min(calc(100vw - 32px), 740px);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 18px;
   padding: 10px 16px;
-  background: $rg-blue-soft;
+  background: $surface;
   border: 1px solid $rg-blue-border;
   border-radius: var(--rg-radius-md);
-  box-shadow: 0 4px 14px rgba(35, 83, 161, 0.12);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+  animation: rgSlideUpIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .selection-info {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   font-size: 0.86rem;
@@ -496,8 +517,14 @@ h2 {
     color: $rg-blue;
   }
 
+  .selection-hidden-hint {
+    font-size: 0.78rem;
+    color: $text-muted;
+    font-weight: 500;
+  }
+
   .selection-error {
-    margin-left: 8px;
+    margin-left: 4px;
     color: $rg-red-dark;
     font-weight: 600;
     font-size: 0.8rem;
@@ -506,6 +533,7 @@ h2 {
 
 .selection-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -557,13 +585,125 @@ h2 {
 }
 
 .btn-clear-selection {
-  border: 1px solid $border;
+  border: 1px solid $border-alpha;
   background: $surface;
   color: $text-muted;
 
   &:hover:not(:disabled) {
     border-color: $rg-blue-border;
     color: $rg-blue;
+  }
+}
+
+// ── Action Toast (Non-Blocking Notice & Undo) ────────────────────────
+.action-toast {
+  position: fixed;
+  bottom: 20px;
+  right: 24px;
+  z-index: 35;
+  max-width: min(calc(100vw - 32px), 460px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--rg-radius-md);
+  background: $surface;
+  border: 1px solid $border-alpha;
+  color: $text;
+  font-size: 0.83rem;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  animation: rgToastIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  &.has-selection-bar {
+    bottom: 84px;
+  }
+
+  > mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    color: $rg-blue;
+    flex-shrink: 0;
+  }
+
+  .toast-msg {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  &.is-error {
+    background: $rg-red-soft;
+    border-color: $rg-red-border;
+    color: $rg-red-dark;
+
+    > mat-icon {
+      color: $rg-red;
+    }
+  }
+}
+
+.toast-undo-btn {
+  position: relative;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid $rg-blue-border;
+  background: $rg-blue-soft;
+  color: $rg-blue;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-family: inherit;
+  padding: 5px 10px;
+  border-radius: var(--rg-radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: var(--rg-transition-ui);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -8px -4px;
+  }
+
+  &:hover {
+    background: $rg-blue;
+    color: #ffffff;
+    border-color: $rg-blue;
+  }
+}
+
+.toast-close-btn {
+  position: relative;
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: transparent;
+  color: $text-muted;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--rg-radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: var(--rg-transition-ui);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover {
+    background: oklch(0.2077 0.0398 265.75 / 0.08);
+    color: $text;
   }
 }
 
@@ -713,7 +853,7 @@ h2 {
 .page-size-select {
   appearance: auto;
   background: $surface;
-  border: 1px solid $border;
+  border: 1px solid $border-alpha;
   border-radius: var(--rg-radius-md);
   padding: 8px 12px;
   font-size: 0.82rem;
@@ -727,8 +867,9 @@ h2 {
     border-color: $rg-blue-border;
   }
 
-  &:focus {
-    outline: none;
+  &:focus-visible {
+    outline: 2px solid $rg-blue;
+    outline-offset: 1px;
     border-color: $rg-blue;
     box-shadow: 0 0 0 3px $rg-blue-soft;
   }
@@ -880,7 +1021,6 @@ h2 {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  animation: fadeIn 150ms ease-out;
 
   .protocol-modal {
     width: 95vw;
@@ -1045,6 +1185,7 @@ h2 {
       background: #ffffff;
       border-top: 1px solid oklch(0.9160 0.0173 256.28);
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
@@ -1052,12 +1193,14 @@ h2 {
 
       .footer-left {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 10px;
       }
 
       .footer-right {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 10px;
 
@@ -1088,9 +1231,9 @@ h2 {
         position: relative;
         appearance: none;
         -webkit-appearance: none;
-        border: 1px solid $rg-red-border;
-        background: $rg-red-soft;
-        color: $rg-red;
+        border: 1px solid $border-alpha;
+        background: $surface;
+        color: $text;
         font-size: 0.82rem;
         font-weight: 700;
         padding: 7px 15px;
@@ -1114,9 +1257,9 @@ h2 {
         }
 
         &:hover:not(:disabled) {
-          background: $rg-red;
-          color: #ffffff;
-          border-color: $rg-red;
+          background: $rg-blue-soft;
+          color: $rg-blue;
+          border-color: $rg-blue-border;
         }
 
         &:disabled {
@@ -1219,10 +1362,6 @@ h2 {
   }
 }
 
-.animate-scale-up {
-  animation: scaleUp 150ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
 // ── Skeleton Loading States ──────────────────────────────────────────
 .skeleton-row {
   cursor: default;
@@ -1314,19 +1453,34 @@ h2 {
 
 @media (prefers-reduced-motion: reduce) {
   .skeleton-row .sk,
-  .modal-skeleton .sk {
+  .modal-skeleton .sk,
+  .spinning,
+  .selection-bar,
+  .action-toast {
     animation: none;
   }
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+@keyframes rgSlideUpIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
 }
 
-@keyframes scaleUp {
-  from { transform: scale(0.97); opacity: 0; }
-  to   { transform: scale(1); opacity: 1; }
+@keyframes rgToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @media (max-width: 600px) {
@@ -1336,5 +1490,15 @@ h2 {
       padding-left: 12px;
       padding-right: 12px;
     }
+  }
+
+  .modal-backdrop .protocol-modal .modal-header .modal-title-left .title-text h2 {
+    white-space: normal;
+  }
+
+  .action-toast {
+    left: 16px;
+    right: 16px;
+    max-width: none;
   }
 }

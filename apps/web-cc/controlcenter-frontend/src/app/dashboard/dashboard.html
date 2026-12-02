@@ -61,41 +61,6 @@
       <button mat-button (click)="loadEmergencies()">Erneut versuchen</button>
     </div>
   } @else {
-    @if (selectedCount() > 0) {
-      <div class="selection-bar" role="region" aria-label="Ausgewählte Notrufe">
-        <div class="selection-info">
-          <mat-icon aria-hidden="true">check_box</mat-icon>
-          <span>
-            <strong>{{ selectedCount() }}</strong>
-            {{ selectedCount() === 1 ? 'Notfall' : 'Notfälle' }} ausgewählt
-          </span>
-          @if (batchExportError()) {
-            <span class="selection-error">{{ batchExportError() }}</span>
-          }
-        </div>
-        <div class="selection-actions">
-          <button
-            type="button"
-            class="btn-batch-export"
-            (click)="exportSelectedPdfs()"
-            [disabled]="isBatchExporting()"
-            title="Ausgewählte Protokolle gebündelt als PDF exportieren"
-          >
-            <mat-icon>picture_as_pdf</mat-icon>
-            <span>{{ isBatchExporting() ? 'Exportiere...' : 'Als PDF exportieren' }}</span>
-          </button>
-          <button
-            type="button"
-            class="btn-clear-selection"
-            (click)="clearSelection()"
-            [disabled]="isBatchExporting()"
-          >
-            Auswahl aufheben
-          </button>
-        </div>
-      </div>
-    }
-
     <!-- Aktive Notrufe -->
     <section>
       <div class="section-title">
@@ -130,18 +95,10 @@
                 <tr
                   class="emergency-row active clickable"
                   [class.is-selected]="isSelected(emergency.id)"
-                  tabindex="0"
                   (click)="openProtocolDialog(emergency, $event)"
-                  (keydown.enter)="openProtocolDialog(emergency, $event)"
-                  (keydown.space)="$event.preventDefault(); openProtocolDialog(emergency, $event)"
                   matTooltip="Klicken, um das Einsatzprotokoll zu öffnen und zu bearbeiten"
                 >
-                  <td
-                    class="col-select"
-                    (click)="$event.stopPropagation()"
-                    (keydown.enter)="$event.stopPropagation()"
-                    (keydown.space)="$event.stopPropagation()"
-                  >
+                  <td class="col-select" (click)="$event.stopPropagation()">
                     <label class="checkbox-hit" title="Notfall auswählen">
                       <input
                         type="checkbox"
@@ -153,7 +110,13 @@
                   </td>
                   <td class="col-incident">
                     <div class="incident-cell">
-                      <strong class="incident-type">{{ emergency.emergencyType || 'Einsatzart nicht erfasst' }}</strong>
+                      <button
+                        type="button"
+                        class="incident-link"
+                        (click)="openProtocolDialog(emergency, $event); $event.stopPropagation()"
+                      >
+                        {{ emergency.emergencyType || 'Einsatzart nicht erfasst' }}
+                      </button>
                       <span class="incident-address">{{ getLocationLabel(emergency) }}</span>
                     </div>
                   </td>
@@ -176,8 +139,6 @@
                           type="button"
                           class="row-btn protocol-btn"
                           (click)="openProtocolDialog(emergency, $event); $event.stopPropagation()"
-                          (keydown.enter)="$event.stopPropagation()"
-                          (keydown.space)="$event.stopPropagation()"
                           title="Protokoll bearbeiten"
                         >
                           <mat-icon>edit_note</mat-icon>
@@ -187,12 +148,11 @@
                           type="button"
                           class="row-btn pdf-btn"
                           (click)="exportEmergencyPdf(emergency, $event)"
-                          (keydown.enter)="$event.stopPropagation()"
-                          (keydown.space)="$event.stopPropagation()"
+                          [disabled]="exportingPdfId() === emergency.id"
                           title="Protokoll als PDF exportieren"
                         >
                           <mat-icon>picture_as_pdf</mat-icon>
-                          <span>PDF</span>
+                          <span>{{ exportingPdfId() === emergency.id ? 'Export...' : 'PDF' }}</span>
                         </button>
                       </div>
                     </div>
@@ -244,6 +204,7 @@
                 type="button"
                 class="seg-btn"
                 [class.is-active]="archiveFilter() === 'active'"
+                [attr.aria-pressed]="archiveFilter() === 'active'"
                 (click)="onArchiveFilterChange('active')"
               >
                 Aktuell
@@ -252,6 +213,7 @@
                 type="button"
                 class="seg-btn"
                 [class.is-active]="archiveFilter() === 'archived'"
+                [attr.aria-pressed]="archiveFilter() === 'archived'"
                 (click)="onArchiveFilterChange('archived')"
               >
                 Archiviert ({{ archivedCount() }})
@@ -260,6 +222,7 @@
                 type="button"
                 class="seg-btn"
                 [class.is-active]="archiveFilter() === 'all'"
+                [attr.aria-pressed]="archiveFilter() === 'all'"
                 (click)="onArchiveFilterChange('all')"
               >
                 Alle
@@ -333,18 +296,10 @@
                     class="emergency-row clickable"
                     [class.is-selected]="isSelected(emergency.id)"
                     [class.is-archived]="emergency.isArchived"
-                    tabindex="0"
                     (click)="openProtocolDialog(emergency, $event)"
-                    (keydown.enter)="openProtocolDialog(emergency, $event)"
-                    (keydown.space)="$event.preventDefault(); openProtocolDialog(emergency, $event)"
                     matTooltip="Klicken, um das Protokoll im Nachhinein einzusehen oder zu bearbeiten"
                   >
-                    <td
-                      class="col-select"
-                      (click)="$event.stopPropagation()"
-                      (keydown.enter)="$event.stopPropagation()"
-                      (keydown.space)="$event.stopPropagation()"
-                    >
+                    <td class="col-select" (click)="$event.stopPropagation()">
                       <label class="checkbox-hit" title="Notfall auswählen">
                         <input
                           type="checkbox"
@@ -356,7 +311,13 @@
                     </td>
                     <td class="col-incident">
                       <div class="incident-cell">
-                        <strong class="incident-type">{{ emergency.emergencyType || 'Einsatzart nicht erfasst' }}</strong>
+                        <button
+                          type="button"
+                          class="incident-link"
+                          (click)="openProtocolDialog(emergency, $event); $event.stopPropagation()"
+                        >
+                          {{ emergency.emergencyType || 'Einsatzart nicht erfasst' }}
+                        </button>
                         <span class="incident-address">{{ getLocationLabel(emergency) }}</span>
                       </div>
                     </td>
@@ -381,20 +342,17 @@
                             type="button"
                             class="row-btn pdf-btn"
                             (click)="exportEmergencyPdf(emergency, $event)"
-                            (keydown.enter)="$event.stopPropagation()"
-                            (keydown.space)="$event.stopPropagation()"
+                            [disabled]="exportingPdfId() === emergency.id"
                             title="Protokoll als PDF exportieren"
                           >
                             <mat-icon>picture_as_pdf</mat-icon>
-                            <span>PDF</span>
+                            <span>{{ exportingPdfId() === emergency.id ? 'Export...' : 'PDF' }}</span>
                           </button>
                           @if (emergency.isArchived) {
                             <button
                               type="button"
                               class="row-btn unarchive-btn"
                               (click)="unarchiveEmergency(emergency, $event)"
-                              (keydown.enter)="$event.stopPropagation()"
-                              (keydown.space)="$event.stopPropagation()"
                               [disabled]="archivingRowId() === emergency.id"
                               title="Notfall aus dem Archiv wiederherstellen"
                             >
@@ -406,8 +364,6 @@
                               type="button"
                               class="row-btn archive-btn"
                               (click)="archiveEmergency(emergency, $event)"
-                              (keydown.enter)="$event.stopPropagation()"
-                              (keydown.space)="$event.stopPropagation()"
                               [disabled]="archivingRowId() === emergency.id"
                               title="Notfall archivieren"
                             >
@@ -502,6 +458,73 @@
     </section>
   }
 
+  @if (selectedCount() > 0) {
+    <div class="selection-bar" role="region" aria-label="Ausgewählte Notrufe" aria-live="polite">
+      <div class="selection-info">
+        <mat-icon aria-hidden="true">check_box</mat-icon>
+        <span>
+          <strong>{{ selectedCount() }}</strong>
+          {{ selectedCount() === 1 ? 'Notfall' : 'Notfälle' }} ausgewählt
+        </span>
+        @if (hiddenSelectedCount() > 0) {
+          <span class="selection-hidden-hint">
+            ({{ hiddenSelectedCount() }} in anderer Ansicht/Seite)
+          </span>
+        }
+        @if (batchExportError()) {
+          <span class="selection-error">{{ batchExportError() }}</span>
+        }
+      </div>
+      <div class="selection-actions">
+        <button
+          type="button"
+          class="btn-batch-export"
+          (click)="exportSelectedPdfs()"
+          [disabled]="isBatchExporting()"
+          title="Ausgewählte Protokolle gebündelt als PDF exportieren"
+        >
+          <mat-icon>picture_as_pdf</mat-icon>
+          <span>{{ isBatchExporting() ? 'Exportiere...' : 'Als PDF exportieren' }}</span>
+        </button>
+        <button
+          type="button"
+          class="btn-clear-selection"
+          (click)="clearSelection()"
+          [disabled]="isBatchExporting()"
+        >
+          Auswahl aufheben
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (actionNotice(); as notice) {
+    <div
+      class="action-toast"
+      [class.is-error]="notice.kind === 'error'"
+      [class.has-selection-bar]="selectedCount() > 0"
+      [attr.role]="notice.kind === 'error' ? 'alert' : 'status'"
+      aria-live="polite"
+    >
+      <mat-icon aria-hidden="true">{{ notice.kind === 'error' ? 'error_outline' : 'inventory_2' }}</mat-icon>
+      <span class="toast-msg">{{ notice.message }}</span>
+      @if (notice.undoEmergency) {
+        <button type="button" class="toast-undo-btn" (click)="undoArchiveFromNotice()">
+          Rückgängig
+        </button>
+      }
+      <button
+        type="button"
+        class="toast-close-btn"
+        (click)="dismissNotice()"
+        aria-label="Meldung schließen"
+        title="Meldung schließen"
+      >
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+  }
+
   <!-- ── PROTOKOLL-BEARBEITUNGS-MODAL (Issue 133 & 97) ── -->
   @if (selectedEmergency()) {
     <div
@@ -533,6 +556,9 @@
                 &bull; Notrufbeginn: {{ selectedEmergency()!.startedAt | date: 'dd.MM.yyyy, HH:mm' }} Uhr
                 @if (selectedEmergency()!.handlerName) {
                   &bull; Bearbeiter: {{ selectedEmergency()!.handlerName }}
+                }
+                @if (selectedEmergency()!.isArchived) {
+                  &bull; Archiviert
                 }
               </p>
             </div>
@@ -619,7 +645,7 @@
 
           <div class="footer-right">
             @if (saveSuccess()) {
-              <span class="save-toast-msg success">
+              <span class="save-toast-msg success" role="status" aria-live="polite">
                 <mat-icon>check_circle</mat-icon> Änderungen erfolgreich gespeichert!
               </span>
             }

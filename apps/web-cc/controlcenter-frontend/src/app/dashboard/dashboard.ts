@@ -35,8 +35,15 @@ export class Dashboard implements OnInit, OnDestroy {
   private readonly pdfExportService = inject(PdfExportService);
   readonly isArchivingProtocol = signal<boolean>(false);
   readonly archivingRowId = signal<number | null>(null);
+  readonly exportingPdfId = signal<number | null>(null);
+  readonly actionNotice = signal<{
+    kind: 'info' | 'error';
+    message: string;
+    undoEmergency?: DashboardEmergency;
+  } | null>(null);
 
   private refreshInterval?: ReturnType<typeof setInterval>;
+  private noticeTimer?: ReturnType<typeof setTimeout>;
 
   readonly emergencies = signal<DashboardEmergency[]>([]);
   readonly loading = signal(true);
@@ -57,6 +64,19 @@ export class Dashboard implements OnInit, OnDestroy {
   readonly isBatchExporting = signal<boolean>(false);
   readonly batchExportError = signal<string>('');
   readonly selectedCount = computed(() => this.selectedIds().size);
+  readonly hiddenSelectedCount = computed(() => {
+    const ids = this.selectedIds();
+    if (ids.size === 0) return 0;
+    const visible = new Set<number>([
+      ...this.activeEmergencies().map((e) => e.id),
+      ...this.pagedCompletedEmergencies().map((e) => e.id),
+    ]);
+    let hidden = 0;
+    for (const id of ids) {
+      if (!visible.has(id)) hidden++;
+    }
+    return hidden;
+  });
 
   // Protokoll-Bearbeitung & Dialog (Issue 133 & 97)
   readonly selectedEmergency = signal<DashboardEmergency | null>(null);
@@ -288,6 +308,38 @@ export class Dashboard implements OnInit, OnDestroy {
     if (this.closeModalTimer) {
       clearTimeout(this.closeModalTimer);
     }
+    if (this.noticeTimer) {
+      clearTimeout(this.noticeTimer);
+    }
+  }
+
+  private showNotice(
+    notice: { kind: 'info' | 'error'; message: string; undoEmergency?: DashboardEmergency },
+    durationMs = 6000,
+  ): void {
+    if (this.noticeTimer) {
+      clearTimeout(this.noticeTimer);
+    }
+    this.actionNotice.set(notice);
+    this.noticeTimer = setTimeout(() => {
+      this.actionNotice.set(null);
+      this.noticeTimer = undefined;
+    }, durationMs);
+  }
+
+  dismissNotice(): void {
+    if (this.noticeTimer) {
+      clearTimeout(this.noticeTimer);
+      this.noticeTimer = undefined;
+    }
+    this.actionNotice.set(null);
+  }
+
+  undoArchiveFromNotice(): void {
+    const emergency = this.actionNotice()?.undoEmergency;
+    if (!emergency) return;
+    this.dismissNotice();
+    this.unarchiveEmergency(emergency, new Event('click'));
   }
 
   @HostListener('window:keydown.escape')
@@ -439,9 +491,18 @@ export class Dashboard implements OnInit, OnDestroy {
           this.closeProtocolDialog();
         } else {
           this.archivingRowId.set(null);
+          const updatedEmergency = { ...emergency, isArchived: true, archivedAt };
           if (this.selectedEmergency()?.id === emergency.id) {
-            this.selectedEmergency.set({ ...emergency, isArchived: true, archivedAt });
+            this.selectedEmergency.set(updatedEmergency);
           }
+          this.showNotice(
+            {
+              kind: 'info',
+              message: `Notfall #${emergency.id} wurde archiviert.`,
+              undoEmergency: updatedEmergency,
+            },
+            7000,
+          );
         }
       },
       error: (err) => {
@@ -451,7 +512,10 @@ export class Dashboard implements OnInit, OnDestroy {
         if (fromModal) {
           this.protocolError.set('Der Notfall konnte nicht archiviert werden.');
         } else {
-          this.error.set('Der Notfall konnte nicht archiviert werden.');
+          this.showNotice(
+            { kind: 'error', message: 'Der Notfall konnte nicht archiviert werden.' },
+            8000,
+          );
         }
       },
     });
@@ -480,6 +544,12 @@ export class Dashboard implements OnInit, OnDestroy {
         if (this.selectedEmergency()?.id === emergency.id) {
           this.selectedEmergency.set({ ...emergency, isArchived: false, archivedAt: null });
         }
+        if (!fromModal) {
+          this.showNotice(
+            { kind: 'info', message: `Notfall #${emergency.id} wurde wiederhergestellt.` },
+            4000,
+          );
+        }
       },
       error: (err) => {
         console.error('Fehler beim Wiederherstellen des Notfalls', err);
@@ -488,7 +558,10 @@ export class Dashboard implements OnInit, OnDestroy {
         if (fromModal) {
           this.protocolError.set('Der Notfall konnte nicht wiederhergestellt werden.');
         } else {
-          this.error.set('Der Notfall konnte nicht wiederhergestellt werden.');
+          this.showNotice(
+            { kind: 'error', message: 'Der Notfall konnte nicht wiederhergestellt werden.' },
+            8000,
+          );
         }
       },
     });
@@ -598,24 +671,54 @@ export class Dashboard implements OnInit, OnDestroy {
 
   // ── PDF-Export des Einsatzprotokolls (Issue 97) ──
   exportEmergencyPdf(emergency: DashboardEmergency, event?: Event): void {
-    if (event) {
-      event.stopPropagation();
-    }
+    event?.stopPropagation();
+    if (this.exportingPdfId() === emergency.id) return;
+
+    this.exportingPdfId.set(emergency.id);
 
     if (this.selectedEmergency()?.id === emergency.id && this.selectedProtocol()) {
-      this.pdfExportService.exportProtocol(
-        this.selectedProtocol()!,
-        this.getEmergencyMeta(emergency),
-      );
+      void this.pdfExportService
+        .exportProtocol(this.selectedProtocol()!, this.getEmergencyMeta(emergency))
+        .catch((err) => {
+          console.error('Fehler beim Erzeugen des PDF-Exports', err);
+          this.showNotice(
+            { kind: 'error', message: 'PDF-Export fehlgeschlagen.' },
+            6000,
+          );
+        })
+        .finally(() => {
+          if (this.exportingPdfId() === emergency.id) {
+            this.exportingPdfId.set(null);
+          }
+        });
       return;
     }
 
     this.emergencyService.getProtocolByEmergencyId(emergency.id).subscribe({
-      next: (proto) => {
-        this.pdfExportService.exportProtocol(proto, this.getEmergencyMeta(emergency));
+      next: async (proto) => {
+        try {
+          await this.pdfExportService.exportProtocol(proto, this.getEmergencyMeta(emergency));
+        } catch (err) {
+          console.error('Fehler beim Erzeugen des PDF-Exports', err);
+          this.showNotice(
+            { kind: 'error', message: 'PDF-Export fehlgeschlagen.' },
+            6000,
+          );
+        } finally {
+          if (this.exportingPdfId() === emergency.id) {
+            this.exportingPdfId.set(null);
+          }
+        }
       },
       error: (err) => {
         console.error('Fehler beim Abrufen des Protokolls für PDF-Export', err);
+        if (this.exportingPdfId() === emergency.id) {
+          this.exportingPdfId.set(null);
+        }
+        this.showNotice(
+          { kind: 'error', message: 'Protokoll für den PDF-Export konnte nicht geladen werden.' },
+          6000,
+        );
       },
     });
   }
