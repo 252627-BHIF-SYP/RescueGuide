@@ -35,11 +35,14 @@ describe('VideoCall', () => {
     fixture.detectChanges();
   });
 
-  it('should default to contain fit mode and compute aspect ratio from video metadata (#156)', () => {
-    expect(component.videoFitMode).toBe('contain');
+  it('should render without fit toggle, use contain object-fit, and compute aspect ratio from video metadata (#156)', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const videoEl = component.remoteVideo.nativeElement;
+
+    expect(compiled.querySelector('.fit-toggle-btn')).toBeNull();
+    expect(getComputedStyle(videoEl).objectFit).toBe('contain');
     expect(component.effectiveAspectRatio()).toBeCloseTo(9 / 16, 3);
 
-    const videoEl = component.remoteVideo.nativeElement;
     Object.defineProperty(videoEl, 'videoWidth', { value: 1920, configurable: true });
     Object.defineProperty(videoEl, 'videoHeight', { value: 1080, configurable: true });
     videoEl.dispatchEvent(new Event('loadedmetadata'));

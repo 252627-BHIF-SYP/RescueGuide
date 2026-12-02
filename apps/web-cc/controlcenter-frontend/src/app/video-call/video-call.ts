@@ -45,7 +45,6 @@ export class VideoCall implements OnInit, OnDestroy {
   incomingFrom: string | null = null;
   activeCallId: string | null = null;
   pendingOffer: any = null;
-  videoFitMode: 'cover' | 'contain' = 'contain';
   readonly streamAspectRatio = signal<number | null>(null);
   readonly orientationMode = signal<'portrait' | 'landscape'>('portrait');
   readonly orientationChange = output<'portrait' | 'landscape'>();
@@ -344,10 +343,6 @@ export class VideoCall implements OnInit, OnDestroy {
     const next: 'portrait' | 'landscape' = this.orientationMode() === 'portrait' ? 'landscape' : 'portrait';
     this.orientationMode.set(next);
     this.orientationChange.emit(next);
-  }
-
-  toggleVideoFitMode() {
-    this.videoFitMode = this.videoFitMode === 'cover' ? 'contain' : 'cover';
   }
 
   @HostListener('document:fullscreenchange')

@@ -131,11 +131,6 @@ $border-dark:  oklch(0.3078 0.0685 260.86);
     z-index: 2;
     position: absolute;
     inset: 0;
-
-    &.fit-cover {
-      object-fit: cover;
-      background: transparent;
-    }
   }
 
   // ── Overlay Top (LIVE & Status) ─────────────────────────────────────

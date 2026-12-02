@@ -43,7 +43,7 @@
         </div>
       }
 
-      <!-- Video Controls oben rechts (Ausrichtung, Fit-Mode & Fullscreen) -->
+      <!-- Video Controls oben rechts (Ausrichtung & Fullscreen) -->
       <div class="feed-controls">
         <button
           type="button"
@@ -57,15 +57,6 @@
           <mat-icon class="rg-icon-swap">
             {{ orientationMode() === 'landscape' ? 'stay_current_portrait' : 'stay_current_landscape' }}
           </mat-icon>
-        </button>
-        <button
-          type="button"
-          class="video-ctrl-btn fit-toggle-btn"
-          (click)="toggleVideoFitMode()"
-          [attr.aria-label]="videoFitMode === 'cover' ? 'Gesamtes Bild anzeigen (Contain)' : 'Rahmen ausfüllen (Cover)'"
-          [title]="videoFitMode === 'cover' ? 'Gesamtes Bild anzeigen (Contain)' : 'Rahmen ausfüllen (Cover)'"
-        >
-          <mat-icon>{{ videoFitMode === 'cover' ? 'fit_screen' : 'crop_free' }}</mat-icon>
         </button>
         <button
           type="button"
@@ -97,7 +88,6 @@
         playsinline
         muted
         class="remote-feed"
-        [class.fit-cover]="videoFitMode === 'cover'"
         (loadedmetadata)="onVideoMetadata()"
         (resize)="onVideoMetadata()"
       ></video>
