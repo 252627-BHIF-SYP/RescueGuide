@@ -147,69 +147,206 @@
     <section>
       <div class="section-title">
         <h2>Vergangene Notrufe</h2>
+        <span class="count">{{ totalFilteredCount() }}</span>
       </div>
 
       @if (completedEmergencies().length > 0) {
-        <div class="emergency-table-wrapper">
-          <table class="emergency-table" aria-label="Vergangene Notrufe">
-            <thead>
-              <tr>
-                <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
-                <th scope="col" class="col-handler">Notrufbehandler</th>
-                <th scope="col" class="col-timeframe">Datum &amp; Zeitraum</th>
-                <th scope="col" class="col-actions">Aktionen</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (emergency of completedEmergencies(); track emergency.id) {
-                @let tf = getTimeframe(emergency);
-                <tr
-                  class="emergency-row clickable"
-                  tabindex="0"
-                  (click)="openProtocolDialog(emergency, $event)"
-                  (keydown.enter)="openProtocolDialog(emergency, $event)"
-                  (keydown.space)="$event.preventDefault(); openProtocolDialog(emergency, $event)"
-                  matTooltip="Klicken, um das Protokoll im Nachhinein einzusehen oder zu bearbeiten"
-                >
-                  <td class="col-incident">
-                    <div class="incident-cell">
-                      <strong class="incident-type">{{ emergency.emergencyType || 'Einsatzart nicht erfasst' }}</strong>
-                      <span class="incident-address">{{ getLocationLabel(emergency) }}</span>
-                    </div>
-                  </td>
-                  <td class="col-handler">
-                    <span class="cell-value" [class.is-muted]="!emergency.handlerName">
-                      {{ emergency.handlerName || 'Nicht zugewiesen' }}
-                    </span>
-                  </td>
-                  <td class="col-timeframe">
-                    <div class="timeframe-cell">
-                      <strong class="timeframe-date">{{ tf.date }}</strong>
-                      <span class="timeframe-range" [class.is-ongoing]="tf.isOngoing">{{ tf.range }}</span>
-                    </div>
-                  </td>
-                  <td class="col-actions">
-                    <div class="row-status-and-actions">
-                      <div class="row-actions">
-                        <button
-                          type="button"
-                          class="row-btn pdf-btn"
-                          (click)="exportEmergencyPdf(emergency, $event)"
-                          (keydown.enter)="$event.stopPropagation()"
-                          (keydown.space)="$event.stopPropagation()"
-                          title="Protokoll als PDF exportieren"
-                        >
-                          <mat-icon>picture_as_pdf</mat-icon>
-                          <span>PDF</span>
-                        </button>
-                      </div>
-                    </div>
-                  </td>
-                </tr>
+        <div class="table-toolbar">
+          <div class="search-field">
+            <mat-icon class="search-icon" aria-hidden="true">search</mat-icon>
+            <input
+              type="search"
+              [value]="searchQuery()"
+              (input)="onSearchInput($any($event.target).value)"
+              placeholder="Nach Einsatzart, Ort, Bearbeiter, Datum oder #ID suchen..."
+              aria-label="Notrufe durchsuchen"
+            />
+            @if (searchQuery().trim().length > 0) {
+              <button
+                type="button"
+                class="search-clear-btn"
+                (click)="clearSearch()"
+                aria-label="Suche leeren"
+                title="Suche leeren"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            }
+          </div>
+
+          <div class="filter-controls">
+            <select
+              class="filter-select"
+              [value]="dateFilter()"
+              (change)="onDateFilterChange($any($event.target).value)"
+              aria-label="Zeitraum filtern"
+            >
+              <option value="all">Alle Zeiträume</option>
+              <option value="today">Heute</option>
+              <option value="7d">Letzte 7 Tage</option>
+              <option value="30d">Letzte 30 Tage</option>
+            </select>
+
+            <select
+              class="filter-select"
+              [value]="typeFilter()"
+              (change)="onTypeFilterChange($any($event.target).value)"
+              aria-label="Einsatzart filtern"
+            >
+              <option value="all">Alle Einsatzarten</option>
+              @for (type of availableEmergencyTypes(); track type) {
+                <option [value]="type">{{ type }}</option>
               }
-            </tbody>
-          </table>
+            </select>
+
+            @if (hasActiveFilters()) {
+              <button
+                type="button"
+                class="btn-reset-filters"
+                (click)="resetFilters()"
+                title="Alle Filter zurücksetzen"
+              >
+                <mat-icon>filter_alt_off</mat-icon>
+                <span>Filter zurücksetzen</span>
+              </button>
+            }
+          </div>
         </div>
+
+        @if (filteredCompletedEmergencies().length > 0) {
+          <div class="emergency-table-wrapper">
+            <table class="emergency-table" aria-label="Vergangene Notrufe">
+              <thead>
+                <tr>
+                  <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
+                  <th scope="col" class="col-handler">Notrufbehandler</th>
+                  <th scope="col" class="col-timeframe">Datum &amp; Zeitraum</th>
+                  <th scope="col" class="col-actions">Aktionen</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (emergency of pagedCompletedEmergencies(); track emergency.id) {
+                  @let tf = getTimeframe(emergency);
+                  <tr
+                    class="emergency-row clickable"
+                    tabindex="0"
+                    (click)="openProtocolDialog(emergency, $event)"
+                    (keydown.enter)="openProtocolDialog(emergency, $event)"
+                    (keydown.space)="$event.preventDefault(); openProtocolDialog(emergency, $event)"
+                    matTooltip="Klicken, um das Protokoll im Nachhinein einzusehen oder zu bearbeiten"
+                  >
+                    <td class="col-incident">
+                      <div class="incident-cell">
+                        <strong class="incident-type">{{ emergency.emergencyType || 'Einsatzart nicht erfasst' }}</strong>
+                        <span class="incident-address">{{ getLocationLabel(emergency) }}</span>
+                      </div>
+                    </td>
+                    <td class="col-handler">
+                      <span class="cell-value" [class.is-muted]="!emergency.handlerName">
+                        {{ emergency.handlerName || 'Nicht zugewiesen' }}
+                      </span>
+                    </td>
+                    <td class="col-timeframe">
+                      <div class="timeframe-cell">
+                        <strong class="timeframe-date">{{ tf.date }}</strong>
+                        <span class="timeframe-range" [class.is-ongoing]="tf.isOngoing">{{ tf.range }}</span>
+                      </div>
+                    </td>
+                    <td class="col-actions">
+                      <div class="row-status-and-actions">
+                        <div class="row-actions">
+                          <button
+                            type="button"
+                            class="row-btn pdf-btn"
+                            (click)="exportEmergencyPdf(emergency, $event)"
+                            (keydown.enter)="$event.stopPropagation()"
+                            (keydown.space)="$event.stopPropagation()"
+                            title="Protokoll als PDF exportieren"
+                          >
+                            <mat-icon>picture_as_pdf</mat-icon>
+                            <span>PDF</span>
+                          </button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+
+            <div class="table-paginator" role="navigation" aria-label="Seitennavigation vergangene Notrufe">
+              <div class="paginator-left">
+                <label class="page-size-label">
+                  <span>Pro Seite:</span>
+                  <select
+                    class="page-size-select"
+                    [value]="pageSize()"
+                    (change)="onPageSizeChange($any($event.target).value)"
+                    aria-label="Einträge pro Seite"
+                  >
+                    @for (size of pageSizeOptions; track size) {
+                      <option [value]="size">{{ size }}</option>
+                    }
+                  </select>
+                </label>
+                <span class="page-range">{{ pageRangeLabel() }}</span>
+              </div>
+
+              <div class="paginator-right">
+                <button
+                  type="button"
+                  class="paginator-btn"
+                  (click)="goToPage(1)"
+                  [disabled]="safeCurrentPage() <= 1"
+                  aria-label="Erste Seite"
+                  title="Erste Seite"
+                >
+                  <mat-icon>first_page</mat-icon>
+                </button>
+                <button
+                  type="button"
+                  class="paginator-btn"
+                  (click)="goToPage(safeCurrentPage() - 1)"
+                  [disabled]="safeCurrentPage() <= 1"
+                  aria-label="Vorherige Seite"
+                  title="Vorherige Seite"
+                >
+                  <mat-icon>chevron_left</mat-icon>
+                </button>
+                <span class="page-indicator">
+                  Seite {{ safeCurrentPage() }} von {{ totalPages() }}
+                </span>
+                <button
+                  type="button"
+                  class="paginator-btn"
+                  (click)="goToPage(safeCurrentPage() + 1)"
+                  [disabled]="safeCurrentPage() >= totalPages()"
+                  aria-label="Nächste Seite"
+                  title="Nächste Seite"
+                >
+                  <mat-icon>chevron_right</mat-icon>
+                </button>
+                <button
+                  type="button"
+                  class="paginator-btn"
+                  (click)="goToPage(totalPages())"
+                  [disabled]="safeCurrentPage() >= totalPages()"
+                  aria-label="Letzte Seite"
+                  title="Letzte Seite"
+                >
+                  <mat-icon>last_page</mat-icon>
+                </button>
+              </div>
+            </div>
+          </div>
+        } @else {
+          <div class="empty empty-filtered">
+            <span>Keine Notrufe für die aktuelle Suche/Filterung gefunden.</span>
+            <button type="button" class="btn-reset-inline" (click)="resetFilters()">
+              Filter zurücksetzen
+            </button>
+          </div>
+        }
       } @else {
         <div class="empty">Keine vergangenen Notrufe.</div>
       }

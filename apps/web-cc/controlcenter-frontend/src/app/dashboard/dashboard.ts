@@ -46,6 +46,14 @@ export class Dashboard implements OnInit, OnDestroy {
   readonly refreshing = signal(false);
   readonly error = signal('');
 
+  // Suche, Filter & Paginierung (Issue 148)
+  readonly searchQuery = signal<string>('');
+  readonly dateFilter = signal<'all' | 'today' | '7d' | '30d'>('all');
+  readonly typeFilter = signal<string>('all');
+  readonly pageSize = signal<number>(10);
+  readonly pageSizeOptions = [10, 25, 50];
+  readonly currentPage = signal<number>(1);
+
   // Protokoll-Bearbeitung & Dialog (Issue 133 & 97)
   readonly selectedEmergency = signal<DashboardEmergency | null>(null);
   readonly selectedProtocol = signal<EmergencyProtocol | null>(null);
@@ -66,6 +74,131 @@ export class Dashboard implements OnInit, OnDestroy {
   readonly completedEmergencies = computed(() =>
     this.emergencies().filter((emergency) => emergency.status === 'Completed'),
   );
+
+  readonly availableEmergencyTypes = computed(() => {
+    const types = new Set<string>();
+    for (const emergency of this.completedEmergencies()) {
+      const label = emergency.emergencyType?.trim() || 'Einsatzart nicht erfasst';
+      types.add(label);
+    }
+    return Array.from(types).sort((a, b) => a.localeCompare(b, 'de'));
+  });
+
+  readonly hasActiveFilters = computed(
+    () =>
+      this.searchQuery().trim().length > 0 ||
+      this.dateFilter() !== 'all' ||
+      this.typeFilter() !== 'all',
+  );
+
+  readonly filteredCompletedEmergencies = computed(() => {
+    const query = this.searchQuery().trim().toLowerCase();
+    const dateRange = this.dateFilter();
+    const type = this.typeFilter();
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const msPerDay = 86_400_000;
+
+    return this.completedEmergencies().filter((emergency) => {
+      if (dateRange !== 'all') {
+        const started = new Date(emergency.startedAt);
+        const startedMs = started.getTime();
+        if (Number.isNaN(startedMs)) return false;
+
+        if (dateRange === 'today') {
+          if (startedMs < startOfToday) return false;
+        } else if (dateRange === '7d') {
+          if (startedMs < now.getTime() - 7 * msPerDay) return false;
+        } else if (dateRange === '30d') {
+          if (startedMs < now.getTime() - 30 * msPerDay) return false;
+        }
+      }
+
+      if (type !== 'all') {
+        const label = emergency.emergencyType?.trim() || 'Einsatzart nicht erfasst';
+        if (label !== type) return false;
+      }
+
+      if (query) {
+        const tf = this.getTimeframe(emergency);
+        const haystack = [
+          emergency.emergencyType || 'Einsatzart nicht erfasst',
+          this.getLocationLabel(emergency),
+          emergency.handlerName || 'Nicht zugewiesen',
+          `#${emergency.id}`,
+          String(emergency.id),
+          tf.date,
+          tf.range,
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(query)) return false;
+      }
+
+      return true;
+    });
+  });
+
+  readonly totalFilteredCount = computed(() => this.filteredCompletedEmergencies().length);
+  readonly totalPages = computed(() =>
+    Math.max(1, Math.ceil(this.totalFilteredCount() / this.pageSize())),
+  );
+  readonly safeCurrentPage = computed(() =>
+    Math.min(Math.max(1, this.currentPage()), this.totalPages()),
+  );
+  readonly pagedCompletedEmergencies = computed(() => {
+    const start = (this.safeCurrentPage() - 1) * this.pageSize();
+    return this.filteredCompletedEmergencies().slice(start, start + this.pageSize());
+  });
+  readonly pageRangeLabel = computed(() => {
+    const total = this.totalFilteredCount();
+    if (total === 0) return '0 Einträge';
+    const start = (this.safeCurrentPage() - 1) * this.pageSize() + 1;
+    const end = Math.min(start + this.pageSize() - 1, total);
+    return `${start}–${end} von ${total}`;
+  });
+
+  onSearchInput(value: string): void {
+    this.searchQuery.set(value);
+    this.currentPage.set(1);
+  }
+
+  clearSearch(): void {
+    this.searchQuery.set('');
+    this.currentPage.set(1);
+  }
+
+  onDateFilterChange(value: string): void {
+    if (value === 'all' || value === 'today' || value === '7d' || value === '30d') {
+      this.dateFilter.set(value);
+      this.currentPage.set(1);
+    }
+  }
+
+  onTypeFilterChange(value: string): void {
+    this.typeFilter.set(value);
+    this.currentPage.set(1);
+  }
+
+  resetFilters(): void {
+    this.searchQuery.set('');
+    this.dateFilter.set('all');
+    this.typeFilter.set('all');
+    this.currentPage.set(1);
+  }
+
+  onPageSizeChange(value: string | number): void {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      this.pageSize.set(parsed);
+      this.currentPage.set(1);
+    }
+  }
+
+  goToPage(page: number): void {
+    const clamped = Math.min(Math.max(1, page), this.totalPages());
+    this.currentPage.set(clamped);
+  }
 
   getLocationLabel(emergency: DashboardEmergency): string {
     if (emergency.address?.trim()) {

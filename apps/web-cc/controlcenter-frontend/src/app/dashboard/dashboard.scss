@@ -347,6 +347,275 @@ h2 {
   font-size: 0.88rem;
 }
 
+.empty-filtered {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.btn-reset-inline {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid $rg-blue-border;
+  background: $rg-blue-soft;
+  color: $rg-blue;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-family: inherit;
+  padding: 7px 14px;
+  border-radius: var(--rg-radius-sm);
+  cursor: pointer;
+  transition: var(--rg-transition-ui);
+
+  &:hover {
+    background: $rg-blue;
+    color: #ffffff;
+    border-color: $rg-blue;
+  }
+}
+
+// ── Table Toolbar (Search & Filters) ─────────────────────────────────
+.table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.search-field {
+  position: relative;
+  flex: 1 1 280px;
+  min-width: 220px;
+  display: flex;
+  align-items: center;
+  background: $surface;
+  border: 1px solid $border;
+  border-radius: var(--rg-radius-md);
+  transition: var(--rg-transition-ui);
+
+  &:focus-within {
+    border-color: $rg-blue;
+    box-shadow: 0 0 0 3px $rg-blue-soft;
+  }
+
+  .search-icon {
+    margin-left: 11px;
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    color: $text-muted;
+    flex-shrink: 0;
+  }
+
+  input {
+    width: 100%;
+    border: none;
+    background: transparent;
+    padding: 9px 36px 9px 9px;
+    font-size: 0.85rem;
+    font-family: inherit;
+    color: $text;
+    outline: none;
+
+    &::placeholder {
+      color: $text-muted;
+      opacity: 0.8;
+    }
+
+    &::-webkit-search-cancel-button {
+      -webkit-appearance: none;
+    }
+  }
+
+  .search-clear-btn {
+    position: absolute;
+    right: 6px;
+    appearance: none;
+    -webkit-appearance: none;
+    border: none;
+    background: transparent;
+    color: $text-muted;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--rg-radius-sm);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: var(--rg-transition-ui);
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -9px;
+    }
+
+    mat-icon {
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+    }
+
+    &:hover {
+      background: $rg-blue-soft;
+      color: $rg-blue;
+    }
+  }
+}
+
+.filter-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.filter-select,
+.page-size-select {
+  appearance: auto;
+  background: $surface;
+  border: 1px solid $border;
+  border-radius: var(--rg-radius-md);
+  padding: 8px 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-family: inherit;
+  color: $text;
+  cursor: pointer;
+  transition: var(--rg-transition-ui);
+
+  &:hover {
+    border-color: $rg-blue-border;
+  }
+
+  &:focus {
+    outline: none;
+    border-color: $rg-blue;
+    box-shadow: 0 0 0 3px $rg-blue-soft;
+  }
+}
+
+.btn-reset-filters {
+  position: relative;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid $border;
+  background: $surface;
+  color: $text-muted;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-family: inherit;
+  padding: 8px 12px;
+  border-radius: var(--rg-radius-md);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: var(--rg-transition-ui);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -5px -2px;
+  }
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover {
+    border-color: $rg-blue-border;
+    background: $rg-blue-soft;
+    color: $rg-blue;
+  }
+}
+
+// ── Table Paginator ──────────────────────────────────────────────────
+.table-paginator {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background: oklch(0.978 0.006 258);
+  border-top: 1px solid $border;
+  font-size: 0.8rem;
+  color: $text-muted;
+}
+
+.paginator-left,
+.paginator-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.page-size-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.page-size-select {
+  padding: 4px 8px;
+  border-radius: var(--rg-radius-sm);
+}
+
+.page-range,
+.page-indicator {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: $text;
+}
+
+.paginator-btn {
+  position: relative;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid $border;
+  border-radius: var(--rg-radius-sm);
+  background: $surface;
+  color: $text;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: var(--rg-transition-ui);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: $rg-blue;
+    background: $rg-blue-soft;
+    color: $rg-blue;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
 .message.error {
   color: $rg-red-dark;
   background: $rg-red-soft;
