@@ -117,22 +117,30 @@ describe('VideoCall', () => {
     expect(popoutEvents).toEqual([true]);
     expect(popoutBtn.getAttribute('aria-pressed')).toBe('true');
     expect(compiled.querySelector('.feed-popout-placeholder')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-topbar')).toBeTruthy();
     expect(popoutDoc.querySelector('.popout-video')).toBeTruthy();
 
-    // Orientation toggle inside pop-out window switches to landscape & resizes popup
-    const popoutOrientBtn = popoutDoc.querySelector('.popout-orientation-btn') as HTMLButtonElement;
-    expect(popoutOrientBtn).toBeTruthy();
-    expect(popoutOrientBtn.textContent?.trim()).toBe('Querformat');
-    popoutOrientBtn.click();
+    // Orientation segment (Hoch | Quer) inside pop-out window switches cleanly & resizes popup
+    const portraitBtn = popoutDoc.querySelector('.popout-orient-portrait') as HTMLButtonElement;
+    const landscapeBtn = popoutDoc.querySelector('.popout-orient-landscape') as HTMLButtonElement;
+    expect(portraitBtn).toBeTruthy();
+    expect(landscapeBtn).toBeTruthy();
+    expect(portraitBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(landscapeBtn.getAttribute('aria-pressed')).toBe('false');
+
+    landscapeBtn.click();
     fixture.detectChanges();
     expect(component.orientationMode()).toBe('landscape');
     expect((mockPopup as any).resizeTo).toHaveBeenCalledWith(960, 560);
-    expect(popoutOrientBtn.textContent?.trim()).toBe('Hochformat');
+    expect(landscapeBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(portraitBtn.getAttribute('aria-pressed')).toBe('false');
 
-    popoutOrientBtn.click();
+    portraitBtn.click();
     fixture.detectChanges();
     expect(component.orientationMode()).toBe('portrait');
     expect((mockPopup as any).resizeTo).toHaveBeenCalledWith(460, 800);
+    expect(portraitBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(landscapeBtn.getAttribute('aria-pressed')).toBe('false');
 
     // Closing via placeholder "Hierher zurückholen" restores inline feed
     const returnBtn = Array.from(compiled.querySelectorAll('.popout-action-btn')).find((b) =>

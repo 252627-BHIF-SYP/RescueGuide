@@ -55,9 +55,11 @@ export class VideoCall implements OnInit, OnDestroy {
   private popoutWindow: Window | null = null;
   private popoutVideoEl: HTMLVideoElement | null = null;
   private popoutStandbyEl: HTMLElement | null = null;
+  private popoutStandbyTitleEl: HTMLElement | null = null;
   private popoutLiveOverlayEl: HTMLElement | null = null;
   private popoutCallerLabelEl: HTMLElement | null = null;
-  private popoutOrientationBtnEl: HTMLButtonElement | null = null;
+  private popoutPortraitBtnEl: HTMLButtonElement | null = null;
+  private popoutLandscapeBtnEl: HTMLButtonElement | null = null;
   private popoutClosePollTimer?: ReturnType<typeof setInterval>;
   private popoutBlockedTimer?: ReturnType<typeof setTimeout>;
 
@@ -353,11 +355,17 @@ export class VideoCall implements OnInit, OnDestroy {
   }
 
   toggleOrientation() {
-    this.manualOrientationOverride = true;
     const next: 'portrait' | 'landscape' = this.orientationMode() === 'portrait' ? 'landscape' : 'portrait';
-    this.orientationMode.set(next);
-    this.orientationChange.emit(next);
-    this.syncPopoutOrientation(true);
+    this.setOrientation(next, true);
+  }
+
+  setOrientation(mode: 'portrait' | 'landscape', resizePopup = false) {
+    this.manualOrientationOverride = true;
+    if (this.orientationMode() !== mode) {
+      this.orientationMode.set(mode);
+      this.orientationChange.emit(mode);
+    }
+    this.syncPopoutOrientation(resizePopup);
   }
 
   @HostListener('window:beforeunload')
@@ -450,9 +458,11 @@ export class VideoCall implements OnInit, OnDestroy {
     this.popoutWindow = null;
     this.popoutVideoEl = null;
     this.popoutStandbyEl = null;
+    this.popoutStandbyTitleEl = null;
     this.popoutLiveOverlayEl = null;
     this.popoutCallerLabelEl = null;
-    this.popoutOrientationBtnEl = null;
+    this.popoutPortraitBtnEl = null;
+    this.popoutLandscapeBtnEl = null;
     if (this.isPoppedOut()) {
       this.isPoppedOut.set(false);
       this.popoutChange.emit(false);
@@ -477,93 +487,134 @@ export class VideoCall implements OnInit, OnDestroy {
         padding: 0;
         width: 100%;
         height: 100%;
-        background: #0b111c;
+        background: #0f172a;
         color: #f8fafc;
         font-family: Roboto, "Segoe UI", system-ui, sans-serif;
         overflow: hidden;
       }
-      .popout-stage {
-        position: relative;
-        width: 100vw;
+      body {
+        display: flex;
+        flex-direction: column;
         height: 100dvh;
+      }
+      .popout-topbar {
+        flex-shrink: 0;
+        height: 42px;
+        padding: 0 12px;
+        background: #131c2e;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .popout-title-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+      .popout-heading {
+        font-size: 0.84rem;
+        font-weight: 700;
+        color: #e2e8f0;
+        white-space: nowrap;
+      }
+      .popout-live {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+      .popout-live-badge {
+        display: inline-flex;
+        align-items: center;
+        background: #dc2626;
+        color: #ffffff;
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        padding: 3px 8px;
+        border-radius: 4px;
+        flex-shrink: 0;
+      }
+      .popout-caller {
+        color: #cbd5e1;
+        font-size: 0.78rem;
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .popout-controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+      .popout-orient-segment {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        gap: 2px;
+      }
+      .popout-seg-btn,
+      .popout-return-btn {
+        appearance: none;
+        border: 1px solid transparent;
+        background: transparent;
+        color: #cbd5e1;
+        font-family: inherit;
+        font-size: 0.76rem;
+        font-weight: 600;
+        min-height: 28px;
+        padding: 4px 10px;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
+      }
+      .popout-seg-btn:hover {
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.08);
+      }
+      .popout-seg-btn.active {
+        background: #2353a1;
+        color: #ffffff;
+        border-color: rgba(255, 255, 255, 0.25);
+      }
+      .popout-return-btn {
+        border-color: rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.06);
+        color: #f8fafc;
+      }
+      .popout-return-btn:hover {
+        background: rgba(255, 255, 255, 0.94);
+        color: #0f172a;
+      }
+      .popout-seg-btn:focus-visible,
+      .popout-return-btn:focus-visible {
+        outline: 2px solid #ffffff;
+        outline-offset: 1px;
+      }
+      .popout-stage {
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+        position: relative;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: #000000;
+        background: #0f172a;
       }
       .popout-video {
         width: 100%;
         height: 100%;
         object-fit: contain;
-        background: #000000;
+        background: #0f172a;
         display: block;
-      }
-      .popout-live {
-        position: absolute;
-        top: 14px;
-        left: 14px;
-        z-index: 10;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        pointer-events: none;
-      }
-      .popout-live-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        background: #dc2626;
-        color: #ffffff;
-        font-size: 12px;
-        font-weight: 800;
-        letter-spacing: 0.08em;
-        padding: 4px 9px;
-        border-radius: 4px;
-      }
-      .popout-caller {
-        background: rgba(11, 17, 28, 0.78);
-        color: #f1f5f9;
-        font-size: 12px;
-        font-weight: 600;
-        padding: 4px 10px;
-        border-radius: 4px;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-      }
-      .popout-controls {
-        position: absolute;
-        top: 14px;
-        right: 14px;
-        z-index: 10;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      .popout-ctrl-btn {
-        appearance: none;
-        border: 1px solid rgba(255, 255, 255, 0.24);
-        background: rgba(11, 17, 28, 0.82);
-        color: #ffffff;
-        font-family: inherit;
-        font-size: 13px;
-        font-weight: 600;
-        min-height: 36px;
-        padding: 6px 12px;
-        border-radius: 6px;
-        cursor: pointer;
-        transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
-      }
-      .popout-ctrl-btn:hover {
-        background: rgba(255, 255, 255, 0.94);
-        color: #0f172a;
-      }
-      .popout-ctrl-btn.active {
-        background: #2353a1;
-        border-color: rgba(255, 255, 255, 0.4);
-        color: #ffffff;
-      }
-      .popout-ctrl-btn:focus-visible {
-        outline: 2px solid #ffffff;
-        outline-offset: 2px;
       }
       .popout-standby {
         position: absolute;
@@ -579,15 +630,74 @@ export class VideoCall implements OnInit, OnDestroy {
         pointer-events: none;
       }
       .popout-standby strong {
-        font-size: 15px;
+        font-size: 0.92rem;
         color: #f8fafc;
       }
       .popout-standby span {
-        font-size: 13px;
+        font-size: 0.8rem;
         color: #94a3b8;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .popout-seg-btn,
+        .popout-return-btn {
+          transition: none;
+        }
       }
     `;
     doc.head.appendChild(style);
+
+    const topbar = doc.createElement('header');
+    topbar.className = 'popout-topbar';
+
+    const titleGroup = doc.createElement('div');
+    titleGroup.className = 'popout-title-group';
+
+    const heading = doc.createElement('span');
+    heading.className = 'popout-heading';
+    heading.textContent = 'Live-Video';
+
+    const liveOverlay = doc.createElement('div');
+    liveOverlay.className = 'popout-live';
+    const liveBadge = doc.createElement('span');
+    liveBadge.className = 'popout-live-badge';
+    liveBadge.textContent = 'LIVE';
+    const callerLabel = doc.createElement('span');
+    callerLabel.className = 'popout-caller';
+    liveOverlay.append(liveBadge, callerLabel);
+    titleGroup.append(heading, liveOverlay);
+
+    const controls = doc.createElement('div');
+    controls.className = 'popout-controls';
+
+    const orientSegment = doc.createElement('div');
+    orientSegment.className = 'popout-orient-segment';
+    orientSegment.setAttribute('role', 'group');
+    orientSegment.setAttribute('aria-label', 'Video-Ausrichtung');
+
+    const portraitBtn = doc.createElement('button');
+    portraitBtn.type = 'button';
+    portraitBtn.className = 'popout-seg-btn popout-orient-portrait';
+    portraitBtn.textContent = 'Hoch';
+    portraitBtn.title = 'Hochformat anzeigen';
+    portraitBtn.addEventListener('click', () => this.setOrientation('portrait', true));
+
+    const landscapeBtn = doc.createElement('button');
+    landscapeBtn.type = 'button';
+    landscapeBtn.className = 'popout-seg-btn popout-orient-landscape';
+    landscapeBtn.textContent = 'Quer';
+    landscapeBtn.title = 'Querformat anzeigen';
+    landscapeBtn.addEventListener('click', () => this.setOrientation('landscape', true));
+
+    orientSegment.append(portraitBtn, landscapeBtn);
+
+    const returnBtn = doc.createElement('button');
+    returnBtn.type = 'button';
+    returnBtn.className = 'popout-return-btn';
+    returnBtn.textContent = 'Zurück ins Hauptfenster';
+    returnBtn.addEventListener('click', () => this.closeVideoPopout());
+
+    controls.append(orientSegment, returnBtn);
+    topbar.append(titleGroup, controls);
 
     const stage = doc.createElement('div');
     stage.className = 'popout-stage';
@@ -598,31 +708,6 @@ export class VideoCall implements OnInit, OnDestroy {
     video.playsInline = true;
     video.muted = true;
 
-    const liveOverlay = doc.createElement('div');
-    liveOverlay.className = 'popout-live';
-    const liveBadge = doc.createElement('span');
-    liveBadge.className = 'popout-live-badge';
-    liveBadge.textContent = 'LIVE';
-    const callerLabel = doc.createElement('span');
-    callerLabel.className = 'popout-caller';
-    liveOverlay.append(liveBadge, callerLabel);
-
-    const controls = doc.createElement('div');
-    controls.className = 'popout-controls';
-
-    const orientationBtn = doc.createElement('button');
-    orientationBtn.type = 'button';
-    orientationBtn.className = 'popout-ctrl-btn popout-orientation-btn';
-    orientationBtn.addEventListener('click', () => this.toggleOrientation());
-
-    const returnBtn = doc.createElement('button');
-    returnBtn.type = 'button';
-    returnBtn.className = 'popout-ctrl-btn popout-return-btn';
-    returnBtn.textContent = 'Zurück ins Hauptfenster';
-    returnBtn.addEventListener('click', () => this.closeVideoPopout());
-
-    controls.append(orientationBtn, returnBtn);
-
     const standby = doc.createElement('div');
     standby.className = 'popout-standby';
     const standbyTitle = doc.createElement('strong');
@@ -631,26 +716,28 @@ export class VideoCall implements OnInit, OnDestroy {
     standbySub.textContent = 'Sobald der Ersthelfer streamt, erscheint das Bild automatisch hier.';
     standby.append(standbyTitle, standbySub);
 
-    stage.append(video, liveOverlay, controls, standby);
-    doc.body.appendChild(stage);
+    stage.append(video, standby);
+    doc.body.append(topbar, stage);
 
     this.popoutVideoEl = video;
     this.popoutStandbyEl = standby;
+    this.popoutStandbyTitleEl = heading;
     this.popoutLiveOverlayEl = liveOverlay;
     this.popoutCallerLabelEl = callerLabel;
-    this.popoutOrientationBtnEl = orientationBtn;
+    this.popoutPortraitBtnEl = portraitBtn;
+    this.popoutLandscapeBtnEl = landscapeBtn;
     this.syncPopoutOrientation(false);
   }
 
   private syncPopoutOrientation(resizePopup = false) {
     const isLandscape = this.orientationMode() === 'landscape';
-    if (this.popoutOrientationBtnEl) {
-      this.popoutOrientationBtnEl.textContent = isLandscape ? 'Hochformat' : 'Querformat';
-      this.popoutOrientationBtnEl.setAttribute('aria-pressed', String(isLandscape));
-      this.popoutOrientationBtnEl.title = isLandscape
-        ? 'Auf Hochformat umschalten'
-        : 'Auf Querformat umschalten';
-      this.popoutOrientationBtnEl.classList.toggle('active', isLandscape);
+    if (this.popoutPortraitBtnEl) {
+      this.popoutPortraitBtnEl.classList.toggle('active', !isLandscape);
+      this.popoutPortraitBtnEl.setAttribute('aria-pressed', String(!isLandscape));
+    }
+    if (this.popoutLandscapeBtnEl) {
+      this.popoutLandscapeBtnEl.classList.toggle('active', isLandscape);
+      this.popoutLandscapeBtnEl.setAttribute('aria-pressed', String(isLandscape));
     }
     if (resizePopup && this.popoutWindow && !this.popoutWindow.closed) {
       try {
@@ -680,6 +767,9 @@ export class VideoCall implements OnInit, OnDestroy {
       const hasCall = !!this.activeCallId;
       this.popoutLiveOverlayEl.style.display = hasCall ? 'flex' : 'none';
       this.popoutCallerLabelEl.textContent = this.activeCallId ?? '';
+      if (this.popoutStandbyTitleEl) {
+        this.popoutStandbyTitleEl.style.display = hasCall ? 'none' : 'inline';
+      }
     }
   }
 

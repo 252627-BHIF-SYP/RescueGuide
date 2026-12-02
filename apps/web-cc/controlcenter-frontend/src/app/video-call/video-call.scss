@@ -127,7 +127,7 @@ $border-dark:  oklch(0.3078 0.0685 260.86);
     height: 100%;
     object-fit: contain;
     object-position: center;
-    background: #000000;
+    background: $surface-dark;
     z-index: 2;
     position: absolute;
     inset: 0;

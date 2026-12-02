@@ -77,6 +77,7 @@
       class="video-column"
       [class.is-landscape]="videoOrientation() === 'landscape'"
       [class.is-collapsed]="isVideoPoppedOut()"
+      [attr.inert]="isVideoPoppedOut() ? '' : null"
     >
       <div class="video-container">
         <app-video-call
@@ -85,6 +86,30 @@
         ></app-video-call>
       </div>
     </aside>
+
+    @if (isVideoPoppedOut()) {
+      <aside class="video-dock-strip" aria-label="Ausgelagertes Live-Video">
+        <button
+          type="button"
+          class="dock-return-btn"
+          (click)="returnExternalVideo()"
+          aria-label="Live-Video zurück ins Hauptfenster holen"
+          title="Live-Video zurückholen"
+        >
+          <mat-icon aria-hidden="true">close_fullscreen</mat-icon>
+        </button>
+        <button
+          type="button"
+          class="dock-focus-btn"
+          (click)="focusExternalVideo()"
+          aria-label="Separates Live-Video-Fenster fokussieren"
+          title="Video-Fenster in den Vordergrund holen"
+        >
+          <mat-icon class="dock-video-icon" aria-hidden="true">videocam</mat-icon>
+          <span class="dock-label">Live-Video extern</span>
+        </button>
+      </aside>
+    }
 
     <!-- RECHTER BEREICH: Workspace mit Tabs (Protokoll / Maßnahmen & Pläne) (~72% Breite) -->
     <section class="workspace-column">
@@ -104,30 +129,6 @@
             <span class="tab-label">Maßnahmen senden</span>
           </button>
         </div>
-
-        @if (isVideoPoppedOut()) {
-          <div class="external-video-pill" role="status">
-            <mat-icon class="ext-video-icon" aria-hidden="true">open_in_new</mat-icon>
-            <span class="ext-video-label">Video extern</span>
-            <button
-              type="button"
-              class="ext-video-btn"
-              (click)="focusExternalVideo()"
-              title="Separates Video-Fenster in den Vordergrund holen"
-            >
-              Fokussieren
-            </button>
-            <button
-              type="button"
-              class="ext-video-btn primary"
-              (click)="returnExternalVideo()"
-              title="Live-Video zurück ins Hauptfenster holen"
-            >
-              <mat-icon aria-hidden="true">close_fullscreen</mat-icon>
-              <span>Zurückholen</span>
-            </button>
-          </div>
-        }
       </header>
 
       <!-- Tab Content Area -->
