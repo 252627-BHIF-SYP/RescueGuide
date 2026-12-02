@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, HostListener, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { catchError, forkJoin, map, of } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -53,6 +54,12 @@ export class Dashboard implements OnInit, OnDestroy {
   readonly pageSize = signal<number>(10);
   readonly pageSizeOptions = [10, 25, 50];
   readonly currentPage = signal<number>(1);
+
+  // Multi-Select & Sammel-Export (Issue 149)
+  readonly selectedIds = signal<Set<number>>(new Set());
+  readonly isBatchExporting = signal<boolean>(false);
+  readonly batchExportError = signal<string>('');
+  readonly selectedCount = computed(() => this.selectedIds().size);
 
   // Protokoll-Bearbeitung & Dialog (Issue 133 & 97)
   readonly selectedEmergency = signal<DashboardEmergency | null>(null);
@@ -275,6 +282,14 @@ export class Dashboard implements OnInit, OnDestroy {
     this.dashboardService.getEmergencies().subscribe({
       next: (emergencies) => {
         this.emergencies.set(emergencies);
+        const validIds = new Set(emergencies.map((e) => e.id));
+        this.selectedIds.update((prev) => {
+          const next = new Set<number>();
+          for (const id of prev) {
+            if (validIds.has(id)) next.add(id);
+          }
+          return next;
+        });
         this.error.set('');
         this.loading.set(false);
         this.refreshing.set(false);
@@ -410,6 +425,98 @@ export class Dashboard implements OnInit, OnDestroy {
           this.protocolError.set('Das Einsatzprotokoll konnte nicht gelöscht werden.');
         },
       });
+    });
+  }
+
+  // ── Multi-Select & Sammel-PDF-Export (Issue 149) ──
+  isSelected(id: number): boolean {
+    return this.selectedIds().has(id);
+  }
+
+  areAllSelected(list: DashboardEmergency[]): boolean {
+    return list.length > 0 && list.every((emergency) => this.selectedIds().has(emergency.id));
+  }
+
+  areSomeSelected(list: DashboardEmergency[]): boolean {
+    const selectedInList = list.filter((emergency) => this.selectedIds().has(emergency.id)).length;
+    return selectedInList > 0 && selectedInList < list.length;
+  }
+
+  toggleSelection(id: number, event?: Event): void {
+    event?.stopPropagation();
+    this.batchExportError.set('');
+    this.selectedIds.update((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  toggleSelectAll(list: DashboardEmergency[], event?: Event): void {
+    event?.stopPropagation();
+    this.batchExportError.set('');
+    const allSelected = this.areAllSelected(list);
+    this.selectedIds.update((prev) => {
+      const next = new Set(prev);
+      for (const emergency of list) {
+        if (allSelected) {
+          next.delete(emergency.id);
+        } else {
+          next.add(emergency.id);
+        }
+      }
+      return next;
+    });
+  }
+
+  clearSelection(): void {
+    this.selectedIds.set(new Set());
+    this.batchExportError.set('');
+  }
+
+  exportSelectedPdfs(): void {
+    const ids = this.selectedIds();
+    const selected = this.emergencies().filter((emergency) => ids.has(emergency.id));
+    if (selected.length === 0 || this.isBatchExporting()) return;
+
+    this.isBatchExporting.set(true);
+    this.batchExportError.set('');
+
+    forkJoin(
+      selected.map((emergency) =>
+        this.emergencyService.getProtocolByEmergencyId(emergency.id).pipe(
+          map((protocol) => ({ protocol, meta: this.getEmergencyMeta(emergency) })),
+          catchError(() => of(null)),
+        ),
+      ),
+    ).subscribe({
+      next: async (results) => {
+        const validItems = results.filter(
+          (item): item is { protocol: EmergencyProtocol; meta: PdfExportMetadata } => item !== null,
+        );
+        if (validItems.length === 0) {
+          this.batchExportError.set('Ausgewählte Protokolle konnten nicht geladen werden.');
+          this.isBatchExporting.set(false);
+          return;
+        }
+        try {
+          await this.pdfExportService.exportMultipleProtocols(validItems);
+          this.clearSelection();
+        } catch (err) {
+          console.error('Fehler beim Sammel-PDF-Export', err);
+          this.batchExportError.set('PDF-Export fehlgeschlagen.');
+        } finally {
+          this.isBatchExporting.set(false);
+        }
+      },
+      error: () => {
+        this.batchExportError.set('Ausgewählte Protokolle konnten nicht geladen werden.');
+        this.isBatchExporting.set(false);
+      },
     });
   }
 
