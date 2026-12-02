@@ -1,14 +1,7 @@
 import { Component, input, output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { MatIcon } from '@angular/material/icon';
-import { MatCard, MatCardContent } from '@angular/material/card';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatButtonModule } from '@angular/material/button';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { EmergencyProtocol, EmergencyService } from '../services/emergency.service';
 import { PdfExportService, PdfExportMetadata } from '../services/pdf-export.service';
 import {
@@ -19,20 +12,7 @@ import {
 @Component({
   selector: 'app-emergency-checklist',
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    ReactiveFormsModule,
-    MatIcon,
-    MatCard,
-    MatCardContent,
-    MatCheckboxModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatButtonModule,
-    MatTooltipModule,
-  ],
+  imports: [CommonModule, FormsModule, MatIcon],
   templateUrl: './emergency-checklist.html',
   styleUrl: './emergency-checklist.scss',
 })
@@ -92,13 +72,18 @@ export class EmergencyChecklist {
   }
 
   get alarmedUnitsCount(): number {
+    return this.alarmedUnitCodes.length;
+  }
+
+  get alarmedUnitCodes(): string[] {
     const d = this.emergencyData();
-    let c = 0;
-    if (d.alarmedRD) c++;
-    if (d.alarmedNA) c++;
-    if (d.alarmedPol) c++;
-    if (d.alarmedFW) c++;
-    return c;
+    if (!d) return [];
+    const units: string[] = [];
+    if (d.alarmedRD) units.push('RD');
+    if (d.alarmedNA) units.push('NA');
+    if (d.alarmedPol) units.push('Pol');
+    if (d.alarmedFW) units.push('FW');
+    return units;
   }
 
   onFieldChange() {

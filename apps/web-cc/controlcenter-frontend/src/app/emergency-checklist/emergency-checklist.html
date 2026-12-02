@@ -1,7 +1,36 @@
-<mat-card class="checklist-card">
-  <mat-card-content class="protocol-content">
+<div class="checklist-shell">
+  <!-- Kompakte Statusleiste oben -->
+  <div class="protocol-status-bar">
+    <div class="status-progress">
+      <span class="status-label">Einsatzdaten</span>
+      <span class="status-count">{{ filledFieldsCount }} / {{ totalFields }}</span>
+      <div
+        class="status-progress-track"
+        role="progressbar"
+        [attr.aria-valuenow]="progressPercent"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-label="Fortschritt Einsatzprotokoll"
+      >
+        <span class="status-progress-fill" [style.width.%]="progressPercent"></span>
+      </div>
+    </div>
+
+    <div class="status-units">
+      @if (alarmedUnitCodes.length > 0) {
+        <span class="units-caption">Alarmiert:</span>
+        @for (code of alarmedUnitCodes; track code) {
+          <span class="mini-unit-badge" [class]="code.toLowerCase()">{{ code }}</span>
+        }
+      } @else {
+        <span class="units-empty">Keine Einheiten alarmiert</span>
+      }
+    </div>
+  </div>
+
+  <div class="protocol-content">
     <form class="protocol-form" (ngSubmit)="$event.preventDefault()">
-      <!-- ── LINKER BLOCK: Einsatzdaten, Lage & Alarmierung (Issue 135) ── -->
+      <!-- ── LINKER BLOCK: Einsatzdaten & Lage (Issue 135) ── -->
       <section class="form-card-panel left-panel">
         <div class="panel-header">
           <div class="panel-header-title">
@@ -12,14 +41,23 @@
 
         <div class="panel-body">
           <!-- Art des Notrufs -->
-          <div class="input-group" [class.field-filled]="isFilled('type')" [class.field-pending]="!isFilled('type')">
+          <div
+            class="input-group"
+            [class.field-filled]="isFilled('type')"
+            [class.field-pending]="!isFilled('type')"
+          >
             <div class="label-row">
               <label class="input-label" for="emergencyType">Art des Notrufs</label>
             </div>
             <div class="select-wrapper">
               <mat-icon class="field-icon">emergency</mat-icon>
-              <select id="emergencyType" class="custom-select" [(ngModel)]="emergencyData().type" name="emergencyType"
-                (ngModelChange)="onFieldChange()">
+              <select
+                id="emergencyType"
+                class="custom-select"
+                [(ngModel)]="emergencyData().type"
+                name="emergencyType"
+                (ngModelChange)="onFieldChange()"
+              >
                 <option value="" disabled>Art wählen...</option>
                 <option value="Medizinischer Notfall">Medizinischer Notfall</option>
                 <option value="Verkehrsunfall">Verkehrsunfall</option>
@@ -30,158 +68,124 @@
               </select>
               <mat-icon class="select-arrow">expand_more</mat-icon>
               @if (isFilled('type')) {
-              <mat-icon class="field-check-icon">check</mat-icon>
+                <mat-icon class="field-check-icon">check</mat-icon>
               }
             </div>
           </div>
 
           <!-- Einsatzadresse / Standort -->
-          <div class="input-group" [class.field-filled]="isFilled('address')"
-            [class.field-pending]="!isFilled('address')">
+          <div
+            class="input-group"
+            [class.field-filled]="isFilled('address')"
+            [class.field-pending]="!isFilled('address')"
+          >
             <div class="label-row">
               <label class="input-label" for="address">Einsatzadresse / Standort</label>
             </div>
             <div class="input-wrapper">
               <mat-icon class="field-icon">place</mat-icon>
-              <input id="address" type="text" class="custom-input" [(ngModel)]="emergencyData().address" name="address"
-                (ngModelChange)="onFieldChange()" placeholder="Straße, Hausnummer, Ort..." />
+              <input
+                id="address"
+                type="text"
+                class="custom-input"
+                [(ngModel)]="emergencyData().address"
+                name="address"
+                (ngModelChange)="onFieldChange()"
+                placeholder="Straße, Hausnummer, Ort..."
+              />
               @if (isFilled('address')) {
-              <mat-icon class="field-check-icon">check</mat-icon>
+                <mat-icon class="field-check-icon">check</mat-icon>
               }
             </div>
           </div>
 
-          <!-- ANZAHL VERLETZTE (Issue 135: Nach links verschoben) -->
-          <div class="input-group" [class.field-filled]="isFilled('injuredCount')"
-            [class.field-pending]="!isFilled('injuredCount')">
+          <!-- ANZAHL VERLETZTE (Issue 135: links) -->
+          <div
+            class="input-group"
+            [class.field-filled]="isFilled('injuredCount')"
+            [class.field-pending]="!isFilled('injuredCount')"
+          >
             <div class="label-row">
               <label class="input-label" for="injuredCount">Anzahl Verletzte</label>
             </div>
             <div class="input-wrapper">
               <mat-icon class="field-icon">personal_injury</mat-icon>
-              <input id="injuredCount" type="number" min="0" class="custom-input"
-                [(ngModel)]="emergencyData().injuredCount" name="injuredCount" (ngModelChange)="onFieldChange()"
-                placeholder="0" />
+              <input
+                id="injuredCount"
+                type="number"
+                min="0"
+                class="custom-input"
+                [(ngModel)]="emergencyData().injuredCount"
+                name="injuredCount"
+                (ngModelChange)="onFieldChange()"
+                placeholder="0"
+              />
               @if (isFilled('injuredCount')) {
-              <mat-icon class="field-check-icon">check</mat-icon>
+                <mat-icon class="field-check-icon">check</mat-icon>
               }
             </div>
           </div>
 
           <!-- Lagebericht / Beschreibung -->
-          <div class="input-group" [class.field-filled]="isFilled('description')"
-            [class.field-pending]="!isFilled('description')">
+          <div
+            class="input-group description-group"
+            [class.field-filled]="isFilled('description')"
+            [class.field-pending]="!isFilled('description')"
+          >
             <div class="label-row">
-              <label class="input-label" for="description">Lagebeschreibung (Was ist passiert?)</label>
+              <label class="input-label" for="description">Lagebeschreibung</label>
             </div>
-            <textarea id="description" class="custom-textarea" rows="3" [(ngModel)]="emergencyData().description"
-              name="description" (ngModelChange)="onFieldChange()"
-              placeholder="Schilderung der Situation, Bewusstseinszustand, Verletzungsmuster, Vitalzeichen..."></textarea>
+            <textarea
+              id="description"
+              class="custom-textarea"
+              rows="3"
+              [(ngModel)]="emergencyData().description"
+              name="description"
+              (ngModelChange)="onFieldChange()"
+              placeholder="Was ist passiert? Bewusstseinszustand, Verletzungsmuster, Vitalzeichen..."
+            ></textarea>
           </div>
         </div>
       </section>
 
-      <!-- ── RECHTER BLOCK: Anrufer & Alarmierung ── -->
+      <!-- ── RECHTER BLOCK: Alarmierung & Anrufer ── -->
       <section class="form-card-panel right-panel">
         <div class="panel-header">
           <div class="panel-header-title">
-            <mat-icon class="panel-icon">person</mat-icon>
-            <span class="panel-title">Anrufer &amp; Alarmierung</span>
+            <mat-icon class="panel-icon">notifications_active</mat-icon>
+            <span class="panel-title">Alarmierung &amp; Anrufer</span>
           </div>
         </div>
 
         <div class="panel-body">
-          <!-- Name des Anrufers -->
-          <div class="input-group" [class.field-filled]="isFilled('callerName')"
-            [class.field-pending]="!isFilled('callerName')">
-            <div class="label-row">
-              <label class="input-label" for="callerName">Name des Anrufers</label>
-            </div>
-            <div class="input-wrapper">
-              <mat-icon class="field-icon">person</mat-icon>
-              <input id="callerName" type="text" class="custom-input" [(ngModel)]="emergencyData().callerName"
-                name="callerName" (ngModelChange)="onFieldChange()" placeholder="Vor- und Nachname des Anrufers" />
-              @if (isFilled('callerName')) {
-              <mat-icon class="field-check-icon">check</mat-icon>
-              }
-            </div>
-          </div>
-
-          <!-- Rückrufnummer & Anrufer-Typ -->
-          <div class="input-row-2">
-            <div class="input-group" [class.field-filled]="isFilled('callbackNumber')"
-              [class.field-pending]="!isFilled('callbackNumber')">
-              <div class="label-row">
-                <label class="input-label" for="callbackNumber">Rückrufnummer</label>
-              </div>
-              <div class="input-wrapper">
-                <mat-icon class="field-icon">phone</mat-icon>
-                <input id="callbackNumber" type="tel" class="custom-input" [(ngModel)]="emergencyData().callbackNumber"
-                  name="callbackNumber" (ngModelChange)="onFieldChange()" placeholder="+43 ..." />
-              </div>
-            </div>
-
-            <div class="input-group" [class.field-filled]="isFilled('callerType')"
-              [class.field-pending]="!isFilled('callerType')">
-              <div class="label-row">
-                <label class="input-label" for="callerType">Anrufer-Typ</label>
-              </div>
-              <div class="input-wrapper">
-                <input id="callerType" type="text" class="custom-input no-icon" list="callerTypeSuggestions"
-                  [(ngModel)]="emergencyData().callerType" name="callerType" (ngModelChange)="onFieldChange()"
-                  placeholder="z.B. Ersthelfer, Zeuge" />
-                <datalist id="callerTypeSuggestions">
-                  <option value="Ersthelfer"></option>
-                  <option value="Zeuge"></option>
-                  <option value="Betroffener"></option>
-                  <option value="Angehöriger"></option>
-                  <option value="Passant"></option>
-                </datalist>
-              </div>
-            </div>
-          </div>
-
-          <!-- Disponent -->
-          <div class="input-group" [class.field-filled]="isFilled('dispatcherName')"
-            [class.field-pending]="!isFilled('dispatcherName')">
-            <div class="label-row">
-              <label class="input-label" for="dispatcherName">Disponent (Leitstelle)</label>
-            </div>
-            <div class="input-wrapper">
-              <mat-icon class="field-icon">badge</mat-icon>
-              <input id="dispatcherName" type="text" class="custom-input" [(ngModel)]="emergencyData().dispatcherName"
-                name="dispatcherName" (ngModelChange)="onFieldChange()" placeholder="Name des Operators" />
-              @if (isFilled('dispatcherName')) {
-              <mat-icon class="field-check-icon">check</mat-icon>
-              }
-            </div>
-          </div>
-
-          <!-- EINSATZMITTEL-ALARMIERUNG -->
-          <div class="input-group alarm-section" [class.field-filled]="isFilled('alarms')"
-            [class.field-pending]="!isFilled('alarms')">
+          <!-- EINSATZMITTEL-ALARMIERUNG (auf Augenhöhe ganz oben) -->
+          <div
+            class="input-group alarm-section"
+            [class.field-filled]="isFilled('alarms')"
+            [class.field-pending]="!isFilled('alarms')"
+          >
             <div class="label-row">
               <label class="input-label">Einsatzmittel-Alarmierung</label>
               @if (isFilled('alarms')) {
-              <span class="status-indicator filled">
-                <mat-icon>check_circle</mat-icon> {{ alarmedUnitsCount }} alarmiert
-              </span>
-              } @else {
-              <span class="status-indicator pending">
-                <mat-icon>radio_button_unchecked</mat-icon> Keine Einheiten alarmiert
-              </span>
+                <span class="status-indicator filled">
+                  <mat-icon>check_circle</mat-icon> {{ alarmedUnitsCount }} alarmiert
+                </span>
               }
             </div>
 
             <div class="alarm-grid-2x2">
-              <!-- RD: Rettungsdienst -->
-              <button type="button" class="alarm-chip rd" [class.active]="emergencyData().alarmedRD"
-                (click)="toggleAlarm('RD')">
+              <button
+                type="button"
+                class="alarm-chip rd"
+                [class.active]="emergencyData().alarmedRD"
+                [attr.aria-pressed]="emergencyData().alarmedRD"
+                (click)="toggleAlarm('RD')"
+              >
                 <div class="chip-check-box">
                   @if (emergencyData().alarmedRD) {
-                  <mat-icon class="rg-icon-swap">check</mat-icon>
+                    <mat-icon class="rg-icon-swap">check</mat-icon>
                   } @else {
-                  <mat-icon class="rg-icon-swap">add</mat-icon>
+                    <mat-icon class="rg-icon-swap">add</mat-icon>
                   }
                 </div>
                 <div class="chip-text">
@@ -190,14 +194,18 @@
                 </div>
               </button>
 
-              <!-- NA: Notarzt -->
-              <button type="button" class="alarm-chip na" [class.active]="emergencyData().alarmedNA"
-                (click)="toggleAlarm('NA')">
+              <button
+                type="button"
+                class="alarm-chip na"
+                [class.active]="emergencyData().alarmedNA"
+                [attr.aria-pressed]="emergencyData().alarmedNA"
+                (click)="toggleAlarm('NA')"
+              >
                 <div class="chip-check-box">
                   @if (emergencyData().alarmedNA) {
-                  <mat-icon class="rg-icon-swap">check</mat-icon>
+                    <mat-icon class="rg-icon-swap">check</mat-icon>
                   } @else {
-                  <mat-icon class="rg-icon-swap">add</mat-icon>
+                    <mat-icon class="rg-icon-swap">add</mat-icon>
                   }
                 </div>
                 <div class="chip-text">
@@ -206,14 +214,18 @@
                 </div>
               </button>
 
-              <!-- Pol: Polizei -->
-              <button type="button" class="alarm-chip pol" [class.active]="emergencyData().alarmedPol"
-                (click)="toggleAlarm('Pol')">
+              <button
+                type="button"
+                class="alarm-chip pol"
+                [class.active]="emergencyData().alarmedPol"
+                [attr.aria-pressed]="emergencyData().alarmedPol"
+                (click)="toggleAlarm('Pol')"
+              >
                 <div class="chip-check-box">
                   @if (emergencyData().alarmedPol) {
-                  <mat-icon class="rg-icon-swap">check</mat-icon>
+                    <mat-icon class="rg-icon-swap">check</mat-icon>
                   } @else {
-                  <mat-icon class="rg-icon-swap">add</mat-icon>
+                    <mat-icon class="rg-icon-swap">add</mat-icon>
                   }
                 </div>
                 <div class="chip-text">
@@ -222,14 +234,18 @@
                 </div>
               </button>
 
-              <!-- FW: Feuerwehr -->
-              <button type="button" class="alarm-chip fw" [class.active]="emergencyData().alarmedFW"
-                (click)="toggleAlarm('FW')">
+              <button
+                type="button"
+                class="alarm-chip fw"
+                [class.active]="emergencyData().alarmedFW"
+                [attr.aria-pressed]="emergencyData().alarmedFW"
+                (click)="toggleAlarm('FW')"
+              >
                 <div class="chip-check-box">
                   @if (emergencyData().alarmedFW) {
-                  <mat-icon class="rg-icon-swap">check</mat-icon>
+                    <mat-icon class="rg-icon-swap">check</mat-icon>
                   } @else {
-                  <mat-icon class="rg-icon-swap">add</mat-icon>
+                    <mat-icon class="rg-icon-swap">add</mat-icon>
                   }
                 </div>
                 <div class="chip-text">
@@ -240,47 +256,159 @@
             </div>
           </div>
 
+          <hr class="panel-divider" />
+
+          <!-- Sekundärdaten: Anrufer & Disposition -->
+          <div class="caller-subgrid">
+            <div class="input-row-2">
+              <div
+                class="input-group"
+                [class.field-filled]="isFilled('callerName')"
+                [class.field-pending]="!isFilled('callerName')"
+              >
+                <div class="label-row">
+                  <label class="input-label" for="callerName">Name des Anrufers</label>
+                </div>
+                <div class="input-wrapper">
+                  <mat-icon class="field-icon">person</mat-icon>
+                  <input
+                    id="callerName"
+                    type="text"
+                    class="custom-input"
+                    [(ngModel)]="emergencyData().callerName"
+                    name="callerName"
+                    (ngModelChange)="onFieldChange()"
+                    placeholder="Vor- und Nachname"
+                  />
+                  @if (isFilled('callerName')) {
+                    <mat-icon class="field-check-icon">check</mat-icon>
+                  }
+                </div>
+              </div>
+
+              <div
+                class="input-group"
+                [class.field-filled]="isFilled('callbackNumber')"
+                [class.field-pending]="!isFilled('callbackNumber')"
+              >
+                <div class="label-row">
+                  <label class="input-label" for="callbackNumber">Rückrufnummer</label>
+                </div>
+                <div class="input-wrapper">
+                  <mat-icon class="field-icon">phone</mat-icon>
+                  <input
+                    id="callbackNumber"
+                    type="tel"
+                    class="custom-input"
+                    [(ngModel)]="emergencyData().callbackNumber"
+                    name="callbackNumber"
+                    (ngModelChange)="onFieldChange()"
+                    placeholder="+43 ..."
+                  />
+                  @if (isFilled('callbackNumber')) {
+                    <mat-icon class="field-check-icon">check</mat-icon>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div class="input-row-2">
+              <div
+                class="input-group"
+                [class.field-filled]="isFilled('callerType')"
+                [class.field-pending]="!isFilled('callerType')"
+              >
+                <div class="label-row">
+                  <label class="input-label" for="callerType">Anrufer-Typ</label>
+                </div>
+                <div class="input-wrapper">
+                  <input
+                    id="callerType"
+                    type="text"
+                    class="custom-input no-icon"
+                    list="callerTypeSuggestions"
+                    [(ngModel)]="emergencyData().callerType"
+                    name="callerType"
+                    (ngModelChange)="onFieldChange()"
+                    placeholder="z. B. Ersthelfer, Zeuge"
+                  />
+                  <datalist id="callerTypeSuggestions">
+                    <option value="Ersthelfer"></option>
+                    <option value="Zeuge"></option>
+                    <option value="Betroffener"></option>
+                    <option value="Angehöriger"></option>
+                    <option value="Passant"></option>
+                  </datalist>
+                </div>
+              </div>
+
+              <div
+                class="input-group"
+                [class.field-filled]="isFilled('dispatcherName')"
+                [class.field-pending]="!isFilled('dispatcherName')"
+              >
+                <div class="label-row">
+                  <label class="input-label" for="dispatcherName">Disponent (Leitstelle)</label>
+                </div>
+                <div class="input-wrapper">
+                  <mat-icon class="field-icon">badge</mat-icon>
+                  <input
+                    id="dispatcherName"
+                    type="text"
+                    class="custom-input"
+                    [(ngModel)]="emergencyData().dispatcherName"
+                    name="dispatcherName"
+                    (ngModelChange)="onFieldChange()"
+                    placeholder="Name des Operators"
+                  />
+                  @if (isFilled('dispatcherName')) {
+                    <mat-icon class="field-check-icon">check</mat-icon>
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
       <!-- ── MASSNAHMENVERLAUF (an Ersthelfer übergeben, schreibgeschützt) ── -->
       @if (instructionHistory.length > 0) {
-      <section class="form-card-panel history-panel">
-        <div class="panel-header">
-          <div class="panel-header-title">
-            <mat-icon class="panel-icon">fact_check</mat-icon>
-            <span class="panel-title">Maßnahmenverlauf Ersthelfer</span>
+        <section class="form-card-panel history-panel">
+          <div class="panel-header">
+            <div class="panel-header-title">
+              <mat-icon class="panel-icon">fact_check</mat-icon>
+              <span class="panel-title">Maßnahmenverlauf Ersthelfer</span>
+            </div>
+            <span class="panel-badge secondary">
+              {{ completedHistoryCount }} / {{ instructionHistory.length }} erledigt
+            </span>
           </div>
-          <span class="panel-badge secondary">
-            {{ completedHistoryCount }} / {{ instructionHistory.length }} erledigt
-          </span>
-        </div>
 
-        <ol class="history-list">
-          @for (entry of instructionHistory; track entry.order) {
-          <li class="history-entry" [class.open]="entry.status !== 'erledigt'">
-            <mat-icon class="history-status-icon">{{
-              entry.status === 'erledigt' ? 'check_circle' : 'radio_button_unchecked'
-              }}</mat-icon>
-            <span class="history-order">{{ entry.order }}.</span>
-            <span class="history-name">
-              {{ entry.name }}
-              @if (entry.planName) {
-              <small>{{ entry.planName }}</small>
-              }
-            </span>
-            <span class="history-time">
-              @if (entry.status === 'erledigt') {
-              erledigt {{ formatHistoryTime(entry.completedAt) }}
-              } @else {
-              nicht erledigt
-              }
-            </span>
-          </li>
-          }
-        </ol>
-      </section>
+          <ol class="history-list">
+            @for (entry of instructionHistory; track entry.order) {
+              <li class="history-entry" [class.open]="entry.status !== 'erledigt'">
+                <mat-icon class="history-status-icon">
+                  {{ entry.status === 'erledigt' ? 'check_circle' : 'radio_button_unchecked' }}
+                </mat-icon>
+                <span class="history-order">{{ entry.order }}.</span>
+                <span class="history-name">
+                  {{ entry.name }}
+                  @if (entry.planName) {
+                    <small>{{ entry.planName }}</small>
+                  }
+                </span>
+                <span class="history-time">
+                  @if (entry.status === 'erledigt') {
+                    erledigt {{ formatHistoryTime(entry.completedAt) }}
+                  } @else {
+                    nicht erledigt
+                  }
+                </span>
+              </li>
+            }
+          </ol>
+        </section>
       }
     </form>
-  </mat-card-content>
-</mat-card>
+  </div>
+</div>

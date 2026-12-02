@@ -1,21 +1,19 @@
 // ── RG+ Design Tokens (Emergency Checklist / CAD Protocol) ─────────────
 $accent: var(--rg-primary);
 $accent-soft: var(--rg-primary-soft);
-$accent-hover: var(--rg-primary-dark);
 $accent-border: var(--rg-primary-border);
 $surface: var(--rg-surface);
-$border: var(--rg-border);
-$border-light: var(--rg-border-light);
-$border-input: oklch(0.8690 0.0198 252.89);
+$canvas: var(--rg-bg);
+$border-alpha: oklch(0.2077 0.0398 265.75 / 0.13);
+$border-alpha-strong: oklch(0.2077 0.0398 265.75 / 0.24);
+$border-light-alpha: oklch(0.2077 0.0398 265.75 / 0.08);
 $text: var(--rg-text);
 $text-muted: var(--rg-text-muted);
 $success: var(--rg-success);
 $success-soft: var(--rg-success-soft);
 $success-border: var(--rg-success-border);
 $pending-soft: oklch(0.9842 0.0034 247.86);
-$pending-border: oklch(0.8690 0.0198 252.89);
 $pending-text: oklch(0.4455 0.0374 257.28);
-$radius: var(--rg-radius-md);
 
 :host {
   display: block;
@@ -23,40 +21,539 @@ $radius: var(--rg-radius-md);
   overflow: hidden;
 }
 
-.checklist-card {
+.checklist-shell {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: #f0f4fa;
-  border: 1px solid $border;
-  border-radius: $radius;
+  background: $canvas;
+  border: 1px solid $border-alpha;
+  border-radius: var(--rg-radius-md);
   box-shadow: 0 1px 4px rgba(35, 83, 161, 0.05);
   overflow: hidden;
+}
 
-  // ── Scrollable Protocol Content ────────────────────────────────────
-  .protocol-content {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 12px 14px;
+// ── Top Status Bar ────────────────────────────────────────────────────
+.protocol-status-bar {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  background: $surface;
+  border-bottom: 1px solid $border-light-alpha;
+}
+
+.status-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.status-label {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: $text-muted;
+}
+
+.status-count {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: $text;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-progress-track {
+  width: 96px;
+  height: 5px;
+  border-radius: var(--rg-radius-pill);
+  background: oklch(0.2077 0.0398 265.75 / 0.10);
+  overflow: hidden;
+}
+
+.status-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--rg-radius-pill);
+  background: $accent;
+  transition: width 200ms ease-out;
+}
+
+.status-units {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.units-caption,
+.units-empty {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: $text-muted;
+}
+
+.mini-unit-badge {
+  padding: 2px 7px;
+  border-radius: var(--rg-radius-sm);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+
+  &.rd {
+    background: var(--rg-danger-soft);
+    color: var(--rg-danger-dark);
+    border: 1px solid var(--rg-danger-border);
+  }
+  &.na {
+    background: oklch(0.9869 0.0214 95.28);
+    color: oklch(0.4732 0.1247 46.20);
+    border: 1px solid oklch(0.8790 0.1534 91.61);
+  }
+  &.pol {
+    background: $accent-soft;
+    color: var(--rg-primary-dark);
+    border: 1px solid $accent-border;
+  }
+  &.fw {
+    background: oklch(0.9801 0.0159 73.68);
+    color: oklch(0.4699 0.1539 38.67);
+    border: 1px solid oklch(0.8366 0.1165 66.29);
   }
 }
 
-// ── Two-Panel Grid ──────────────────────────────────────────────────
+// ── Scrollable Protocol Content ───────────────────────────────────────
+.protocol-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px;
+}
+
+// ── Two-Panel Grid ────────────────────────────────────────────────────
 .protocol-form {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1.15fr 0.85fr;
   gap: 12px;
   width: 100%;
-  max-width: 1020px;
+  max-width: 1120px;
   margin: 0 auto;
 
-  @media (max-width: 800px) {
+  @media (max-width: 860px) {
     grid-template-columns: 1fr;
   }
 }
 
-// ── Maßnahmenverlauf (read-only, volle Breite) ──────────────────────
+.form-card-panel {
+  background: $surface;
+  border: 1px solid $border-alpha;
+  border-radius: var(--rg-radius-md);
+  box-shadow: 0 1px 3px rgba(35, 83, 161, 0.04);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 9px;
+  border-bottom: 1px solid $border-light-alpha;
+}
+
+.panel-header-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  .panel-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    color: $accent;
+  }
+
+  .panel-title {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: $accent;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+}
+
+.panel-badge.secondary {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--rg-radius-sm);
+  background: oklch(0.968 0.007 255);
+  color: $text-muted;
+  border: 1px solid $border-light-alpha;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  flex: 1;
+}
+
+.panel-divider {
+  border: none;
+  height: 1px;
+  background: $border-light-alpha;
+  margin: 2px 0;
+}
+
+.caller-subgrid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+// ── Form Input Groups & Calm Status Indication ────────────────────────
+.input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  position: relative;
+
+  &.description-group {
+    flex: 1;
+
+    .custom-textarea {
+      flex: 1;
+      min-height: 74px;
+    }
+  }
+}
+
+.label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.input-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #334155;
+  letter-spacing: 0.01em;
+}
+
+.status-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: var(--rg-radius-sm);
+
+  mat-icon {
+    font-size: 12px;
+    width: 12px;
+    height: 12px;
+  }
+
+  &.filled {
+    background: $success-soft;
+    color: #15803d;
+    border: 1px solid $success-border;
+  }
+}
+
+.input-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+
+  @media (max-width: 520px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+// ── Inputs & Selects Wrappers with Icons ──────────────────────────────
+.input-wrapper,
+.select-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+
+  .field-icon {
+    position: absolute;
+    left: 10px;
+    font-size: 17px;
+    width: 17px;
+    height: 17px;
+    color: oklch(0.65 0.025 257);
+    pointer-events: none;
+    z-index: 2;
+    transition: color 150ms ease-out;
+  }
+
+  .field-check-icon {
+    position: absolute;
+    right: 9px;
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    color: $success;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .select-arrow {
+    position: absolute;
+    right: 28px;
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    color: $text-muted;
+    pointer-events: none;
+    z-index: 2;
+  }
+}
+
+.custom-input,
+.custom-select,
+.custom-textarea {
+  width: 100%;
+  appearance: none;
+  font-family: inherit;
+  font-size: 0.84rem;
+  color: $text;
+  background: $surface;
+  border: 1px solid $border-alpha;
+  border-radius: 6px;
+  box-sizing: border-box;
+  transition: var(--rg-transition-ui);
+
+  &::placeholder {
+    color: oklch(0.65 0.025 257);
+    font-size: 0.8rem;
+  }
+
+  &:hover {
+    border-color: $border-alpha-strong;
+  }
+
+  &:focus-visible {
+    border-color: $accent;
+    box-shadow: 0 0 0 2px oklch(0.4541 0.1369 259.74 / 0.20);
+    outline: none;
+  }
+}
+
+.input-group.field-filled {
+  .custom-input,
+  .custom-select,
+  .custom-textarea {
+    border-color: oklch(0.7107 0.0351 256.79 / 0.55);
+    border-left: 3px solid $success;
+
+    &:hover {
+      border-color: $border-alpha-strong;
+      border-left-color: $success;
+    }
+
+    &:focus-visible {
+      border-color: $accent;
+      border-left-color: $accent;
+    }
+  }
+
+  .field-icon {
+    color: $success;
+  }
+}
+
+.custom-input {
+  height: 36px;
+  padding: 0 28px 0 33px;
+
+  &.no-icon {
+    padding-left: 11px;
+  }
+
+  &[list]::-webkit-calendar-picker-indicator {
+    display: none !important;
+  }
+}
+
+.custom-select {
+  height: 36px;
+  padding: 0 46px 0 33px;
+  cursor: pointer;
+
+  option {
+    background: $surface;
+    color: $text;
+  }
+}
+
+.custom-textarea {
+  padding: 8px 11px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+// ── Alarm Section (2x2 Grid) ──────────────────────────────────────────
+.alarm-section {
+  padding: 10px 12px;
+  background: $pending-soft;
+  border: 1px dashed $border-alpha;
+  border-radius: 6px;
+  transition: var(--rg-transition-ui);
+
+  &.field-filled {
+    border-color: $success-border;
+    border-style: solid;
+  }
+}
+
+.alarm-grid-2x2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-top: 4px;
+}
+
+.alarm-chip {
+  position: relative;
+  appearance: none;
+  border: 1px solid $border-alpha;
+  background: $surface;
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 7px 9px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: var(--rg-transition-ui);
+
+  .chip-check-box {
+    width: 18px;
+    height: 18px;
+    border-radius: var(--rg-radius-sm);
+    border: 1.5px solid $border-alpha-strong;
+    background: $surface;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: $text-muted;
+    transition: var(--rg-transition-ui);
+    flex-shrink: 0;
+
+    mat-icon {
+      font-size: 13px;
+      width: 13px;
+      height: 13px;
+      color: inherit;
+    }
+  }
+
+  .chip-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.15;
+
+    .chip-code {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #334155;
+    }
+
+    .chip-name {
+      font-size: 0.74rem;
+      font-weight: 500;
+      color: $text-muted;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &:hover {
+    background: $accent-soft;
+    border-color: $accent-border;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $accent;
+    outline-offset: 1px;
+  }
+
+  &.active {
+    .chip-check-box {
+      color: #ffffff;
+    }
+
+    &.rd {
+      background: var(--rg-danger-soft);
+      border-color: oklch(0.6368 0.2078 25.33);
+
+      .chip-check-box {
+        background: var(--rg-danger);
+        border-color: var(--rg-danger);
+      }
+      .chip-code {
+        color: var(--rg-danger-dark);
+      }
+    }
+
+    &.na {
+      background: oklch(0.9869 0.0214 95.28);
+      border-color: oklch(0.7686 0.1647 70.08);
+
+      .chip-check-box {
+        background: oklch(0.6658 0.1574 58.32);
+        border-color: oklch(0.6658 0.1574 58.32);
+      }
+      .chip-code {
+        color: oklch(0.4732 0.1247 46.20);
+      }
+    }
+
+    &.pol {
+      background: $accent-soft;
+      border-color: oklch(0.6231 0.1880 259.81);
+
+      .chip-check-box {
+        background: $accent;
+        border-color: $accent;
+      }
+      .chip-code {
+        color: var(--rg-primary-dark);
+      }
+    }
+
+    &.fw {
+      background: oklch(0.9801 0.0159 73.68);
+      border-color: oklch(0.7049 0.1867 47.60);
+
+      .chip-check-box {
+        background: oklch(0.6461 0.1943 41.12);
+        border-color: oklch(0.6461 0.1943 41.12);
+      }
+      .chip-code {
+        color: oklch(0.4699 0.1539 38.67);
+      }
+    }
+  }
+}
+
+// ── Maßnahmenverlauf (read-only, volle Breite) ────────────────────────
 .history-panel {
   grid-column: 1 / -1;
 
@@ -66,14 +563,14 @@ $radius: var(--rg-radius-md);
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 5px;
   }
 
   .history-entry {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 6px 8px;
+    padding: 7px 10px;
     border-radius: 6px;
     background: $success-soft;
     border: 1px solid $success-border;
@@ -90,8 +587,9 @@ $radius: var(--rg-radius-md);
 
     .history-order {
       font-weight: 800;
-      color: #64748b;
+      color: $text-muted;
       min-width: 20px;
+      font-variant-numeric: tabular-nums;
     }
 
     .history-name {
@@ -116,7 +614,7 @@ $radius: var(--rg-radius-md);
 
     &.open {
       background: $pending-soft;
-      border-color: $pending-border;
+      border-color: $border-alpha;
       border-style: dashed;
 
       .history-status-icon,
@@ -127,427 +625,8 @@ $radius: var(--rg-radius-md);
   }
 }
 
-// ── Card Panel Container ────────────────────────────────────────────
-.form-card-panel {
-  background: #ffffff;
-  border: 1px solid $border;
-  border-radius: $radius;
-  box-shadow: 0 1px 3px rgba(35, 83, 161, 0.04);
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-
-  .panel-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-bottom: 8px;
-    border-bottom: 1px solid oklch(0.9594 0.0108 256.70);
-
-    .panel-header-title {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-
-      .panel-icon {
-        font-size: 18px;
-        width: 18px;
-        height: 18px;
-        color: $accent;
-      }
-
-      .panel-title {
-        font-size: 0.83rem;
-        font-weight: 800;
-        color: $accent;
-        letter-spacing: 0.03em;
-        text-transform: uppercase;
-      }
-    }
-
-    .panel-badge {
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      padding: 2px 7px;
-      border-radius: 4px;
-
-      &.primary {
-        background: $accent-soft;
-        color: $accent;
-        border: 1px solid $accent-border;
-      }
-
-      &.secondary {
-        background: #f1f5f9;
-        color: #475569;
-        border: 1px solid oklch(0.9288 0.0126 255.51);
-      }
-    }
-  }
-
-  .panel-body {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-  }
-}
-
-// ── Form Input Groups & Status Highlighting ──────────────────────────
-.input-group {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  position: relative;
-  transition: var(--rg-transition-ui);
-
-  .label-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-
-    .input-label {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: #334155;
-      letter-spacing: 0.01em;
-    }
-
-    .status-indicator {
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      padding: 1px 6px;
-      border-radius: 4px;
-      transition: var(--rg-transition-ui);
-
-      mat-icon {
-        font-size: 11px;
-        width: 11px;
-        height: 11px;
-      }
-
-      &.filled {
-        background: $success-soft;
-        color: #15803d;
-        border: 1px solid $success-border;
-      }
-
-      &.pending {
-        background: #f1f5f9;
-        color: $pending-text;
-        border: 1px solid oklch(0.9288 0.0126 255.51);
-      }
-    }
-  }
-
-  &.field-filled {
-
-    .custom-input,
-    .custom-select,
-    .custom-textarea {
-      background: #ffffff;
-      border-color: oklch(0.7107 0.0351 256.79);
-      border-left: 3px solid $success;
-      color: #0f172a;
-
-      &:hover {
-        border-color: oklch(0.5544 0.0407 257.42);
-        border-left-color: $success;
-      }
-
-      &:focus,
-      &:focus-visible {
-        border-color: $accent;
-        border-left-color: $accent;
-        box-shadow: 0 0 0 2px rgba(35, 83, 161, 0.2);
-        outline: none;
-      }
-    }
-
-    .field-icon {
-      color: $success !important;
-    }
-  }
-
-  &.field-pending {
-
-    .custom-input,
-    .custom-select,
-    .custom-textarea {
-      background: #ffffff;
-      border-color: $border-input;
-
-      &:hover {
-        border-color: oklch(0.7107 0.0351 256.79);
-      }
-
-      &:focus,
-      &:focus-visible {
-        border-color: $accent;
-        box-shadow: 0 0 0 2px rgba(35, 83, 161, 0.2);
-        outline: none;
-      }
-    }
-  }
-}
-
-.input-row-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-// ── Inputs & Selects Wrappers with Icons ────────────────────────────
-.input-wrapper,
-.select-wrapper {
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: 100%;
-
-  .field-icon {
-    position: absolute;
-    left: 9px;
-    font-size: 17px;
-    width: 17px;
-    height: 17px;
-    color: #94a3b8;
-    pointer-events: none;
-    z-index: 2;
-    transition: color 150ms ease-out;
-  }
-
-  .field-check-icon {
-    position: absolute;
-    right: 9px;
-    font-size: 16px;
-    width: 16px;
-    height: 16px;
-    color: $success;
-    pointer-events: none;
-    z-index: 2;
-  }
-
-  .select-arrow {
-    position: absolute;
-    right: 28px;
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
-    color: #64748b;
-    pointer-events: none;
-    z-index: 2;
-  }
-}
-
-.custom-input,
-.custom-select,
-.custom-textarea {
-  width: 100%;
-  appearance: none;
-  -webkit-appearance: none;
-  font-family: inherit;
-  font-size: 0.83rem;
-  color: $text;
-  background: #ffffff;
-  border: 1px solid $border-input;
-  border-radius: 4px;
-  box-sizing: border-box;
-  transition: var(--rg-transition-ui);
-
-  &::placeholder {
-    color: #94a3b8;
-    font-size: 0.8rem;
-  }
-}
-
-.custom-input {
-  height: 35px;
-  padding: 0 28px 0 32px;
-
-  &.no-icon {
-    padding-left: 10px;
-  }
-
-  &[list]::-webkit-calendar-picker-indicator {
-    display: none !important;
-  }
-}
-
-.custom-select {
-  height: 35px;
-  padding: 0 46px 0 32px;
-  cursor: pointer;
-
-  option {
-    background: #ffffff;
-    color: $text;
-  }
-}
-
-.custom-textarea {
-  padding: 7px 10px;
-  line-height: 1.35;
-  resize: none;
-  height: 64px;
-}
-
-// ── Alarm Section (2x2 Grid) ────────────────────────────────────────
-.alarm-section {
-  padding: 8px 10px;
-  background: #f8fafc;
-  border: 1px dashed $border;
-  border-radius: var(--rg-radius-md);
-  transition: var(--rg-transition-ui);
-
-  &.field-filled {
-    background: #f8fafc;
-    border-color: $success-border;
-    border-style: solid;
-  }
-}
-
-.alarm-grid-2x2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 7px;
-  margin-top: 4px;
-}
-
-.alarm-chip {
-  appearance: none;
-  -webkit-appearance: none;
-  border: 1px solid $border;
-  background: #ffffff;
-  border-radius: 4px;
-  padding: 6px 8px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  cursor: pointer;
-  text-align: left;
-  transition: var(--rg-transition-ui);
-
-  .chip-check-box {
-    width: 18px;
-    height: 18px;
-    border-radius: var(--rg-radius-sm);
-    border: 1.5px solid oklch(0.7107 0.0351 256.79);
-    background: #ffffff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: transparent;
-    transition: var(--rg-transition-ui);
-    flex-shrink: 0;
-
-    mat-icon {
-      font-size: 13px;
-      width: 13px;
-      height: 13px;
-      color: inherit;
-    }
-  }
-
-  .chip-text {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    line-height: 1.1;
-
-    .chip-code {
-      font-size: 0.82rem;
-      font-weight: 800;
-      color: #334155;
-    }
-
-    .chip-name {
-      font-size: 0.75rem;
-      font-weight: 500;
-      color: #475569;
-      overflow-wrap: anywhere;
-    }
-  }
-
-  &:hover {
-    background: #eef4fc;
-    border-color: $accent-border;
-  }
-
-  &:focus-visible {
-    outline: none;
-    border-color: $accent;
-    box-shadow: 0 0 0 2px rgba(35, 83, 161, 0.25);
-  }
-
-  &.active {
-    .chip-check-box {
-      color: #ffffff;
-    }
-
-    // Rettungsdienst (Vibrant Red)
-    &.rd {
-      background: #fef2f2;
-      border-color: oklch(0.6368 0.2078 25.33);
-
-      .chip-check-box {
-        background: #d92632;
-        border-color: var(--rg-danger);
-      }
-
-      .chip-code {
-        color: #b81b26;
-      }
-    }
-
-    // Notarzt (Amber / Medical)
-    &.na {
-      background: #fffbeb;
-      border-color: oklch(0.7686 0.1647 70.08);
-
-      .chip-check-box {
-        background: #d97706;
-        border-color: oklch(0.6658 0.1574 58.32);
-      }
-
-      .chip-code {
-        color: #b45309;
-      }
-    }
-
-    // Polizei (Vibrant Police Blue #2353a1)
-    &.pol {
-      background: #eef4fc;
-      border-color: oklch(0.6231 0.1880 259.81);
-
-      .chip-check-box {
-        background: #2353a1;
-        border-color: var(--rg-primary);
-      }
-
-      .chip-code {
-        color: #173b75;
-      }
-    }
-
-    // Feuerwehr (Feuerwehrrot / Flame Orange-Red)
-    &.fw {
-      background: #fff7ed;
-      border-color: oklch(0.7049 0.1867 47.60);
-
-      .chip-check-box {
-        background: #ea580c;
-        border-color: oklch(0.6461 0.1943 41.12);
-      }
-
-      .chip-code {
-        color: #c2410c;
-      }
-    }
+@media (prefers-reduced-motion: reduce) {
+  .status-progress-fill {
+    transition: none;
   }
 }
