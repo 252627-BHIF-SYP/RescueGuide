@@ -354,6 +354,52 @@ $pending-text: oklch(0.4455 0.0374 257.28);
   }
 }
 
+.other-confirm-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: oklch(0.9869 0.0214 95.28);
+  border: 1px solid oklch(0.8790 0.1534 91.61);
+  color: oklch(0.4732 0.1247 46.20);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.btn-confirm-other {
+  position: relative;
+  appearance: none;
+  border: 1px solid oklch(0.7686 0.1647 70.08);
+  background: $surface;
+  color: oklch(0.4732 0.1247 46.20);
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-family: inherit;
+  padding: 4px 10px;
+  border-radius: var(--rg-radius-sm);
+  cursor: pointer;
+  transition: var(--rg-transition-ui);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -8px -4px;
+  }
+
+  &:hover {
+    background: oklch(0.97 0.03 95.28);
+  }
+
+  &:focus-visible {
+    outline: 2px solid $accent;
+    outline-offset: 1px;
+  }
+}
+
 .input-group.field-filled {
   .custom-input,
   .custom-select,

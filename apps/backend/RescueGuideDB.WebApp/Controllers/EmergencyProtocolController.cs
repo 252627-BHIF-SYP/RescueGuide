@@ -64,7 +64,9 @@ public class EmergencyProtocolController : ControllerBase
                 EmergencyId = emergencyId,
                 Date = emergency.StartedAt.ToString("yyyy-MM-dd"),
                 Time = emergency.StartedAt.ToString("HH:mm"),
-                Type = emergency.Einsatzart
+                Type = string.Equals(emergency.Einsatzart, "Sonstiges", StringComparison.OrdinalIgnoreCase)
+                    ? string.Empty
+                    : emergency.Einsatzart
             };
             _context.EmergencyProtocols.Add(protocol);
             await _context.SaveChangesAsync();

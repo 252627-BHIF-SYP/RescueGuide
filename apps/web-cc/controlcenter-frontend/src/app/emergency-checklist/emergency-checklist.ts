@@ -1,4 +1,4 @@
-import { Component, input, output, inject } from '@angular/core';
+import { Component, effect, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIcon } from '@angular/material/icon';
@@ -27,13 +27,37 @@ export class EmergencyChecklist {
   public pdfExportService = inject(PdfExportService);
 
   readonly totalFields = 7;
+  readonly explicitlyConfirmedOther = signal<boolean>(false);
+  private lastProtocolKey: string | null = null;
+
+  constructor() {
+    effect(() => {
+      const d = this.emergencyData();
+      const key = `${d?.id ?? ''}:${d?.emergencyId ?? ''}`;
+      if (key !== this.lastProtocolKey) {
+        this.lastProtocolKey = key;
+        this.explicitlyConfirmedOther.set(false);
+      }
+    });
+  }
+
+  isUnconfirmedOther(): boolean {
+    const val = this.emergencyData()?.type?.trim().toLowerCase() ?? '';
+    return val === 'sonstiges' && !this.explicitlyConfirmedOther();
+  }
 
   isFilled(field: string): boolean {
     const d = this.emergencyData();
     if (!d) return false;
     switch (field) {
-      case 'type':
-        return !!d.type && !!d.type.trim();
+      case 'type': {
+        const val = d.type?.trim() ?? '';
+        if (!val) return false;
+        if (val.toLowerCase() === 'sonstiges') {
+          return this.explicitlyConfirmedOther();
+        }
+        return true;
+      }
       case 'address':
         return !!d.address && !!d.address.trim();
       case 'injuredCount':
@@ -84,6 +108,12 @@ export class EmergencyChecklist {
     if (d.alarmedPol) units.push('Pol');
     if (d.alarmedFW) units.push('FW');
     return units;
+  }
+
+  onTypeSelection(value: string): void {
+    this.emergencyData().type = value;
+    this.explicitlyConfirmedOther.set(value.trim().toLowerCase() === 'sonstiges');
+    this.onFieldChange();
   }
 
   onFieldChange() {

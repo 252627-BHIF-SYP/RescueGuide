@@ -113,4 +113,23 @@ describe('EmergencyChecklist', () => {
     const alarmSection = rightPanel?.querySelector('.alarm-section');
     expect(alarmSection).toBeTruthy();
   });
+
+  it('should not mark initial "Sonstiges" type as filled until explicitly confirmed (Issue 152)', () => {
+    fixture.componentRef.setInput('emergencyData', {
+      ...mockProtocol,
+      id: 99,
+      emergencyId: 202,
+      type: 'Sonstiges',
+    });
+    fixture.detectChanges();
+
+    expect(component.isFilled('type')).toBeFalse();
+    expect(component.isUnconfirmedOther()).toBeTrue();
+
+    component.onTypeSelection('Sonstiges');
+    fixture.detectChanges();
+
+    expect(component.isFilled('type')).toBeTrue();
+    expect(component.isUnconfirmedOther()).toBeFalse();
+  });
 });
