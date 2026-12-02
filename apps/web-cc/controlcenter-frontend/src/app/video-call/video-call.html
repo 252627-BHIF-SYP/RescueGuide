@@ -29,6 +29,7 @@
       #videoWrapper
       class="video-wrapper"
       [class.is-landscape]="orientationMode() === 'landscape'"
+      [class.is-fallback-fullscreen]="isFallbackFullscreen()"
       [style.--video-ratio]="effectiveAspectRatio()"
     >
       <!-- Top Overlay (Status & Badges) -->
@@ -69,11 +70,13 @@
         <button
           type="button"
           class="video-ctrl-btn fullscreen-btn"
+          [class.active]="isFullscreen()"
+          [attr.aria-pressed]="isFullscreen()"
           (click)="toggleVideoFullscreen()"
-          aria-label="Video Vollbild"
-          title="Vollbild anzeigen"
+          [attr.aria-label]="isFullscreen() ? 'Vollbild verlassen (Esc)' : 'Video Vollbild'"
+          [title]="isFullscreen() ? 'Vollbild verlassen (Esc)' : 'Vollbild anzeigen'"
         >
-          <mat-icon>fullscreen</mat-icon>
+          <mat-icon class="rg-icon-swap">{{ isFullscreen() ? 'fullscreen_exit' : 'fullscreen' }}</mat-icon>
         </button>
       </div>
 

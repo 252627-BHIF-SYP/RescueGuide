@@ -8,6 +8,7 @@ import {
   signal,
   computed,
   output,
+  HostListener,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatButton } from '@angular/material/button';
@@ -48,6 +49,8 @@ export class VideoCall implements OnInit, OnDestroy {
   readonly streamAspectRatio = signal<number | null>(null);
   readonly orientationMode = signal<'portrait' | 'landscape'>('portrait');
   readonly orientationChange = output<'portrait' | 'landscape'>();
+  readonly isFullscreen = signal<boolean>(false);
+  readonly isFallbackFullscreen = signal<boolean>(false);
   private manualOrientationOverride = false;
 
   readonly effectiveAspectRatio = computed(() => {
@@ -147,6 +150,11 @@ export class VideoCall implements OnInit, OnDestroy {
     if (this.activeCallId) {
       this.signaling.emit('call-end', { to: this.activeCallId, from: this.myId });
     }
+    if (document.fullscreenElement && document.fullscreenElement === this.videoWrapper?.nativeElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+    this.isFallbackFullscreen.set(false);
+    this.isFullscreen.set(false);
     this.closeConnection();
   }
 
@@ -342,16 +350,57 @@ export class VideoCall implements OnInit, OnDestroy {
     this.videoFitMode = this.videoFitMode === 'cover' ? 'contain' : 'cover';
   }
 
+  @HostListener('document:fullscreenchange')
+  @HostListener('document:webkitfullscreenchange')
+  onFullscreenChange() {
+    const el = this.videoWrapper?.nativeElement;
+    const fsEl =
+      document.fullscreenElement ??
+      (document as Document & { webkitFullscreenElement?: Element | null }).webkitFullscreenElement ??
+      null;
+    const active = !!el && fsEl === el;
+    this.isFullscreen.set(active || this.isFallbackFullscreen());
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey() {
+    if (this.isFallbackFullscreen()) {
+      this.isFallbackFullscreen.set(false);
+      this.isFullscreen.set(false);
+    }
+  }
+
   toggleVideoFullscreen() {
     const el = this.videoWrapper?.nativeElement;
     if (!el) return;
-    if (!document.fullscreenElement) {
-      el.requestFullscreen().catch((err: any) => {
-        console.error(`Vollbild-Fehler: ${err.message}`);
-      });
-    } else {
-      document.exitFullscreen();
+
+    if (this.isFullscreen()) {
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      this.isFallbackFullscreen.set(false);
+      this.isFullscreen.set(false);
+      return;
     }
+
+    if (typeof el.requestFullscreen === 'function') {
+      try {
+        const req = el.requestFullscreen();
+        if (req && typeof req.then === 'function') {
+          this.isFullscreen.set(true);
+          req.catch(() => {
+            this.isFallbackFullscreen.set(true);
+            this.isFullscreen.set(true);
+          });
+          return;
+        }
+      } catch {
+        // Fallback below
+      }
+    }
+
+    this.isFallbackFullscreen.set(true);
+    this.isFullscreen.set(true);
   }
 
   endCall(navigate = true) {

@@ -331,7 +331,11 @@ $border-dark:  oklch(0.3078 0.0685 260.86);
 
   // ── Fullscreen State ────────────────────────────────────────────────
   &:fullscreen,
-  &:-webkit-full-screen {
+  &:-webkit-full-screen,
+  &.is-fallback-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
     border-radius: 0;
     max-height: 100dvh;
     max-width: 100vw;
