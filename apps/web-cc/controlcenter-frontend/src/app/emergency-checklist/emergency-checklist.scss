@@ -1,4 +1,4 @@
-// ── RG+ Design Tokens (Emergency Checklist / CAD Protocol) ─────────────
+// ── RG+ Design Tokens (Emergency Checklist / Calm Non-Linear Triage) ────
 $accent: var(--rg-primary);
 $accent-soft: var(--rg-primary-soft);
 $accent-border: var(--rg-primary-border);
@@ -12,6 +12,7 @@ $text-muted: var(--rg-text-muted);
 $success: var(--rg-success);
 $success-soft: var(--rg-success-soft);
 $success-border: var(--rg-success-border);
+$success-text: #15803d;
 $pending-soft: oklch(0.9842 0.0034 247.86);
 $pending-text: oklch(0.4455 0.0374 257.28);
 
@@ -26,262 +27,110 @@ $pending-text: oklch(0.4455 0.0374 257.28);
   display: flex;
   flex-direction: column;
   background: $canvas;
-  border: 1px solid $border-alpha;
-  border-radius: var(--rg-radius-md);
-  box-shadow: 0 1px 4px rgba(35, 83, 161, 0.05);
   overflow: hidden;
 }
 
-// ── Top Status Bar ────────────────────────────────────────────────────
-.protocol-status-bar {
-  flex-shrink: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 14px;
-  background: $surface;
-  border-bottom: 1px solid $border-light-alpha;
-}
-
-.status-progress {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.status-label {
-  font-size: 0.74rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: $text-muted;
-}
-
-.status-count {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: $text;
-  font-variant-numeric: tabular-nums;
-}
-
-.status-progress-track {
-  width: 96px;
-  height: 5px;
-  border-radius: var(--rg-radius-pill);
-  background: oklch(0.2077 0.0398 265.75 / 0.10);
-  overflow: hidden;
-}
-
-.status-progress-fill {
-  display: block;
-  height: 100%;
-  border-radius: var(--rg-radius-pill);
-  background: $accent;
-  transition: width 200ms ease-out;
-}
-
-.status-units {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.units-caption,
-.units-empty {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: $text-muted;
-}
-
-.mini-unit-badge {
-  padding: 2px 7px;
-  border-radius: var(--rg-radius-sm);
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-
-  &.rd {
-    background: var(--rg-danger-soft);
-    color: var(--rg-danger-dark);
-    border: 1px solid var(--rg-danger-border);
-  }
-  &.na {
-    background: oklch(0.9869 0.0214 95.28);
-    color: oklch(0.4732 0.1247 46.20);
-    border: 1px solid oklch(0.8790 0.1534 91.61);
-  }
-  &.pol {
-    background: $accent-soft;
-    color: var(--rg-primary-dark);
-    border: 1px solid $accent-border;
-  }
-  &.fw {
-    background: oklch(0.9801 0.0159 73.68);
-    color: oklch(0.4699 0.1539 38.67);
-    border: 1px solid oklch(0.8366 0.1165 66.29);
-  }
-}
-
-// ── Scrollable Protocol Content ───────────────────────────────────────
 .protocol-content {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px 14px;
+  padding: 14px 16px;
 }
 
-// ── Two-Panel Grid ────────────────────────────────────────────────────
 .protocol-form {
-  display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
   width: 100%;
-  max-width: 1120px;
+  max-width: 860px;
   margin: 0 auto;
-
-  @media (max-width: 860px) {
-    grid-template-columns: 1fr;
-  }
 }
 
-.form-card-panel {
+// ── Single Calm Triage Sheet ───────────────────────────────────────────
+.protocol-sheet,
+.history-section {
   background: $surface;
   border: 1px solid $border-alpha;
   border-radius: var(--rg-radius-md);
   box-shadow: 0 1px 3px rgba(35, 83, 161, 0.04);
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
 }
 
-.panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 9px;
-  border-bottom: 1px solid $border-light-alpha;
-}
+.protocol-sheet {
+  padding: 4px 20px;
 
-.panel-header-title {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-
-  .panel-icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-    color: $accent;
-  }
-
-  .panel-title {
-    font-size: 0.82rem;
-    font-weight: 800;
-    color: $accent;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+  @media (max-width: 600px) {
+    padding: 4px 14px;
   }
 }
 
-.panel-badge.secondary {
-  font-size: 0.74rem;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: var(--rg-radius-sm);
-  background: oklch(0.968 0.007 255);
-  color: $text-muted;
-  border: 1px solid $border-light-alpha;
-  font-variant-numeric: tabular-nums;
+.triage-block {
+  padding: 16px 0;
+
+  &:not(:first-child) {
+    border-top: 1px solid $border-light-alpha;
+  }
 }
 
-.panel-body {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-  flex: 1;
-}
-
-.panel-divider {
-  border: none;
-  height: 1px;
-  background: $border-light-alpha;
-  margin: 2px 0;
-}
-
-.caller-subgrid {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-// ── Form Input Groups & Calm Status Indication ────────────────────────
+// ── Form Groups & Labels ──────────────────────────────────────────────
 .input-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
   position: relative;
-
-  &.description-group {
-    flex: 1;
-
-    .custom-textarea {
-      flex: 1;
-      min-height: 74px;
-    }
-  }
 }
 
 .label-row {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 6px;
+  gap: 4px 10px;
+}
+
+.triage-heading {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: $text;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.triage-hint {
+  font-size: 0.77rem;
+  font-weight: 500;
+  color: $text-muted;
 }
 
 .input-label {
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: 0.84rem;
+  font-weight: 600;
   color: #334155;
   letter-spacing: 0.01em;
 }
 
-.status-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  padding: 1px 7px;
-  border-radius: var(--rg-radius-sm);
+.location-injured-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: end;
 
-  mat-icon {
-    font-size: 12px;
-    width: 12px;
-    height: 12px;
-  }
-
-  &.filled {
-    background: $success-soft;
-    color: #15803d;
-    border: 1px solid $success-border;
+  @media (max-width: 680px) {
+    grid-template-columns: 1fr;
+    align-items: stretch;
   }
 }
 
 .input-row-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 10px;
 
-  @media (max-width: 520px) {
+  @media (max-width: 560px) {
     grid-template-columns: 1fr;
   }
 }
 
-// ── Inputs Wrapper with Icons ─────────────────────────────────────────
+// ── Inputs & Textarea ─────────────────────────────────────────────────
 .input-wrapper {
   position: relative;
   display: flex;
@@ -336,18 +185,62 @@ $pending-text: oklch(0.4455 0.0374 257.28);
 
   &:focus-visible {
     border-color: $accent;
-    box-shadow: 0 0 0 2px oklch(0.4541 0.1369 259.74 / 0.20);
-    outline: none;
+    outline: 2px solid $accent;
+    outline-offset: 1px;
+    box-shadow: 0 0 0 3px oklch(0.4541 0.1369 259.74 / 0.14);
   }
 }
 
-// ── 1-Click Type Grid (Issue 153) ─────────────────────────────────────
+.custom-input {
+  height: 38px;
+  padding: 0 28px 0 33px;
+
+  &.no-icon {
+    padding: 0 28px 0 11px;
+  }
+
+  &[list]::-webkit-calendar-picker-indicator {
+    display: none !important;
+  }
+}
+
+.custom-textarea {
+  padding: 9px 11px;
+  min-height: 78px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.input-group.field-filled {
+  .custom-input,
+  .custom-textarea,
+  .injured-stepper {
+    border-color: oklch(0.7107 0.0351 256.79 / 0.55);
+    border-left: 3px solid $success;
+
+    &:hover {
+      border-color: $border-alpha-strong;
+      border-left-color: $success;
+    }
+
+    &:focus-visible {
+      border-color: $accent;
+      border-left-color: $accent;
+    }
+  }
+
+  .field-icon {
+    color: $success;
+  }
+}
+
+// ── 1-Click Type Grid ─────────────────────────────────────────────────
 .type-chip-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  gap: 7px;
 
-  @media (max-width: 520px) {
+  @media (max-width: 640px) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -359,13 +252,13 @@ $pending-text: oklch(0.4455 0.0374 257.28);
   background: $surface;
   color: $text;
   border-radius: 6px;
-  min-height: 38px;
-  padding: 6px 9px;
+  min-height: 40px;
+  padding: 7px 10px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   font-family: inherit;
-  font-size: 0.78rem;
+  font-size: 0.79rem;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
@@ -419,7 +312,7 @@ $pending-text: oklch(0.4455 0.0374 257.28);
     background: $success-soft;
     border-color: $success-border;
     border-left: 3px solid $success;
-    color: #15803d;
+    color: $success-text;
     font-weight: 700;
 
     .type-chip-icon {
@@ -434,123 +327,6 @@ $pending-text: oklch(0.4455 0.0374 257.28);
   }
 }
 
-// ── 1-Click Injured Presets & Stepper (Issue 153) ─────────────────────
-.injured-control-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.injured-presets {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.preset-chip {
-  position: relative;
-  appearance: none;
-  border: 1px solid $border-alpha;
-  background: $surface;
-  color: $text;
-  min-width: 36px;
-  height: 36px;
-  padding: 0 8px;
-  border-radius: 6px;
-  font-family: inherit;
-  font-size: 0.84rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  transition: var(--rg-transition-ui);
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: -4px -2px;
-  }
-
-  &:hover {
-    background: $accent-soft;
-    border-color: $accent-border;
-    color: $accent;
-  }
-
-  &:focus-visible {
-    outline: 2px solid $accent;
-    outline-offset: 1px;
-  }
-
-  &.active {
-    background: $accent;
-    border-color: $accent;
-    color: #ffffff;
-  }
-}
-
-.injured-stepper {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid $border-alpha;
-  border-radius: 6px;
-  background: $surface;
-  overflow: hidden;
-  height: 36px;
-}
-
-.stepper-btn {
-  position: relative;
-  appearance: none;
-  border: none;
-  background: oklch(0.975 0.005 258);
-  color: $text;
-  width: 34px;
-  height: 100%;
-  font-size: 1rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: var(--rg-transition-ui);
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: -4px;
-  }
-
-  &:hover {
-    background: $accent-soft;
-    color: $accent;
-  }
-
-  &:focus-visible {
-    outline: 2px solid $accent;
-    outline-offset: -2px;
-  }
-}
-
-.stepper-input {
-  width: 52px;
-  height: 100%;
-  border: none;
-  border-left: 1px solid $border-light-alpha;
-  border-right: 1px solid $border-light-alpha;
-  background: $surface;
-  color: $text;
-  text-align: center;
-  font-family: inherit;
-  font-size: 0.86rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  outline: none;
-
-  &::-webkit-outer-spin-button,
-  &::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-  }
-}
-
 .other-confirm-hint {
   display: flex;
   flex-wrap: wrap;
@@ -558,7 +334,7 @@ $pending-text: oklch(0.4455 0.0374 257.28);
   justify-content: space-between;
   gap: 8px;
   margin-top: 4px;
-  padding: 6px 10px;
+  padding: 7px 10px;
   border-radius: 6px;
   background: oklch(0.9869 0.0214 95.28);
   border: 1px solid oklch(0.8790 0.1534 91.61);
@@ -573,9 +349,10 @@ $pending-text: oklch(0.4455 0.0374 257.28);
   border: 1px solid oklch(0.7686 0.1647 70.08);
   background: $surface;
   color: oklch(0.4732 0.1247 46.20);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 700;
   font-family: inherit;
+  min-height: 32px;
   padding: 4px 10px;
   border-radius: var(--rg-radius-sm);
   cursor: pointer;
@@ -584,7 +361,7 @@ $pending-text: oklch(0.4455 0.0374 257.28);
   &::after {
     content: '';
     position: absolute;
-    inset: -8px -4px;
+    inset: -6px -4px;
   }
 
   &:hover {
@@ -597,67 +374,15 @@ $pending-text: oklch(0.4455 0.0374 257.28);
   }
 }
 
-.input-group.field-filled {
-  .custom-input,
-  .custom-textarea,
-  .injured-stepper {
-    border-color: oklch(0.7107 0.0351 256.79 / 0.55);
-    border-left: 3px solid $success;
-
-    &:hover {
-      border-color: $border-alpha-strong;
-      border-left-color: $success;
-    }
-
-    &:focus-visible {
-      border-color: $accent;
-      border-left-color: $accent;
-    }
-  }
-
-  .field-icon {
-    color: $success;
-  }
-}
-
-.custom-input {
-  height: 36px;
-  padding: 0 28px 0 33px;
-
-  &.no-icon {
-    padding-left: 11px;
-  }
-
-  &[list]::-webkit-calendar-picker-indicator {
-    display: none !important;
-  }
-}
-
-.custom-textarea {
-  padding: 8px 11px;
-  line-height: 1.4;
-  resize: vertical;
-}
-
-// ── Alarm Section (2x2 Grid) ──────────────────────────────────────────
-.alarm-section {
-  padding: 10px 12px;
-  background: $pending-soft;
-  border: 1px dashed $border-alpha;
-  border-radius: 6px;
-  transition: var(--rg-transition-ui);
-
-  &.field-filled {
-    border-color: $success-border;
-    border-style: solid;
-  }
-}
-
-.alarm-grid-2x2 {
+// ── Alarm Strip (Single Horizontal Row, No Box-in-Box) ────────────────
+.alarm-strip {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 7px;
-  margin-top: 4px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+
+  @media (max-width: 640px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .alarm-chip {
@@ -709,7 +434,7 @@ $pending-text: oklch(0.4455 0.0374 257.28);
     }
 
     .chip-name {
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       font-weight: 500;
       color: $text-muted;
       overflow-wrap: anywhere;
@@ -726,139 +451,355 @@ $pending-text: oklch(0.4455 0.0374 257.28);
     outline-offset: 1px;
   }
 
-  &.active {
+  &.active,
+  &.active:hover {
+    background: $success-soft;
+    border-color: $success-border;
+    border-left: 3px solid $success;
+
     .chip-check-box {
+      background: $success;
+      border-color: $success;
       color: #ffffff;
     }
 
-    &.rd {
-      background: var(--rg-danger-soft);
-      border-color: oklch(0.6368 0.2078 25.33);
-
-      .chip-check-box {
-        background: var(--rg-danger);
-        border-color: var(--rg-danger);
-      }
-      .chip-code {
-        color: var(--rg-danger-dark);
-      }
-    }
-
-    &.na {
-      background: oklch(0.9869 0.0214 95.28);
-      border-color: oklch(0.7686 0.1647 70.08);
-
-      .chip-check-box {
-        background: oklch(0.6658 0.1574 58.32);
-        border-color: oklch(0.6658 0.1574 58.32);
-      }
-      .chip-code {
-        color: oklch(0.4732 0.1247 46.20);
-      }
-    }
-
-    &.pol {
-      background: $accent-soft;
-      border-color: oklch(0.6231 0.1880 259.81);
-
-      .chip-check-box {
-        background: $accent;
-        border-color: $accent;
-      }
-      .chip-code {
-        color: var(--rg-primary-dark);
-      }
-    }
-
-    &.fw {
-      background: oklch(0.9801 0.0159 73.68);
-      border-color: oklch(0.7049 0.1867 47.60);
-
-      .chip-check-box {
-        background: oklch(0.6461 0.1943 41.12);
-        border-color: oklch(0.6461 0.1943 41.12);
-      }
-      .chip-code {
-        color: oklch(0.4699 0.1539 38.67);
-      }
+    .chip-code {
+      color: $success-text;
     }
   }
 }
 
-// ── Maßnahmenverlauf (read-only, volle Breite) ────────────────────────
-.history-panel {
-  grid-column: 1 / -1;
+// ── Injured Segment (Unified Green Active State + Stepper on 3+) ──────
+.injured-control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 
-  .history-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
+.injured-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.preset-chip {
+  position: relative;
+  appearance: none;
+  border: 1px solid $border-alpha;
+  background: $surface;
+  color: $text;
+  min-width: 40px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: var(--rg-transition-ui);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -3px -2px;
   }
 
-  .history-entry {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 7px 10px;
-    border-radius: 6px;
+  &:hover {
+    background: $accent-soft;
+    border-color: $accent-border;
+    color: $accent;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $accent;
+    outline-offset: 1px;
+  }
+
+  &.active {
     background: $success-soft;
-    border: 1px solid $success-border;
-    font-size: 0.8rem;
-    color: $text;
+    border-color: $success-border;
+    color: $success-text;
+    font-weight: 700;
+  }
+}
 
-    .history-status-icon {
-      font-size: 16px;
-      width: 16px;
-      height: 16px;
-      color: #15803d;
-      flex-shrink: 0;
-    }
+.injured-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid $border-alpha;
+  border-radius: 6px;
+  background: $surface;
+  overflow: hidden;
+  height: 38px;
+  transition: var(--rg-transition-ui);
 
-    .history-order {
-      font-weight: 800;
+  &:focus-within {
+    border-color: $accent;
+    outline: 2px solid $accent;
+    outline-offset: 1px;
+  }
+}
+
+.stepper-btn {
+  position: relative;
+  appearance: none;
+  border: none;
+  background: oklch(0.975 0.005 258);
+  color: $text;
+  width: 36px;
+  height: 100%;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--rg-transition-ui);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+  }
+
+  &:hover {
+    background: $accent-soft;
+    color: $accent;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $accent;
+    outline-offset: -2px;
+  }
+}
+
+.stepper-input {
+  width: 48px;
+  height: 100%;
+  border: none;
+  border-left: 1px solid $border-light-alpha;
+  border-right: 1px solid $border-light-alpha;
+  background: $surface;
+  color: $text;
+  text-align: center;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  outline: 2px solid transparent;
+
+  &:focus-visible {
+    outline: 2px solid $accent;
+    outline-offset: -2px;
+  }
+
+  &::-webkit-outer-spin-button,
+  &::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
+
+// ── Collapsible Secondary Details (Caller & Dispatcher) ───────────────
+.details-disclosure {
+  padding-bottom: 12px;
+}
+
+.details-toggle-btn {
+  min-height: 44px;
+  padding: 8px 10px;
+  margin: 0 -10px;
+  width: calc(100% + 20px);
+  appearance: none;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: $text;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: var(--rg-transition-ui);
+
+  &:hover {
+    background: $pending-soft;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $accent;
+    outline-offset: 1px;
+  }
+}
+
+.details-toggle-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.details-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: $text-muted;
+  flex-shrink: 0;
+}
+
+.details-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: $text;
+}
+
+.details-meta {
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: $text-muted;
+  font-variant-numeric: tabular-nums;
+}
+
+.details-chevron {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+  color: $text-muted;
+  flex-shrink: 0;
+  transition: transform 180ms ease-out;
+
+  &.open {
+    transform: rotate(180deg);
+  }
+}
+
+.details-body {
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+// ── Maßnahmenverlauf (read-only) ──────────────────────────────────────
+.history-section {
+  padding: 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  @media (max-width: 600px) {
+    padding: 12px 14px;
+  }
+}
+
+.history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid $border-light-alpha;
+}
+
+.history-header-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: $accent;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+
+  .history-header-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.history-count-badge {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--rg-radius-sm);
+  background: oklch(0.968 0.007 255);
+  color: $text-muted;
+  border: 1px solid $border-light-alpha;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.history-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: $success-soft;
+  border: 1px solid $success-border;
+  font-size: 0.8rem;
+  color: $text;
+
+  .history-status-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    color: $success-text;
+    flex-shrink: 0;
+  }
+
+  .history-order {
+    font-weight: 800;
+    color: $text-muted;
+    min-width: 20px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .history-name {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+
+    small {
+      margin-left: 6px;
+      font-weight: 500;
       color: $text-muted;
-      min-width: 20px;
-      font-variant-numeric: tabular-nums;
     }
+  }
 
-    .history-name {
-      flex: 1;
-      min-width: 0;
-      font-weight: 700;
+  .history-time {
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: $success-text;
+    white-space: nowrap;
+  }
 
-      small {
-        margin-left: 6px;
-        font-weight: 500;
-        color: $text-muted;
-      }
-    }
+  &.open {
+    background: $pending-soft;
+    border-color: $border-alpha;
+    border-style: dashed;
 
+    .history-status-icon,
     .history-time {
-      font-size: 0.75rem;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      color: #15803d;
-      white-space: nowrap;
-    }
-
-    &.open {
-      background: $pending-soft;
-      border-color: $border-alpha;
-      border-style: dashed;
-
-      .history-status-icon,
-      .history-time {
-        color: $pending-text;
-      }
+      color: $pending-text;
     }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .status-progress-fill {
+  .details-chevron {
     transition: none;
   }
 }

@@ -20,6 +20,7 @@ export class EmergencyChecklist {
   emergencyData = input.required<EmergencyProtocol>();
   showExportButton = input<boolean>(true);
   meta = input<PdfExportMetadata | null>(null);
+  defaultShowDetails = input<boolean>(false);
 
   protocolChange = output<EmergencyProtocol>();
 
@@ -27,8 +28,12 @@ export class EmergencyChecklist {
   public pdfExportService = inject(PdfExportService);
 
   readonly totalFields = 7;
+  readonly totalDetailsFields = 4;
   readonly explicitlyConfirmedOther = signal<boolean>(false);
+  readonly showDetails = signal<boolean>(false);
+  readonly showInjuredStepper = signal<boolean>(false);
   private lastProtocolKey: string | null = null;
+  private lastDefaultShowDetails: boolean | null = null;
 
   readonly emergencyTypeOptions = [
     { value: 'Medizinischer Notfall', label: 'Medizinisch', icon: 'medical_services' },
@@ -39,17 +44,42 @@ export class EmergencyChecklist {
     { value: 'Sonstiges', label: 'Sonstiges', icon: 'more_horiz' },
   ] as const;
 
-  readonly injuredPresets = [0, 1, 2, 3, 4] as const;
+  readonly injuredQuickPresets = [0, 1, 2] as const;
 
   constructor() {
     effect(() => {
       const d = this.emergencyData();
+      const defaultOpen = this.defaultShowDetails();
       const key = `${d?.id ?? ''}:${d?.emergencyId ?? ''}`;
-      if (key !== this.lastProtocolKey) {
-        this.lastProtocolKey = key;
-        this.explicitlyConfirmedOther.set(false);
+      if (key !== this.lastProtocolKey || defaultOpen !== this.lastDefaultShowDetails) {
+        if (key !== this.lastProtocolKey) {
+          this.lastProtocolKey = key;
+          this.explicitlyConfirmedOther.set(false);
+          this.showInjuredStepper.set(this.isInjuredCountThreeOrMore());
+        }
+        this.lastDefaultShowDetails = defaultOpen;
+        this.showDetails.set(defaultOpen);
       }
     });
+  }
+
+  toggleDetails(): void {
+    this.showDetails.update((v) => !v);
+  }
+
+  get detailsFilledCount(): number {
+    let count = 0;
+    if (this.isFilled('callerName')) count++;
+    if (this.isFilled('callbackNumber')) count++;
+    if (this.isFilled('callerType')) count++;
+    if (this.isFilled('dispatcherName')) count++;
+    return count;
+  }
+
+  get detailsPreview(): string {
+    const d = this.emergencyData();
+    if (!d) return '';
+    return [d.callerName?.trim(), d.callbackNumber?.trim()].filter(Boolean).join(' · ');
   }
 
   isUnconfirmedOther(): boolean {
@@ -140,13 +170,37 @@ export class EmergencyChecklist {
     this.onTypeSelection(value);
   }
 
+  isInjuredCountThreeOrMore(): boolean {
+    return this.isFilled('injuredCount') && Number(this.emergencyData().injuredCount) >= 3;
+  }
+
+  isInjuredMoreActive(): boolean {
+    return this.showInjuredStepper() || this.isInjuredCountThreeOrMore();
+  }
+
   isInjuredPresetActive(preset: number): boolean {
-    return this.isFilled('injuredCount') && Number(this.emergencyData().injuredCount) === preset;
+    return (
+      !this.isInjuredMoreActive() &&
+      this.isFilled('injuredCount') &&
+      Number(this.emergencyData().injuredCount) === preset
+    );
   }
 
   setInjuredCount(count: number): void {
-    this.emergencyData().injuredCount = Math.max(0, count);
+    const normalized = Math.max(0, count);
+    this.emergencyData().injuredCount = normalized;
+    this.showInjuredStepper.set(normalized >= 3);
     this.onFieldChange();
+  }
+
+  selectInjuredMore(): void {
+    this.showInjuredStepper.set(true);
+    const raw = this.emergencyData().injuredCount;
+    const hasNumber = raw !== '' && raw !== null && raw !== undefined && !Number.isNaN(Number(raw));
+    if (!hasNumber || Number(raw) < 3) {
+      this.emergencyData().injuredCount = 3;
+      this.onFieldChange();
+    }
   }
 
   stepInjuredCount(delta: number): void {
@@ -155,6 +209,7 @@ export class EmergencyChecklist {
     const current = hasNumber ? Number(raw) : 0;
     const next = hasNumber ? Math.max(0, current + delta) : delta > 0 ? 1 : 0;
     this.emergencyData().injuredCount = next;
+    this.showInjuredStepper.set(true);
     this.onFieldChange();
   }
 
