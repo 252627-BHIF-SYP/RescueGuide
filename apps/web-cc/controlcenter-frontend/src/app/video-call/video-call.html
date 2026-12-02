@@ -25,7 +25,12 @@
 
   <!-- Responsiver Video-Container ohne Abschneiden -->
   <div class="video-stage">
-    <div #videoWrapper class="video-wrapper" [style.--video-ratio]="effectiveAspectRatio()">
+    <div
+      #videoWrapper
+      class="video-wrapper"
+      [class.is-landscape]="orientationMode() === 'landscape'"
+      [style.--video-ratio]="effectiveAspectRatio()"
+    >
       <!-- Top Overlay (Status & Badges) -->
       @if (activeCallId) {
         <div class="feed-overlay">
@@ -37,8 +42,21 @@
         </div>
       }
 
-      <!-- Video Controls oben rechts (Fit-Mode & Fullscreen) -->
+      <!-- Video Controls oben rechts (Ausrichtung, Fit-Mode & Fullscreen) -->
       <div class="feed-controls">
+        <button
+          type="button"
+          class="video-ctrl-btn orientation-toggle-btn"
+          [class.active]="orientationMode() === 'landscape'"
+          [attr.aria-pressed]="orientationMode() === 'landscape'"
+          (click)="toggleOrientation()"
+          [attr.aria-label]="orientationMode() === 'landscape' ? 'Auf Hochformat umschalten' : 'Auf Querformat umschalten'"
+          [title]="orientationMode() === 'landscape' ? 'Auf Hochformat umschalten' : 'Auf Querformat umschalten'"
+        >
+          <mat-icon class="rg-icon-swap">
+            {{ orientationMode() === 'landscape' ? 'stay_current_portrait' : 'stay_current_landscape' }}
+          </mat-icon>
+        </button>
         <button
           type="button"
           class="video-ctrl-btn fit-toggle-btn"

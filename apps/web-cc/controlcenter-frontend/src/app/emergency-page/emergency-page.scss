@@ -353,6 +353,14 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  transition: flex-basis 200ms ease-out, width 200ms ease-out, max-width 200ms ease-out;
+
+  &.is-landscape {
+    flex: 0 0 42%;
+    width: 42%;
+    max-width: 640px;
+    min-width: 340px;
+  }
 
   .video-container {
     height: 100%;
@@ -1067,7 +1075,8 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
     overflow-y: auto;
   }
 
-  .video-column {
+  .video-column,
+  .video-column.is-landscape {
     flex: 0 0 auto;
     width: 100%;
     max-width: none;
@@ -1078,5 +1087,11 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
   .workspace-column {
     flex: 1 0 auto;
     min-height: 420px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-column {
+    transition: none;
   }
 }

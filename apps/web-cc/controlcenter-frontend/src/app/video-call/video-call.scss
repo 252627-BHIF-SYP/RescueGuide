@@ -120,6 +120,7 @@ $border-dark:  oklch(0.3078 0.0685 260.86);
   justify-content: center;
   border: 2px solid $border-dark;
   box-shadow: 0 8px 24px rgba(11, 17, 28, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  transition: width 200ms ease-out;
 
   .remote-feed {
     width: 100%;
@@ -232,6 +233,12 @@ $border-dark:  oklch(0.3078 0.0685 260.86);
       &:hover {
         background: rgba(255, 255, 255, 0.95);
         color: #0f172a;
+      }
+
+      &.active {
+        background: $accent;
+        border-color: rgba(255, 255, 255, 0.35);
+        color: #ffffff;
       }
 
       &:focus-visible {
@@ -357,6 +364,10 @@ $border-dark:  oklch(0.3078 0.0685 260.86);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .video-wrapper {
+    transition: none;
+  }
+
   .incoming-banner .incoming-icon-ring,
   .video-wrapper .feed-overlay .live-pill .live-pulse-dot,
   .video-wrapper .feed-standby .standby-radar {

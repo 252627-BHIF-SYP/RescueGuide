@@ -1,4 +1,14 @@
-import { Component, ElementRef, ViewChild, inject, OnInit, OnDestroy, signal, computed } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  ViewChild,
+  inject,
+  OnInit,
+  OnDestroy,
+  signal,
+  computed,
+  output,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -36,10 +46,20 @@ export class VideoCall implements OnInit, OnDestroy {
   pendingOffer: any = null;
   videoFitMode: 'cover' | 'contain' = 'contain';
   readonly streamAspectRatio = signal<number | null>(null);
+  readonly orientationMode = signal<'portrait' | 'landscape'>('portrait');
+  readonly orientationChange = output<'portrait' | 'landscape'>();
+  private manualOrientationOverride = false;
+
   readonly effectiveAspectRatio = computed(() => {
     const ratio = this.streamAspectRatio();
-    if (ratio !== null && ratio > 0) {
-      return Math.min(Math.max(ratio, 0.45), 1.9);
+    if (this.orientationMode() === 'landscape') {
+      if (ratio !== null && ratio > 1) {
+        return Math.min(Math.max(ratio, 4 / 3), 21 / 9);
+      }
+      return 16 / 9;
+    }
+    if (ratio !== null && ratio > 0 && ratio < 1) {
+      return Math.min(Math.max(ratio, 9 / 20), 3 / 4);
     }
     return 9 / 16;
   });
@@ -301,7 +321,21 @@ export class VideoCall implements OnInit, OnDestroy {
     const h = video.videoHeight;
     if (w > 0 && h > 0) {
       this.streamAspectRatio.set(w / h);
+      if (!this.manualOrientationOverride) {
+        const detected: 'portrait' | 'landscape' = w > h ? 'landscape' : 'portrait';
+        if (detected !== this.orientationMode()) {
+          this.orientationMode.set(detected);
+          this.orientationChange.emit(detected);
+        }
+      }
     }
+  }
+
+  toggleOrientation() {
+    this.manualOrientationOverride = true;
+    const next: 'portrait' | 'landscape' = this.orientationMode() === 'portrait' ? 'landscape' : 'portrait';
+    this.orientationMode.set(next);
+    this.orientationChange.emit(next);
   }
 
   toggleVideoFitMode() {
@@ -350,6 +384,11 @@ export class VideoCall implements OnInit, OnDestroy {
     this.iceCandidateQueue = [];
     this.isRemoteDescriptionSet = false;
     this.streamAspectRatio.set(null);
+    this.manualOrientationOverride = false;
+    if (this.orientationMode() !== 'portrait') {
+      this.orientationMode.set('portrait');
+      this.orientationChange.emit('portrait');
+    }
     this.callContext.clearEarlyCandidates();
   }
 

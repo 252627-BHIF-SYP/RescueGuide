@@ -43,8 +43,9 @@ export class EmergencyPage implements OnInit, OnDestroy {
   @ViewChild('mapToggleBtn') mapToggleBtn?: ElementRef<HTMLElement>;
   @ViewChild('endCallBtn', { read: ElementRef }) endCallBtn?: ElementRef<HTMLElement>;
 
-  // Tab State für den Arbeitsbereich
+  // Tab State & Video Orientation
   activeTab: 'checklist' | 'plans' = 'checklist';
+  videoOrientation = signal<'portrait' | 'landscape'>('portrait');
 
   // Karten & Standort-Zustände
   showMap = signal<boolean>(false);
@@ -137,6 +138,10 @@ export class EmergencyPage implements OnInit, OnDestroy {
       clearTimeout(this.endConfirmCloseTimer);
     }
     this.emergencyService.stopTimer();
+  }
+
+  onVideoOrientationChange(mode: 'portrait' | 'landscape'): void {
+    this.videoOrientation.set(mode);
   }
 
   toggleMap(event?: Event) {

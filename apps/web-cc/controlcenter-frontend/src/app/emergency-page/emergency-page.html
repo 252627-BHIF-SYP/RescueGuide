@@ -72,10 +72,10 @@
 
   <!-- 2-COLUMN MAIN LAYOUT: Live-Video (~28%) + Workspace (~72%) -->
   <main class="content-2col">
-    <!-- LINKER BEREICH: Konstantes Live-Video (~28% Breite, 9:16 Portrait) -->
-    <aside class="video-column">
+    <!-- LINKER BEREICH: Konstantes Live-Video -->
+    <aside class="video-column" [class.is-landscape]="videoOrientation() === 'landscape'">
       <div class="video-container">
-        <app-video-call></app-video-call>
+        <app-video-call (orientationChange)="onVideoOrientationChange($event)"></app-video-call>
       </div>
     </aside>
 
