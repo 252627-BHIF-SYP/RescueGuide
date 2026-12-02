@@ -132,4 +132,24 @@ describe('EmergencyChecklist', () => {
     expect(component.isFilled('type')).toBeTrue();
     expect(component.isUnconfirmedOther()).toBeFalse();
   });
+
+  it('should support 1-click type, injured presets/stepper, and quick note chips (Issue 153)', () => {
+    component.selectType('Brand');
+    expect(component.emergencyData().type).toBe('Brand');
+    expect(component.isTypeSelected('Brand')).toBeTrue();
+
+    component.setInjuredCount(3);
+    expect(component.emergencyData().injuredCount).toBe(3);
+    expect(component.isInjuredPresetActive(3)).toBeTrue();
+
+    component.stepInjuredCount(1);
+    expect(component.emergencyData().injuredCount).toBe(4);
+    component.stepInjuredCount(-1);
+    expect(component.emergencyData().injuredCount).toBe(3);
+
+    component.toggleQuickNote('Atemnot');
+    expect(component.hasQuickNote('Atemnot')).toBeTrue();
+    component.toggleQuickNote('Atemnot');
+    expect(component.hasQuickNote('Atemnot')).toBeFalse();
+  });
 });

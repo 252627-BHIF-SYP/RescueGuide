@@ -281,9 +281,8 @@ $pending-text: oklch(0.4455 0.0374 257.28);
   }
 }
 
-// ── Inputs & Selects Wrappers with Icons ──────────────────────────────
-.input-wrapper,
-.select-wrapper {
+// ── Inputs Wrapper with Icons ─────────────────────────────────────────
+.input-wrapper {
   position: relative;
   display: flex;
   align-items: center;
@@ -311,21 +310,9 @@ $pending-text: oklch(0.4455 0.0374 257.28);
     pointer-events: none;
     z-index: 2;
   }
-
-  .select-arrow {
-    position: absolute;
-    right: 28px;
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
-    color: $text-muted;
-    pointer-events: none;
-    z-index: 2;
-  }
 }
 
 .custom-input,
-.custom-select,
 .custom-textarea {
   width: 100%;
   appearance: none;
@@ -351,6 +338,261 @@ $pending-text: oklch(0.4455 0.0374 257.28);
     border-color: $accent;
     box-shadow: 0 0 0 2px oklch(0.4541 0.1369 259.74 / 0.20);
     outline: none;
+  }
+}
+
+// ── 1-Click Type Grid (Issue 153) ─────────────────────────────────────
+.type-chip-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+
+  @media (max-width: 520px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.type-chip {
+  position: relative;
+  appearance: none;
+  border: 1px solid $border-alpha;
+  background: $surface;
+  color: $text;
+  border-radius: 6px;
+  min-height: 38px;
+  padding: 6px 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: var(--rg-transition-ui);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -3px -1px;
+  }
+
+  .type-chip-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    color: $text-muted;
+    flex-shrink: 0;
+  }
+
+  .type-chip-label {
+    line-height: 1.2;
+  }
+
+  &:hover {
+    background: $accent-soft;
+    border-color: $accent-border;
+    color: $accent;
+
+    .type-chip-icon {
+      color: $accent;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid $accent;
+    outline-offset: 1px;
+  }
+
+  &.selected {
+    background: $accent-soft;
+    border-color: $accent;
+    color: var(--rg-primary-dark);
+    font-weight: 700;
+    box-shadow: inset 0 0 0 1px $accent;
+
+    .type-chip-icon {
+      color: $accent;
+    }
+  }
+
+  &.unconfirmed {
+    border-style: dashed;
+    border-color: oklch(0.7686 0.1647 70.08);
+    background: oklch(0.9869 0.0214 95.28);
+  }
+}
+
+// ── 1-Click Injured Presets & Stepper (Issue 153) ─────────────────────
+.injured-control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.injured-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.preset-chip {
+  position: relative;
+  appearance: none;
+  border: 1px solid $border-alpha;
+  background: $surface;
+  color: $text;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: var(--rg-transition-ui);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -4px -2px;
+  }
+
+  &:hover {
+    background: $accent-soft;
+    border-color: $accent-border;
+    color: $accent;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $accent;
+    outline-offset: 1px;
+  }
+
+  &.active {
+    background: $accent;
+    border-color: $accent;
+    color: #ffffff;
+  }
+}
+
+.injured-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid $border-alpha;
+  border-radius: 6px;
+  background: $surface;
+  overflow: hidden;
+  height: 36px;
+}
+
+.stepper-btn {
+  position: relative;
+  appearance: none;
+  border: none;
+  background: oklch(0.975 0.005 258);
+  color: $text;
+  width: 34px;
+  height: 100%;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--rg-transition-ui);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+
+  &:hover {
+    background: $accent-soft;
+    color: $accent;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $accent;
+    outline-offset: -2px;
+  }
+}
+
+.stepper-input {
+  width: 52px;
+  height: 100%;
+  border: none;
+  border-left: 1px solid $border-light-alpha;
+  border-right: 1px solid $border-light-alpha;
+  background: $surface;
+  color: $text;
+  text-align: center;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+
+  &::-webkit-outer-spin-button,
+  &::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
+
+// ── Quick Notes Chips (Issue 153) ─────────────────────────────────────
+.quick-notes-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 2px;
+}
+
+.quick-note-chip {
+  position: relative;
+  appearance: none;
+  border: 1px solid $border-alpha;
+  background: $pending-soft;
+  color: $text-muted;
+  border-radius: var(--rg-radius-pill);
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: var(--rg-transition-ui);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -7px -2px;
+  }
+
+  mat-icon {
+    font-size: 13px;
+    width: 13px;
+    height: 13px;
+  }
+
+  &:hover {
+    background: $accent-soft;
+    border-color: $accent-border;
+    color: $accent;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $accent;
+    outline-offset: 1px;
+  }
+
+  &.active {
+    background: $accent-soft;
+    border-color: $accent;
+    color: var(--rg-primary-dark);
+    font-weight: 700;
   }
 }
 
@@ -402,8 +644,8 @@ $pending-text: oklch(0.4455 0.0374 257.28);
 
 .input-group.field-filled {
   .custom-input,
-  .custom-select,
-  .custom-textarea {
+  .custom-textarea,
+  .injured-stepper {
     border-color: oklch(0.7107 0.0351 256.79 / 0.55);
     border-left: 3px solid $success;
 
@@ -433,17 +675,6 @@ $pending-text: oklch(0.4455 0.0374 257.28);
 
   &[list]::-webkit-calendar-picker-indicator {
     display: none !important;
-  }
-}
-
-.custom-select {
-  height: 36px;
-  padding: 0 46px 0 33px;
-  cursor: pointer;
-
-  option {
-    background: $surface;
-    color: $text;
   }
 }
 

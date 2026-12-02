@@ -30,6 +30,18 @@ export class EmergencyChecklist {
   readonly explicitlyConfirmedOther = signal<boolean>(false);
   private lastProtocolKey: string | null = null;
 
+  readonly emergencyTypeOptions = [
+    { value: 'Medizinischer Notfall', label: 'Medizinisch', icon: 'medical_services' },
+    { value: 'Verkehrsunfall', label: 'Verkehrsunfall', icon: 'car_crash' },
+    { value: 'Brand', label: 'Brand', icon: 'local_fire_department' },
+    { value: 'Polizeilicher Notfall', label: 'Polizei', icon: 'local_police' },
+    { value: 'Technische Hilfeleistung', label: 'Technisch', icon: 'build' },
+    { value: 'Sonstiges', label: 'Sonstiges', icon: 'more_horiz' },
+  ] as const;
+
+  readonly injuredPresets = [0, 1, 2, 3, 4] as const;
+  readonly quickNoteTags = ['Ansprechbar', 'Bewusstlos', 'Atemnot', 'Starke Blutung'] as const;
+
   constructor() {
     effect(() => {
       const d = this.emergencyData();
@@ -113,6 +125,61 @@ export class EmergencyChecklist {
   onTypeSelection(value: string): void {
     this.emergencyData().type = value;
     this.explicitlyConfirmedOther.set(value.trim().toLowerCase() === 'sonstiges');
+    this.onFieldChange();
+  }
+
+  isTypeSelected(value: string): boolean {
+    const current = this.emergencyData()?.type?.trim() ?? '';
+    if (!current) return false;
+    if (value === 'Sonstiges') {
+      return current.toLowerCase() === 'sonstiges' && this.explicitlyConfirmedOther();
+    }
+    return current === value;
+  }
+
+  selectType(value: string): void {
+    this.onTypeSelection(value);
+  }
+
+  isInjuredPresetActive(preset: number): boolean {
+    return this.isFilled('injuredCount') && Number(this.emergencyData().injuredCount) === preset;
+  }
+
+  setInjuredCount(count: number): void {
+    this.emergencyData().injuredCount = Math.max(0, count);
+    this.onFieldChange();
+  }
+
+  stepInjuredCount(delta: number): void {
+    const raw = this.emergencyData().injuredCount;
+    const hasNumber = raw !== '' && raw !== null && raw !== undefined && !Number.isNaN(Number(raw));
+    const current = hasNumber ? Number(raw) : 0;
+    const next = hasNumber ? Math.max(0, current + delta) : delta > 0 ? 1 : 0;
+    this.emergencyData().injuredCount = next;
+    this.onFieldChange();
+  }
+
+  hasQuickNote(tag: string): boolean {
+    const desc = this.emergencyData()?.description ?? '';
+    return desc
+      .split(',')
+      .map((part) => part.trim().toLowerCase())
+      .includes(tag.toLowerCase());
+  }
+
+  toggleQuickNote(tag: string): void {
+    const desc = this.emergencyData()?.description ?? '';
+    const parts = desc
+      .split(',')
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0);
+    const idx = parts.findIndex((part) => part.toLowerCase() === tag.toLowerCase());
+    if (idx >= 0) {
+      parts.splice(idx, 1);
+    } else {
+      parts.push(tag);
+    }
+    this.emergencyData().description = parts.join(', ');
     this.onFieldChange();
   }
 

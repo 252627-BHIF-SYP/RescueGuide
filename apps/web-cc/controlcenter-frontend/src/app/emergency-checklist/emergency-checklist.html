@@ -40,35 +40,28 @@
         </div>
 
         <div class="panel-body">
-          <!-- Art des Notrufs -->
+          <!-- Art des Notrufs (1-Klick-Auswahl) -->
           <div
             class="input-group"
             [class.field-filled]="isFilled('type')"
             [class.field-pending]="!isFilled('type')"
           >
             <div class="label-row">
-              <label class="input-label" for="emergencyType">Art des Notrufs</label>
+              <span class="input-label" id="emergencyTypeLabel">Art des Notrufs</span>
             </div>
-            <div class="select-wrapper">
-              <mat-icon class="field-icon">emergency</mat-icon>
-              <select
-                id="emergencyType"
-                class="custom-select"
-                [ngModel]="emergencyData().type"
-                name="emergencyType"
-                (ngModelChange)="onTypeSelection($event)"
-              >
-                <option value="" disabled>Art wählen...</option>
-                <option value="Medizinischer Notfall">Medizinischer Notfall</option>
-                <option value="Verkehrsunfall">Verkehrsunfall</option>
-                <option value="Brand">Brand</option>
-                <option value="Polizeilicher Notfall">Polizeilicher Notfall</option>
-                <option value="Technische Hilfeleistung">Technische Hilfeleistung</option>
-                <option value="Sonstiges">Sonstiges</option>
-              </select>
-              <mat-icon class="select-arrow">expand_more</mat-icon>
-              @if (isFilled('type')) {
-                <mat-icon class="field-check-icon">check</mat-icon>
+            <div class="type-chip-grid" role="group" aria-labelledby="emergencyTypeLabel">
+              @for (opt of emergencyTypeOptions; track opt.value) {
+                <button
+                  type="button"
+                  class="type-chip"
+                  [class.selected]="isTypeSelected(opt.value)"
+                  [class.unconfirmed]="opt.value === 'Sonstiges' && isUnconfirmedOther()"
+                  [attr.aria-pressed]="isTypeSelected(opt.value)"
+                  (click)="selectType(opt.value)"
+                >
+                  <mat-icon class="type-chip-icon" aria-hidden="true">{{ opt.icon }}</mat-icon>
+                  <span class="type-chip-label">{{ opt.label }}</span>
+                </button>
               }
             </div>
             @if (isUnconfirmedOther()) {
@@ -111,7 +104,7 @@
             </div>
           </div>
 
-          <!-- ANZAHL VERLETZTE (Issue 135: links) -->
+          <!-- ANZAHL VERLETZTE (1-Klick-Presets + Stepper) -->
           <div
             class="input-group"
             [class.field-filled]="isFilled('injuredCount')"
@@ -120,21 +113,49 @@
             <div class="label-row">
               <label class="input-label" for="injuredCount">Anzahl Verletzte</label>
             </div>
-            <div class="input-wrapper">
-              <mat-icon class="field-icon">personal_injury</mat-icon>
-              <input
-                id="injuredCount"
-                type="number"
-                min="0"
-                class="custom-input"
-                [(ngModel)]="emergencyData().injuredCount"
-                name="injuredCount"
-                (ngModelChange)="onFieldChange()"
-                placeholder="0"
-              />
-              @if (isFilled('injuredCount')) {
-                <mat-icon class="field-check-icon">check</mat-icon>
-              }
+            <div class="injured-control-row">
+              <div class="injured-presets" role="group" aria-label="Schnellauswahl Anzahl Verletzte">
+                @for (preset of injuredPresets; track preset) {
+                  <button
+                    type="button"
+                    class="preset-chip"
+                    [class.active]="isInjuredPresetActive(preset)"
+                    [attr.aria-pressed]="isInjuredPresetActive(preset)"
+                    (click)="setInjuredCount(preset)"
+                  >
+                    {{ preset }}
+                  </button>
+                }
+              </div>
+
+              <div class="injured-stepper">
+                <button
+                  type="button"
+                  class="stepper-btn"
+                  (click)="stepInjuredCount(-1)"
+                  aria-label="Anzahl Verletzte verringern"
+                >
+                  −
+                </button>
+                <input
+                  id="injuredCount"
+                  type="number"
+                  min="0"
+                  class="stepper-input"
+                  [(ngModel)]="emergencyData().injuredCount"
+                  name="injuredCount"
+                  (ngModelChange)="onFieldChange()"
+                  placeholder="0"
+                />
+                <button
+                  type="button"
+                  class="stepper-btn"
+                  (click)="stepInjuredCount(1)"
+                  aria-label="Anzahl Verletzte erhöhen"
+                >
+                  +
+                </button>
+              </div>
             </div>
           </div>
 
@@ -146,6 +167,20 @@
           >
             <div class="label-row">
               <label class="input-label" for="description">Lagebeschreibung</label>
+            </div>
+            <div class="quick-notes-row" role="group" aria-label="Schnellbausteine Lagebeschreibung">
+              @for (tag of quickNoteTags; track tag) {
+                <button
+                  type="button"
+                  class="quick-note-chip"
+                  [class.active]="hasQuickNote(tag)"
+                  [attr.aria-pressed]="hasQuickNote(tag)"
+                  (click)="toggleQuickNote(tag)"
+                >
+                  <mat-icon aria-hidden="true">{{ hasQuickNote(tag) ? 'check' : 'add' }}</mat-icon>
+                  <span>{{ tag }}</span>
+                </button>
+              }
             </div>
             <textarea
               id="description"
