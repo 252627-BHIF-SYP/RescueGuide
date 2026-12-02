@@ -29,11 +29,10 @@
       #videoWrapper
       class="video-wrapper"
       [class.is-landscape]="orientationMode() === 'landscape'"
-      [class.is-fallback-fullscreen]="isFallbackFullscreen()"
       [style.--video-ratio]="effectiveAspectRatio()"
     >
       <!-- Top Overlay (Status & Badges) -->
-      @if (activeCallId) {
+      @if (activeCallId && !isPoppedOut()) {
         <div class="feed-overlay">
           <div class="live-pill">
             <span class="live-pulse-dot"></span>
@@ -43,7 +42,7 @@
         </div>
       }
 
-      <!-- Video Controls oben rechts (Ausrichtung & Fullscreen) -->
+      <!-- Video Controls oben rechts (Ausrichtung & Pop-out-Fenster) -->
       <div class="feed-controls">
         <button
           type="button"
@@ -60,19 +59,36 @@
         </button>
         <button
           type="button"
-          class="video-ctrl-btn fullscreen-btn"
-          [class.active]="isFullscreen()"
-          [attr.aria-pressed]="isFullscreen()"
-          (click)="toggleVideoFullscreen()"
-          [attr.aria-label]="isFullscreen() ? 'Vollbild verlassen (Esc)' : 'Video Vollbild'"
-          [title]="isFullscreen() ? 'Vollbild verlassen (Esc)' : 'Vollbild anzeigen'"
+          class="video-ctrl-btn popout-btn"
+          [class.active]="isPoppedOut()"
+          [attr.aria-pressed]="isPoppedOut()"
+          (click)="toggleVideoPopout()"
+          [attr.aria-label]="isPoppedOut() ? 'Video zurück ins Hauptfenster holen' : 'Live-Video in neuem Fenster öffnen'"
+          [title]="isPoppedOut() ? 'Zurück ins Hauptfenster holen' : 'In neuem Fenster öffnen'"
         >
-          <mat-icon class="rg-icon-swap">{{ isFullscreen() ? 'fullscreen_exit' : 'fullscreen' }}</mat-icon>
+          <mat-icon class="rg-icon-swap">{{ isPoppedOut() ? 'close_fullscreen' : 'open_in_new' }}</mat-icon>
         </button>
       </div>
 
-      <!-- Standby Overlay (wenn kein aktiver Call) -->
-      @if (!activeCallId && !incomingFrom) {
+      <!-- Pop-out Platzhalter solange separates Fenster aktiv ist -->
+      @if (isPoppedOut()) {
+        <div class="feed-popout-placeholder">
+          <div class="popout-icon-ring">
+            <mat-icon aria-hidden="true">open_in_new</mat-icon>
+          </div>
+          <span class="popout-title">Live-Video im separaten Fenster</span>
+          <span class="popout-sub">Frei verschieb- und skalierbar (z. B. auf zweiten Monitor).</span>
+          <div class="popout-actions">
+            <button type="button" class="popout-action-btn primary" (click)="focusVideoPopout()">
+              Fenster fokussieren
+            </button>
+            <button type="button" class="popout-action-btn" (click)="closeVideoPopout()">
+              Hierher zurückholen
+            </button>
+          </div>
+        </div>
+      } @else if (!activeCallId && !incomingFrom) {
+        <!-- Standby Overlay (wenn kein aktiver Call) -->
         <div class="feed-standby">
           <div class="standby-radar">
             <mat-icon class="standby-icon">videocam</mat-icon>
@@ -82,12 +98,19 @@
         </div>
       }
 
+      @if (popoutBlocked()) {
+        <div class="popout-blocked-toast" role="status">
+          Pop-up blockiert – bitte Pop-ups im Browser erlauben.
+        </div>
+      }
+
       <video
         #remoteVideo
         autoplay
         playsinline
         muted
         class="remote-feed"
+        [class.is-popped-out]="isPoppedOut()"
         (loadedmetadata)="onVideoMetadata()"
         (resize)="onVideoMetadata()"
       ></video>

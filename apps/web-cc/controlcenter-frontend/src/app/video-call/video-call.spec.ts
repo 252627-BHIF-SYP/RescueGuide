@@ -80,31 +80,73 @@ describe('VideoCall', () => {
     sub.unsubscribe();
   });
 
-  it('should enter fallback fullscreen when native fullscreen rejects and exit on Escape (#155)', async () => {
+  it('should open a pop-out window instead of fullscreen and restore cleanly on return/close (#167)', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const wrapper = component.videoWrapper.nativeElement;
-    spyOn(wrapper, 'requestFullscreen').and.returnValue(Promise.reject(new Error('No user gesture')));
+    expect(compiled.querySelector('.fullscreen-btn')).toBeNull();
 
-    const fsBtn = compiled.querySelector('.fullscreen-btn') as HTMLButtonElement;
-    expect(fsBtn).toBeTruthy();
+    const popoutDoc = document.implementation.createHTMLDocument('Popout');
+    const listeners: Record<string, Array<() => void>> = {};
+    let isPopupClosed = false;
+    const mockPopup = {
+      document: popoutDoc,
+      get closed() {
+        return isPopupClosed;
+      },
+      focus: jasmine.createSpy('focus'),
+      close: jasmine.createSpy('close').and.callFake(() => {
+        isPopupClosed = true;
+      }),
+      addEventListener: jasmine.createSpy('addEventListener').and.callFake((ev: string, cb: () => void) => {
+        listeners[ev] = listeners[ev] ?? [];
+        listeners[ev].push(cb);
+      }),
+    } as unknown as Window;
 
-    fsBtn.click();
-    await fixture.whenStable();
+    const openSpy = spyOn(window, 'open').and.returnValue(mockPopup);
+    const popoutBtn = compiled.querySelector('.popout-btn') as HTMLButtonElement;
+    expect(popoutBtn).toBeTruthy();
+
+    popoutBtn.click();
     fixture.detectChanges();
 
-    expect(component.isFullscreen()).toBeTrue();
-    expect(component.isFallbackFullscreen()).toBeTrue();
-    expect(wrapper.classList.contains('is-fallback-fullscreen')).toBeTrue();
-    expect(fsBtn.getAttribute('aria-pressed')).toBe('true');
-    expect(fsBtn.textContent?.trim()).toBe('fullscreen_exit');
+    expect(openSpy).toHaveBeenCalled();
+    expect(component.isPoppedOut()).toBeTrue();
+    expect(popoutBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(compiled.querySelector('.feed-popout-placeholder')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-video')).toBeTruthy();
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    // Closing via placeholder "Hierher zurückholen" restores inline feed
+    const returnBtn = Array.from(compiled.querySelectorAll('.popout-action-btn')).find((b) =>
+      b.textContent?.includes('Hierher zurückholen'),
+    ) as HTMLButtonElement;
+    expect(returnBtn).toBeTruthy();
+    returnBtn.click();
     fixture.detectChanges();
 
-    expect(component.isFullscreen()).toBeFalse();
-    expect(component.isFallbackFullscreen()).toBeFalse();
-    expect(wrapper.classList.contains('is-fallback-fullscreen')).toBeFalse();
-    expect(fsBtn.getAttribute('aria-pressed')).toBe('false');
-    expect(fsBtn.textContent?.trim()).toBe('fullscreen');
+    expect((mockPopup as any).close).toHaveBeenCalled();
+    expect(component.isPoppedOut()).toBeFalse();
+    expect(compiled.querySelector('.feed-popout-placeholder')).toBeNull();
+
+    // Also handle beforeunload from external popup close
+    isPopupClosed = false;
+    popoutBtn.click();
+    fixture.detectChanges();
+    expect(component.isPoppedOut()).toBeTrue();
+    listeners['beforeunload']?.forEach((cb) => cb());
+    fixture.detectChanges();
+    expect(component.isPoppedOut()).toBeFalse();
+  });
+
+  it('should set popoutBlocked when browser blocks window.open (#167)', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    spyOn(window, 'open').and.returnValue(null);
+
+    const popoutBtn = compiled.querySelector('.popout-btn') as HTMLButtonElement;
+    popoutBtn.click();
+    fixture.detectChanges();
+
+    expect(component.isPoppedOut()).toBeFalse();
+    expect(component.popoutBlocked()).toBeTrue();
+    expect(compiled.querySelector('.popout-blocked-toast')).toBeTruthy();
   });
 });

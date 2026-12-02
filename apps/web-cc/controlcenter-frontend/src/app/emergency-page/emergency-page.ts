@@ -194,7 +194,7 @@ export class EmergencyPage implements OnInit, OnDestroy {
 
   @HostListener('window:keydown', ['$event'])
   handleKeyboardEvent(event: KeyboardEvent): void {
-    if (document.fullscreenElement || this.videoCallComponent?.isFullscreen()) {
+    if (document.fullscreenElement) {
       return;
     }
 

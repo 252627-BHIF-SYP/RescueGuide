@@ -48,9 +48,16 @@ export class VideoCall implements OnInit, OnDestroy {
   readonly streamAspectRatio = signal<number | null>(null);
   readonly orientationMode = signal<'portrait' | 'landscape'>('portrait');
   readonly orientationChange = output<'portrait' | 'landscape'>();
-  readonly isFullscreen = signal<boolean>(false);
-  readonly isFallbackFullscreen = signal<boolean>(false);
+  readonly isPoppedOut = signal<boolean>(false);
+  readonly popoutBlocked = signal<boolean>(false);
   private manualOrientationOverride = false;
+  private popoutWindow: Window | null = null;
+  private popoutVideoEl: HTMLVideoElement | null = null;
+  private popoutStandbyEl: HTMLElement | null = null;
+  private popoutLiveOverlayEl: HTMLElement | null = null;
+  private popoutCallerLabelEl: HTMLElement | null = null;
+  private popoutClosePollTimer?: ReturnType<typeof setInterval>;
+  private popoutBlockedTimer?: ReturnType<typeof setTimeout>;
 
   readonly effectiveAspectRatio = computed(() => {
     const ratio = this.streamAspectRatio();
@@ -109,6 +116,7 @@ export class VideoCall implements OnInit, OnDestroy {
             if (this.remoteVideo?.nativeElement) {
               this.remoteVideo.nativeElement.srcObject = stream;
               this.remoteVideo.nativeElement.play().catch(() => {});
+              this.syncPopoutStream();
             }
           }, 100);
         })
@@ -149,11 +157,11 @@ export class VideoCall implements OnInit, OnDestroy {
     if (this.activeCallId) {
       this.signaling.emit('call-end', { to: this.activeCallId, from: this.myId });
     }
-    if (document.fullscreenElement && document.fullscreenElement === this.videoWrapper?.nativeElement) {
-      document.exitFullscreen().catch(() => {});
+    if (this.popoutBlockedTimer) {
+      clearTimeout(this.popoutBlockedTimer);
+      this.popoutBlockedTimer = undefined;
     }
-    this.isFallbackFullscreen.set(false);
-    this.isFullscreen.set(false);
+    this.closeVideoPopout();
     this.closeConnection();
   }
 
@@ -173,6 +181,7 @@ export class VideoCall implements OnInit, OnDestroy {
 
       this.activeCallId = callerId;
       this.callContext.setActiveCallId(callerId);
+      this.syncPopoutStream();
       this.incomingFrom = null;
       this.pendingOffer = null;
       this.callContext.clearPendingOffer();
@@ -234,6 +243,8 @@ export class VideoCall implements OnInit, OnDestroy {
             }
             stream.addTrack(ev.track);
           }
+
+          this.syncPopoutStream();
 
           setTimeout(() => {
             this.remoteVideo.nativeElement.play().catch((err) => {
@@ -345,57 +356,280 @@ export class VideoCall implements OnInit, OnDestroy {
     this.orientationChange.emit(next);
   }
 
-  @HostListener('document:fullscreenchange')
-  @HostListener('document:webkitfullscreenchange')
-  onFullscreenChange() {
-    const el = this.videoWrapper?.nativeElement;
-    const fsEl =
-      document.fullscreenElement ??
-      (document as Document & { webkitFullscreenElement?: Element | null }).webkitFullscreenElement ??
-      null;
-    const active = !!el && fsEl === el;
-    this.isFullscreen.set(active || this.isFallbackFullscreen());
+  @HostListener('window:beforeunload')
+  onWindowBeforeUnload() {
+    this.closeVideoPopout();
   }
 
-  @HostListener('document:keydown.escape')
-  onEscapeKey() {
-    if (this.isFallbackFullscreen()) {
-      this.isFallbackFullscreen.set(false);
-      this.isFullscreen.set(false);
+  toggleVideoPopout() {
+    if (this.isPoppedOut()) {
+      this.closeVideoPopout();
+    } else {
+      this.openVideoPopout();
     }
   }
 
-  toggleVideoFullscreen() {
-    const el = this.videoWrapper?.nativeElement;
-    if (!el) return;
-
-    if (this.isFullscreen()) {
-      if (document.fullscreenElement) {
-        document.exitFullscreen().catch(() => {});
-      }
-      this.isFallbackFullscreen.set(false);
-      this.isFullscreen.set(false);
+  openVideoPopout() {
+    if (this.popoutWindow && !this.popoutWindow.closed) {
+      this.popoutWindow.focus();
+      this.isPoppedOut.set(true);
+      this.syncPopoutStream();
       return;
     }
 
-    if (typeof el.requestFullscreen === 'function') {
-      try {
-        const req = el.requestFullscreen();
-        if (req && typeof req.then === 'function') {
-          this.isFullscreen.set(true);
-          req.catch(() => {
-            this.isFallbackFullscreen.set(true);
-            this.isFullscreen.set(true);
-          });
-          return;
-        }
-      } catch {
-        // Fallback below
+    const isLandscape = this.orientationMode() === 'landscape';
+    const width = isLandscape ? 960 : 460;
+    const height = isLandscape ? 560 : 800;
+    const features =
+      `popup=yes,resizable=yes,scrollbars=no,menubar=no,toolbar=no,location=no,status=no,width=${width},height=${height}`;
+
+    const popup = window.open('', 'rg-live-video-popout', features);
+    if (!popup) {
+      this.popoutBlocked.set(true);
+      if (this.popoutBlockedTimer) {
+        clearTimeout(this.popoutBlockedTimer);
       }
+      this.popoutBlockedTimer = setTimeout(() => {
+        this.popoutBlocked.set(false);
+        this.popoutBlockedTimer = undefined;
+      }, 5000);
+      return;
     }
 
-    this.isFallbackFullscreen.set(true);
-    this.isFullscreen.set(true);
+    this.popoutBlocked.set(false);
+    this.popoutWindow = popup;
+    this.buildPopoutDocument(popup);
+    this.isPoppedOut.set(true);
+    this.syncPopoutStream();
+    popup.focus();
+
+    popup.addEventListener('beforeunload', () => this.handlePopoutClosed());
+    popup.addEventListener('pagehide', () => this.handlePopoutClosed());
+
+    if (this.popoutClosePollTimer) {
+      clearInterval(this.popoutClosePollTimer);
+    }
+    this.popoutClosePollTimer = setInterval(() => {
+      if (!this.popoutWindow || this.popoutWindow.closed) {
+        this.handlePopoutClosed();
+      }
+    }, 500);
+  }
+
+  focusVideoPopout() {
+    if (this.popoutWindow && !this.popoutWindow.closed) {
+      this.popoutWindow.focus();
+    } else {
+      this.handlePopoutClosed();
+    }
+  }
+
+  closeVideoPopout() {
+    if (this.popoutClosePollTimer) {
+      clearInterval(this.popoutClosePollTimer);
+      this.popoutClosePollTimer = undefined;
+    }
+    if (this.popoutWindow && !this.popoutWindow.closed) {
+      this.popoutWindow.close();
+    }
+    this.handlePopoutClosed();
+  }
+
+  private handlePopoutClosed() {
+    if (this.popoutClosePollTimer) {
+      clearInterval(this.popoutClosePollTimer);
+      this.popoutClosePollTimer = undefined;
+    }
+    this.popoutWindow = null;
+    this.popoutVideoEl = null;
+    this.popoutStandbyEl = null;
+    this.popoutLiveOverlayEl = null;
+    this.popoutCallerLabelEl = null;
+    if (this.isPoppedOut()) {
+      this.isPoppedOut.set(false);
+      const video = this.remoteVideo?.nativeElement;
+      if (video?.srcObject) {
+        video.play().catch(() => {});
+      }
+    }
+  }
+
+  private buildPopoutDocument(popup: Window) {
+    const doc = popup.document;
+    doc.title = 'RescueGuide+ – Live-Video';
+    doc.head.replaceChildren();
+    doc.body.replaceChildren();
+
+    const style = doc.createElement('style');
+    style.textContent = `
+      *, *::before, *::after { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: #0b111c;
+        color: #f8fafc;
+        font-family: Roboto, "Segoe UI", system-ui, sans-serif;
+        overflow: hidden;
+      }
+      .popout-stage {
+        position: relative;
+        width: 100vw;
+        height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #000000;
+      }
+      .popout-video {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: #000000;
+        display: block;
+      }
+      .popout-live {
+        position: absolute;
+        top: 14px;
+        left: 14px;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        pointer-events: none;
+      }
+      .popout-live-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #dc2626;
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        padding: 4px 9px;
+        border-radius: 4px;
+      }
+      .popout-caller {
+        background: rgba(11, 17, 28, 0.78);
+        color: #f1f5f9;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 4px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+      }
+      .popout-return-btn {
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        z-index: 10;
+        appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        background: rgba(11, 17, 28, 0.8);
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        min-height: 36px;
+        padding: 6px 12px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .popout-return-btn:hover {
+        background: rgba(255, 255, 255, 0.94);
+        color: #0f172a;
+      }
+      .popout-return-btn:focus-visible {
+        outline: 2px solid #ffffff;
+        outline-offset: 2px;
+      }
+      .popout-standby {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        color: #cbd5e1;
+        text-align: center;
+        padding: 24px;
+        pointer-events: none;
+      }
+      .popout-standby strong {
+        font-size: 15px;
+        color: #f8fafc;
+      }
+      .popout-standby span {
+        font-size: 13px;
+        color: #94a3b8;
+      }
+    `;
+    doc.head.appendChild(style);
+
+    const stage = doc.createElement('div');
+    stage.className = 'popout-stage';
+
+    const video = doc.createElement('video');
+    video.className = 'popout-video';
+    video.autoplay = true;
+    video.playsInline = true;
+    video.muted = true;
+
+    const liveOverlay = doc.createElement('div');
+    liveOverlay.className = 'popout-live';
+    const liveBadge = doc.createElement('span');
+    liveBadge.className = 'popout-live-badge';
+    liveBadge.textContent = 'LIVE';
+    const callerLabel = doc.createElement('span');
+    callerLabel.className = 'popout-caller';
+    liveOverlay.append(liveBadge, callerLabel);
+
+    const returnBtn = doc.createElement('button');
+    returnBtn.type = 'button';
+    returnBtn.className = 'popout-return-btn';
+    returnBtn.textContent = 'Zurück ins Hauptfenster';
+    returnBtn.addEventListener('click', () => this.closeVideoPopout());
+
+    const standby = doc.createElement('div');
+    standby.className = 'popout-standby';
+    const standbyTitle = doc.createElement('strong');
+    standbyTitle.textContent = 'Warte auf Video-Feed';
+    const standbySub = doc.createElement('span');
+    standbySub.textContent = 'Sobald der Ersthelfer streamt, erscheint das Bild automatisch hier.';
+    standby.append(standbyTitle, standbySub);
+
+    stage.append(video, liveOverlay, returnBtn, standby);
+    doc.body.appendChild(stage);
+
+    this.popoutVideoEl = video;
+    this.popoutStandbyEl = standby;
+    this.popoutLiveOverlayEl = liveOverlay;
+    this.popoutCallerLabelEl = callerLabel;
+  }
+
+  private syncPopoutStream() {
+    if (!this.popoutWindow || this.popoutWindow.closed || !this.popoutVideoEl) {
+      return;
+    }
+
+    const stream = this.remoteVideo?.nativeElement?.srcObject ?? null;
+    if (this.popoutVideoEl.srcObject !== stream) {
+      this.popoutVideoEl.srcObject = stream;
+    }
+    if (stream) {
+      this.popoutVideoEl.play().catch(() => {});
+    }
+    if (this.popoutStandbyEl) {
+      this.popoutStandbyEl.style.display = stream ? 'none' : 'flex';
+    }
+    if (this.popoutLiveOverlayEl && this.popoutCallerLabelEl) {
+      const hasCall = !!this.activeCallId;
+      this.popoutLiveOverlayEl.style.display = hasCall ? 'flex' : 'none';
+      this.popoutCallerLabelEl.textContent = this.activeCallId ?? '';
+    }
   }
 
   endCall(navigate = true) {
@@ -433,6 +667,7 @@ export class VideoCall implements OnInit, OnDestroy {
       this.orientationMode.set('portrait');
       this.orientationChange.emit('portrait');
     }
+    this.closeVideoPopout();
     this.callContext.clearEarlyCandidates();
   }
 
@@ -440,6 +675,7 @@ export class VideoCall implements OnInit, OnDestroy {
     if (this.activeCallId) return;
     this.activeCallId = offer.from;
     this.callContext.setActiveCallId(offer.from);
+    this.syncPopoutStream();
     this.callContext.clearPendingOffer();
     this.callContext.clearAcceptedFlag();
     this.processOffer(offer.from, offer.sdp).catch((err) => console.error(err));
