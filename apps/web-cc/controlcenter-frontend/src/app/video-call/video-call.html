@@ -23,29 +23,28 @@
     </div>
   }
 
-  <!-- Video Box im Hochformat (9:16) -->
-  <div #videoWrapper class="video-wrapper">
-
-    <!-- Top Overlay (Status & Badges) -->
-    @if (activeCallId) {
-      <div class="feed-overlay">
-        <div class="live-pill">
-          <span class="live-pulse-dot"></span>
-          <span>LIVE</span>
+  <!-- Responsiver Video-Container ohne Abschneiden -->
+  <div class="video-stage">
+    <div #videoWrapper class="video-wrapper" [style.--video-ratio]="effectiveAspectRatio()">
+      <!-- Top Overlay (Status & Badges) -->
+      @if (activeCallId) {
+        <div class="feed-overlay">
+          <div class="live-pill">
+            <span class="live-pulse-dot"></span>
+            <span>LIVE</span>
+          </div>
+          <span class="feed-status">{{ activeCallId }}</span>
         </div>
-        <span class="feed-status">{{ activeCallId }}</span>
-      </div>
-    }
+      }
 
-    <!-- Video Controls oben rechts (Fit-Mode & Fullscreen) -->
-    @if (activeCallId) {
+      <!-- Video Controls oben rechts (Fit-Mode & Fullscreen) -->
       <div class="feed-controls">
         <button
           type="button"
           class="video-ctrl-btn fit-toggle-btn"
           (click)="toggleVideoFitMode()"
-          [attr.aria-label]="videoFitMode === 'cover' ? 'Gesamtes Bild anzeigen (Contain)' : 'Hochformat füllen (Cover)'"
-          [title]="videoFitMode === 'cover' ? 'Gesamtes Bild anzeigen (Contain)' : 'Hochformat füllen (Cover)'"
+          [attr.aria-label]="videoFitMode === 'cover' ? 'Gesamtes Bild anzeigen (Contain)' : 'Rahmen ausfüllen (Cover)'"
+          [title]="videoFitMode === 'cover' ? 'Gesamtes Bild anzeigen (Contain)' : 'Rahmen ausfüllen (Cover)'"
         >
           <mat-icon>{{ videoFitMode === 'cover' ? 'fit_screen' : 'crop_free' }}</mat-icon>
         </button>
@@ -59,27 +58,29 @@
           <mat-icon>fullscreen</mat-icon>
         </button>
       </div>
-    }
 
-    <!-- Standby Overlay (wenn kein aktiver Call) -->
-    @if (!activeCallId && !incomingFrom) {
-      <div class="feed-standby">
-        <div class="standby-radar">
-          <mat-icon class="standby-icon">videocam</mat-icon>
+      <!-- Standby Overlay (wenn kein aktiver Call) -->
+      @if (!activeCallId && !incomingFrom) {
+        <div class="feed-standby">
+          <div class="standby-radar">
+            <mat-icon class="standby-icon">videocam</mat-icon>
+          </div>
+          <span class="standby-title">Warte auf Video-Feed</span>
+          <span class="standby-sub">Der Stream des Ersthelfers wird hier live übertragen</span>
         </div>
-        <span class="standby-title">Warte auf Video-Feed</span>
-        <span class="standby-sub">Der Stream des Ersthelfers wird hier live übertragen</span>
-      </div>
-    }
+      }
 
-    <video
-      #remoteVideo
-      autoplay
-      playsinline
-      muted
-      class="remote-feed"
-      [class.fit-contain]="videoFitMode === 'contain'"
-    ></video>
+      <video
+        #remoteVideo
+        autoplay
+        playsinline
+        muted
+        class="remote-feed"
+        [class.fit-cover]="videoFitMode === 'cover'"
+        (loadedmetadata)="onVideoMetadata()"
+        (resize)="onVideoMetadata()"
+      ></video>
+    </div>
   </div>
 
 </div>

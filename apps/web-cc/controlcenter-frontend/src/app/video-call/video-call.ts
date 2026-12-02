@@ -1,4 +1,4 @@
-import { Component, ElementRef, ViewChild, inject, OnInit, OnDestroy } from '@angular/core';
+import { Component, ElementRef, ViewChild, inject, OnInit, OnDestroy, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -34,7 +34,15 @@ export class VideoCall implements OnInit, OnDestroy {
   incomingFrom: string | null = null;
   activeCallId: string | null = null;
   pendingOffer: any = null;
-  videoFitMode: 'cover' | 'contain' = 'cover';
+  videoFitMode: 'cover' | 'contain' = 'contain';
+  readonly streamAspectRatio = signal<number | null>(null);
+  readonly effectiveAspectRatio = computed(() => {
+    const ratio = this.streamAspectRatio();
+    if (ratio !== null && ratio > 0) {
+      return Math.min(Math.max(ratio, 0.45), 1.9);
+    }
+    return 9 / 16;
+  });
 
   // TEMP: Preview-Modus für Styling – auf false setzen wenn fertig
   private readonly PREVIEW_MODE = false;
@@ -286,6 +294,16 @@ export class VideoCall implements OnInit, OnDestroy {
     this.closeConnection();
   }
 
+  onVideoMetadata() {
+    const video = this.remoteVideo?.nativeElement;
+    if (!video) return;
+    const w = video.videoWidth;
+    const h = video.videoHeight;
+    if (w > 0 && h > 0) {
+      this.streamAspectRatio.set(w / h);
+    }
+  }
+
   toggleVideoFitMode() {
     this.videoFitMode = this.videoFitMode === 'cover' ? 'contain' : 'cover';
   }
@@ -331,6 +349,7 @@ export class VideoCall implements OnInit, OnDestroy {
     this.callContext.setActiveCallId(null);
     this.iceCandidateQueue = [];
     this.isRemoteDescriptionSet = false;
+    this.streamAspectRatio.set(null);
     this.callContext.clearEarlyCandidates();
   }
 

@@ -347,7 +347,7 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
   flex: 0 0 28%;
   width: 28%;
   max-width: 430px;
-  min-width: 270px;
+  min-width: 240px;
   height: 100%;
   display: flex;
   align-items: center;
@@ -1058,5 +1058,25 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         }
       }
     }
+  }
+}
+
+@media (max-width: 960px) {
+  .content-2col {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .video-column {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    height: clamp(220px, 38dvh, 420px);
+  }
+
+  .workspace-column {
+    flex: 1 0 auto;
+    min-height: 420px;
   }
 }

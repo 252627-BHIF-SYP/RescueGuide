@@ -93,15 +93,28 @@ $border-dark:  oklch(0.3078 0.0685 260.86);
   }
 }
 
-// ── Video Wrapper im Smartphone-Hochformat (9:16) ─────────────────────
+// ── Video Stage & Responsive Video Wrapper ────────────────────────────
+.video-stage {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
 .video-wrapper {
   position: relative;
   background: $surface-dark;
   border-radius: var(--rg-radius-md);
   overflow: hidden;
-  height: 100%;
-  max-height: calc(100dvh - 120px);
-  aspect-ratio: 9 / 16;
+  width: min(100cqw, calc(100cqh * var(--video-ratio, 0.5625)));
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: var(--video-ratio, 0.5625);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -111,16 +124,16 @@ $border-dark:  oklch(0.3078 0.0685 260.86);
   .remote-feed {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     object-position: center;
+    background: #000000;
     z-index: 2;
     position: absolute;
-    top: 0;
-    left: 0;
+    inset: 0;
 
-    &.fit-contain {
-      object-fit: contain;
-      background: #000000;
+    &.fit-cover {
+      object-fit: cover;
+      background: transparent;
     }
   }
 
@@ -188,27 +201,26 @@ $border-dark:  oklch(0.3078 0.0685 260.86);
       position: relative;
       appearance: none;
       -webkit-appearance: none;
-      outline: none;
       padding: 0;
       margin: 0;
       cursor: pointer;
-      width: 30px;
-      height: 30px;
+      width: 34px;
+      height: 34px;
       border-radius: 4px;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: rgba(11, 17, 28, 0.75);
+      background: rgba(11, 17, 28, 0.78);
       color: #ffffff;
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       transition: var(--rg-transition-ui);
 
       &::after {
         content: '';
         position: absolute;
-        inset: -7px -3px;
+        inset: -5px;
       }
 
       mat-icon {
@@ -223,7 +235,9 @@ $border-dark:  oklch(0.3078 0.0685 260.86);
       }
 
       &:focus-visible {
-        box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px $accent;
+        outline: 2px solid #ffffff;
+        outline-offset: 2px;
+        box-shadow: 0 0 0 4px $accent;
       }
     }
   }
@@ -340,4 +354,12 @@ $border-dark:  oklch(0.3078 0.0685 260.86);
 @keyframes ringPulse {
   0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.4); }
   50%       { transform: scale(1.04); box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .incoming-banner .incoming-icon-ring,
+  .video-wrapper .feed-overlay .live-pill .live-pulse-dot,
+  .video-wrapper .feed-standby .standby-radar {
+    animation: none;
+  }
 }
