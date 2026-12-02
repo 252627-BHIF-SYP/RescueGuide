@@ -41,7 +41,9 @@ public class EmergencyController : ControllerBase
                 EmergencyType = emergency.Protocol != null ? emergency.Protocol.Type : null,
                 HandlerName = emergency.Protocol != null ? emergency.Protocol.DispatcherName : null,
                 Address = emergency.Protocol != null ? emergency.Protocol.Address : null,
-                ProtocolId = emergency.Protocol != null ? emergency.Protocol.Id : null
+                ProtocolId = emergency.Protocol != null ? emergency.Protocol.Id : null,
+                IsArchived = emergency.IsArchived,
+                ArchivedAt = emergency.ArchivedAt
             })
             .ToListAsync(cancellationToken);
 
@@ -118,6 +120,30 @@ public class EmergencyController : ControllerBase
         var emergency = await _context.Emergencies.FindAsync(id);
         if (emergency == null) return NotFound();
         _context.Emergencies.Remove(emergency);
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    [HttpPut("{id}/archive")]
+    public async Task<IActionResult> Archive(int id)
+    {
+        var emergency = await _context.Emergencies.FindAsync(id);
+        if (emergency == null) return NotFound();
+
+        emergency.IsArchived = true;
+        emergency.ArchivedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    [HttpPut("{id}/unarchive")]
+    public async Task<IActionResult> Unarchive(int id)
+    {
+        var emergency = await _context.Emergencies.FindAsync(id);
+        if (emergency == null) return NotFound();
+
+        emergency.IsArchived = false;
+        emergency.ArchivedAt = null;
         await _context.SaveChangesAsync();
         return NoContent();
     }

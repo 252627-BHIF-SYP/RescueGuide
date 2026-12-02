@@ -31,6 +31,68 @@ export class PdfExportService {
     const safeDate = rawDate.replace(/[^0-9-]/g, '_');
     const fileName = `Protokoll_${emergencyId}_${safeDate}.pdf`;
 
+    const logoImg = await this.tryLoadLogo();
+    const printedAt = new Date().toLocaleString('de-AT', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+
+    this.renderProtocolPages(doc, protocol, meta, logoImg, printedAt);
+    this.renderFooters(doc);
+    doc.save(fileName);
+  }
+
+  /**
+   * Generiert ein gemeinsames PDF-Dokument für mehrere ausgewählte Einsatzprotokolle.
+   */
+  async exportMultipleProtocols(
+    items: Array<{ protocol: EmergencyProtocol; meta?: PdfExportMetadata }>,
+  ): Promise<void> {
+    if (items.length === 0) return;
+    if (items.length === 1) {
+      return this.exportProtocol(items[0].protocol, items[0].meta);
+    }
+
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4',
+    });
+
+    const logoImg = await this.tryLoadLogo();
+    const printedAt = new Date().toLocaleString('de-AT', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+
+    items.forEach((item, index) => {
+      if (index > 0) {
+        doc.addPage();
+      }
+      this.renderProtocolPages(doc, item.protocol, item.meta, logoImg, printedAt);
+    });
+
+    this.renderFooters(doc);
+    const todayIso = new Date().toISOString().split('T')[0];
+    doc.save(`Protokolle_Export_${todayIso}_${items.length}x.pdf`);
+  }
+
+  private async tryLoadLogo(): Promise<HTMLImageElement | null> {
+    try {
+      return await this.loadImage('/assets/logo.png');
+    } catch {
+      return null;
+    }
+  }
+
+  private renderProtocolPages(
+    doc: jsPDF,
+    protocol: EmergencyProtocol,
+    meta: PdfExportMetadata | undefined,
+    logoImg: HTMLImageElement | null,
+    printedAt: string,
+  ): void {
+    const emergencyId = meta?.emergencyId || protocol.emergencyId || protocol.id || 'Einsatz';
     const pageWidth = doc.internal.pageSize.getWidth();
     const margin = 14;
 
@@ -43,21 +105,16 @@ export class PdfExportService {
     doc.setFillColor(...primaryColor);
     doc.rect(0, 0, pageWidth, 5, 'F');
 
-    // Logo laden oder Fallback-Kopfbereich zeichnen
-    let logoLoaded = false;
-    try {
-      const logoImg = await this.loadImage('/assets/logo.png');
+    // Logo oder Fallback-Kopfbereich zeichnen
+    if (logoImg) {
       doc.addImage(logoImg, 'PNG', margin, 10, 26, 26);
-      logoLoaded = true;
-    } catch {
-      // Fallback: Logo-Badge mit Text
+    } else {
       doc.setFillColor(238, 244, 252);
       doc.roundedRect(margin, 10, 24, 24, 3, 3, 'F');
       doc.setTextColor(...primaryColor);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(14);
       doc.text('RG+', margin + 4, 24);
-      logoLoaded = false;
     }
 
     // Kopfzeilen-Titel & Systemname
@@ -82,10 +139,6 @@ export class PdfExportService {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(...mutedColor);
-    const printedAt = new Date().toLocaleString('de-AT', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    });
     doc.text(`Exportiert: ${printedAt} Uhr`, rightX, 23, { align: 'right' });
     doc.text(`Status: ${meta?.status || 'Dokumentiert'}`, rightX, 28, { align: 'right' });
 
@@ -120,7 +173,14 @@ export class PdfExportService {
           'Datum & Uhrzeit des Notrufs',
           `${protocol.date || '–'} um ${protocol.time ? protocol.time + ' Uhr' : '–'}`,
         ],
-        ['Anzahl der verletzten Personen', protocol.injuredCount !== '' && protocol.injuredCount !== null && protocol.injuredCount !== undefined ? String(protocol.injuredCount) : '0'],
+        [
+          'Anzahl der verletzten Personen',
+          protocol.injuredCount !== '' &&
+          protocol.injuredCount !== null &&
+          protocol.injuredCount !== undefined
+            ? String(protocol.injuredCount)
+            : '0',
+        ],
         ['Lagebeschreibung / Details', protocol.description?.trim() || 'Keine detaillierte Lagebeschreibung erfasst.'],
       ],
       headStyles: {
@@ -298,8 +358,14 @@ export class PdfExportService {
       },
       margin: { left: margin, right: margin },
     });
+  }
 
-    // Fußzeile für alle Seiten
+  private renderFooters(doc: jsPDF): void {
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const margin = 14;
+    const rightX = pageWidth - margin;
+    const mutedColor: [number, number, number] = [100, 116, 139];
+
     const pageCount = (doc as any).internal.getNumberOfPages();
     for (let i = 1; i <= pageCount; i++) {
       doc.setPage(i);
@@ -317,8 +383,6 @@ export class PdfExportService {
       );
       doc.text(`Seite ${i} von ${pageCount}`, rightX, 290, { align: 'right' });
     }
-
-    doc.save(fileName);
   }
 
   private loadImage(src: string): Promise<HTMLImageElement> {

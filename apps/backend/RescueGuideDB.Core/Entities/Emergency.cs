@@ -16,6 +16,8 @@ public class Emergency
 
     public EmergencyStatus Status { get; set; }
     public string Einsatzart { get; set; } = "Sonstiges";
+    public bool IsArchived { get; set; }
+    public DateTime? ArchivedAt { get; set; }
 
     public int? LocationId { get; set; }
     public Location? Location { get; set; }
