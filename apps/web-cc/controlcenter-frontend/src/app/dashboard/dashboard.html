@@ -210,11 +210,11 @@
     <!-- Vergangene Notrufe -->
     <section>
       <div class="section-title">
-        <h2>Vergangene Notrufe</h2>
+        <h2>{{ archiveFilter() === 'archived' ? 'Archivierte Notrufe' : 'Vergangene Notrufe' }}</h2>
         <span class="count">{{ totalFilteredCount() }}</span>
       </div>
 
-      @if (completedEmergencies().length > 0) {
+      @if (hasAnyHistoryOrArchived()) {
         <div class="table-toolbar">
           <div class="search-field">
             <mat-icon class="search-icon" aria-hidden="true">search</mat-icon>
@@ -239,6 +239,33 @@
           </div>
 
           <div class="filter-controls">
+            <div class="archive-segmented" role="group" aria-label="Archivstatus filtern">
+              <button
+                type="button"
+                class="seg-btn"
+                [class.is-active]="archiveFilter() === 'active'"
+                (click)="onArchiveFilterChange('active')"
+              >
+                Aktuell
+              </button>
+              <button
+                type="button"
+                class="seg-btn"
+                [class.is-active]="archiveFilter() === 'archived'"
+                (click)="onArchiveFilterChange('archived')"
+              >
+                Archiviert ({{ archivedCount() }})
+              </button>
+              <button
+                type="button"
+                class="seg-btn"
+                [class.is-active]="archiveFilter() === 'all'"
+                (click)="onArchiveFilterChange('all')"
+              >
+                Alle
+              </button>
+            </div>
+
             <select
               class="filter-select"
               [value]="dateFilter()"
@@ -305,6 +332,7 @@
                   <tr
                     class="emergency-row clickable"
                     [class.is-selected]="isSelected(emergency.id)"
+                    [class.is-archived]="emergency.isArchived"
                     tabindex="0"
                     (click)="openProtocolDialog(emergency, $event)"
                     (keydown.enter)="openProtocolDialog(emergency, $event)"
@@ -345,6 +373,9 @@
                     </td>
                     <td class="col-actions">
                       <div class="row-status-and-actions">
+                        @if (emergency.isArchived) {
+                          <span class="status archived-status">Archiviert</span>
+                        }
                         <div class="row-actions">
                           <button
                             type="button"
@@ -357,6 +388,33 @@
                             <mat-icon>picture_as_pdf</mat-icon>
                             <span>PDF</span>
                           </button>
+                          @if (emergency.isArchived) {
+                            <button
+                              type="button"
+                              class="row-btn unarchive-btn"
+                              (click)="unarchiveEmergency(emergency, $event)"
+                              (keydown.enter)="$event.stopPropagation()"
+                              (keydown.space)="$event.stopPropagation()"
+                              [disabled]="archivingRowId() === emergency.id"
+                              title="Notfall aus dem Archiv wiederherstellen"
+                            >
+                              <mat-icon>unarchive</mat-icon>
+                              <span>Wiederherstellen</span>
+                            </button>
+                          } @else {
+                            <button
+                              type="button"
+                              class="row-btn archive-btn"
+                              (click)="archiveEmergency(emergency, $event)"
+                              (keydown.enter)="$event.stopPropagation()"
+                              (keydown.space)="$event.stopPropagation()"
+                              [disabled]="archivingRowId() === emergency.id"
+                              title="Notfall archivieren"
+                            >
+                              <mat-icon>archive</mat-icon>
+                              <span>Archivieren</span>
+                            </button>
+                          }
                         </div>
                       </div>
                     </td>
@@ -543,13 +601,19 @@
 
             <button
               type="button"
-              class="btn-delete-protocol"
-              (click)="deleteSelectedEmergency($event)"
-              [disabled]="isDeletingProtocol() || loadingProtocol()"
-              title="Dieses Einsatzprotokoll endgültig löschen"
+              class="btn-archive-protocol"
+              (click)="toggleArchiveSelectedEmergency()"
+              [disabled]="isArchivingProtocol() || loadingProtocol()"
+              [title]="selectedEmergency()!.isArchived ? 'Diesen Notfall aus dem Archiv wiederherstellen' : 'Diesen Notfall archivieren (bleibt erhalten)'"
             >
-              <mat-icon>delete_outline</mat-icon>
-              <span>{{ isDeletingProtocol() ? 'Wird gelöscht...' : 'Protokoll löschen' }}</span>
+              <mat-icon>{{ selectedEmergency()!.isArchived ? 'unarchive' : 'archive' }}</mat-icon>
+              <span>
+                @if (selectedEmergency()!.isArchived) {
+                  {{ isArchivingProtocol() ? 'Wird wiederhergestellt...' : 'Aus Archiv wiederherstellen' }}
+                } @else {
+                  {{ isArchivingProtocol() ? 'Wird archiviert...' : 'Notfall archivieren' }}
+                }
+              </span>
             </button>
           </div>
 

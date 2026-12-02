@@ -179,6 +179,21 @@ h2 {
         background: oklch(0.935 0.026 255.5);
       }
     }
+
+    &.is-archived {
+      background: oklch(0.985 0.004 258);
+      color: $text-muted;
+
+      .incident-type,
+      .cell-value,
+      .timeframe-date {
+        color: #475569;
+      }
+
+      &:hover {
+        background: oklch(0.962 0.01 258);
+      }
+    }
   }
 
   tbody td {
@@ -347,8 +362,43 @@ h2 {
           border-color: $rg-red;
         }
       }
+
+      &.archive-btn {
+        background: $surface;
+        color: $text-muted;
+        border-color: $border;
+
+        &:hover:not(:disabled) {
+          background: #f1f5f9;
+          color: $text;
+          border-color: #94a3b8;
+        }
+      }
+
+      &.unarchive-btn {
+        background: $rg-blue-soft;
+        color: $rg-blue;
+        border-color: $rg-blue-border;
+
+        &:hover:not(:disabled) {
+          background: $rg-blue;
+          color: #ffffff;
+          border-color: $rg-blue;
+        }
+      }
+
+      &:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
     }
   }
+}
+
+.archived-status {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid $border;
 }
 
 .empty,
@@ -613,6 +663,50 @@ h2 {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.archive-segmented {
+  display: inline-flex;
+  align-items: center;
+  background: $surface;
+  border: 1px solid $border;
+  border-radius: var(--rg-radius-md);
+  padding: 2px;
+  gap: 2px;
+
+  .seg-btn {
+    position: relative;
+    appearance: none;
+    -webkit-appearance: none;
+    border: none;
+    background: transparent;
+    color: $text-muted;
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-family: inherit;
+    padding: 6px 11px;
+    border-radius: calc(var(--rg-radius-md) - 2px);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: var(--rg-transition-ui);
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -4px 0;
+    }
+
+    &:hover:not(.is-active) {
+      color: $text;
+      background: oklch(0.97 0.006 258);
+    }
+
+    &.is-active {
+      background: $rg-blue;
+      color: #ffffff;
+      font-weight: 700;
+    }
+  }
 }
 
 .filter-select,
@@ -1031,14 +1125,13 @@ h2 {
         }
       }
 
-      // Destruktive Aktion: bewusst zurückhaltend, rot erst beim Hover
-      .btn-delete-protocol {
+      .btn-archive-protocol {
         position: relative;
         appearance: none;
         -webkit-appearance: none;
-        border: 1px solid transparent;
+        border: 1px solid $border;
         background: transparent;
-        color: #64748b;
+        color: #475569;
         font-size: 0.82rem;
         font-weight: 600;
         font-family: inherit;
@@ -1063,9 +1156,9 @@ h2 {
         }
 
         &:hover:not(:disabled) {
-          background: #fef2f2;
-          color: #dc2626;
-          border-color: var(--rg-danger-border);
+          background: $rg-blue-soft;
+          color: $rg-blue;
+          border-color: $rg-blue-border;
         }
 
         &:disabled {

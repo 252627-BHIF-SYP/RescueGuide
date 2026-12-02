@@ -8,11 +8,8 @@ import { DashboardEmergency, DashboardService } from '../services/dashboard.serv
 import { EmergencyProtocol, EmergencyService } from '../services/emergency.service';
 import { PdfExportService, PdfExportMetadata } from '../services/pdf-export.service';
 import { EmergencyChecklist } from '../emergency-checklist/emergency-checklist';
-import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { ConfirmDeleteDialog } from '../instruction-menu/dialogs/confirm-delete-dialog/confirm-delete-dialog';
 import {
-  openDialogFromTrigger,
   computeOriginVars,
   ORIGIN_CLOSE_DURATION_MS,
   resolveTriggerElement,
@@ -26,7 +23,6 @@ import {
     MatButtonModule,
     MatIconModule,
     MatTooltipModule,
-    MatDialogModule,
     CdkTrapFocus,
     EmergencyChecklist,
   ],
@@ -37,8 +33,8 @@ export class Dashboard implements OnInit, OnDestroy {
   private readonly dashboardService = inject(DashboardService);
   private readonly emergencyService = inject(EmergencyService);
   private readonly pdfExportService = inject(PdfExportService);
-  private readonly dialog = inject(MatDialog);
-  readonly isDeletingProtocol = signal<boolean>(false);
+  readonly isArchivingProtocol = signal<boolean>(false);
+  readonly archivingRowId = signal<number | null>(null);
 
   private refreshInterval?: ReturnType<typeof setInterval>;
 
@@ -51,6 +47,7 @@ export class Dashboard implements OnInit, OnDestroy {
   readonly searchQuery = signal<string>('');
   readonly dateFilter = signal<'all' | 'today' | '7d' | '30d'>('all');
   readonly typeFilter = signal<string>('all');
+  readonly archiveFilter = signal<'active' | 'archived' | 'all'>('active');
   readonly pageSize = signal<number>(10);
   readonly pageSizeOptions = [10, 25, 50];
   readonly currentPage = signal<number>(1);
@@ -76,11 +73,30 @@ export class Dashboard implements OnInit, OnDestroy {
   private closeModalTimer?: ReturnType<typeof setTimeout>;
 
   readonly activeEmergencies = computed(() =>
-    this.emergencies().filter((emergency) => emergency.status === 'Active'),
+    this.emergencies().filter((emergency) => emergency.status === 'Active' && !emergency.isArchived),
   );
-  readonly completedEmergencies = computed(() =>
-    this.emergencies().filter((emergency) => emergency.status === 'Completed'),
+  readonly archivedCount = computed(
+    () => this.emergencies().filter((emergency) => Boolean(emergency.isArchived)).length,
   );
+  readonly hasAnyHistoryOrArchived = computed(() =>
+    this.emergencies().some(
+      (emergency) => emergency.status === 'Completed' || Boolean(emergency.isArchived),
+    ),
+  );
+  readonly completedEmergencies = computed(() => {
+    const mode = this.archiveFilter();
+    if (mode === 'archived') {
+      return this.emergencies().filter((emergency) => Boolean(emergency.isArchived));
+    }
+    if (mode === 'all') {
+      return this.emergencies().filter(
+        (emergency) => emergency.status === 'Completed' || Boolean(emergency.isArchived),
+      );
+    }
+    return this.emergencies().filter(
+      (emergency) => emergency.status === 'Completed' && !emergency.isArchived,
+    );
+  });
 
   readonly availableEmergencyTypes = computed(() => {
     const types = new Set<string>();
@@ -95,7 +111,8 @@ export class Dashboard implements OnInit, OnDestroy {
     () =>
       this.searchQuery().trim().length > 0 ||
       this.dateFilter() !== 'all' ||
-      this.typeFilter() !== 'all',
+      this.typeFilter() !== 'all' ||
+      this.archiveFilter() !== 'active',
   );
 
   readonly filteredCompletedEmergencies = computed(() => {
@@ -187,10 +204,16 @@ export class Dashboard implements OnInit, OnDestroy {
     this.currentPage.set(1);
   }
 
+  onArchiveFilterChange(value: 'active' | 'archived' | 'all'): void {
+    this.archiveFilter.set(value);
+    this.currentPage.set(1);
+  }
+
   resetFilters(): void {
     this.searchQuery.set('');
     this.dateFilter.set('all');
     this.typeFilter.set('all');
+    this.archiveFilter.set('active');
     this.currentPage.set(1);
   }
 
@@ -269,8 +292,6 @@ export class Dashboard implements OnInit, OnDestroy {
 
   @HostListener('window:keydown.escape')
   onEscapeKey(): void {
-    // Escape schließt zuerst nur den offenen Lösch-Bestätigungsdialog
-    if (this.dialog.openDialogs.length > 0) return;
     if (this.selectedEmergency()) {
       this.closeProtocolDialog();
     }
@@ -387,45 +408,100 @@ export class Dashboard implements OnInit, OnDestroy {
     });
   }
 
-  // ── Einsatzprotokoll löschen (mit Sicherheitsabfrage) ──
-  deleteSelectedEmergency(event?: Event): void {
-    const emergency = this.selectedEmergency();
-    if (!emergency || this.isDeletingProtocol()) return;
+  // ── Notfall archivieren / wiederherstellen (Issue 150) ──
+  archiveEmergency(emergency: DashboardEmergency, event?: Event): void {
+    event?.stopPropagation();
+    if (this.archivingRowId() === emergency.id || this.isArchivingProtocol()) return;
 
-    const typeLabel = this.selectedProtocol()?.type?.trim() || emergency.emergencyType || 'Einsatz';
-    const dialogRef = openDialogFromTrigger(
-      this.dialog,
-      ConfirmDeleteDialog,
-      {
-        width: '460px',
-        data: {
-          type: 'protocol',
-          name: `#${emergency.id} – ${typeLabel}`,
-          isActive: emergency.status === 'Active',
-        },
-      },
-      event,
-    );
+    const fromModal = !event && this.selectedEmergency()?.id === emergency.id;
+    if (fromModal) {
+      this.isArchivingProtocol.set(true);
+    } else {
+      this.archivingRowId.set(emergency.id);
+    }
 
-    dialogRef.afterClosed().subscribe((confirmed) => {
-      if (!confirmed) return;
+    this.dashboardService.archiveEmergency(emergency.id).subscribe({
+      next: () => {
+        const archivedAt = new Date().toISOString();
+        this.emergencies.update((list) =>
+          list.map((e) => (e.id === emergency.id ? { ...e, isArchived: true, archivedAt } : e)),
+        );
+        this.selectedIds.update((prev) => {
+          if (!prev.has(emergency.id)) return prev;
+          const next = new Set(prev);
+          next.delete(emergency.id);
+          return next;
+        });
 
-      this.isDeletingProtocol.set(true);
-      this.dashboardService.deleteEmergency(emergency.id).subscribe({
-        next: () => {
-          this.isDeletingProtocol.set(false);
-          this.emergencies.update((list) => list.filter((e) => e.id !== emergency.id));
-          // Ungespeicherte Änderungen sind hinfällig – Modal direkt schließen
+        if (fromModal) {
+          this.isArchivingProtocol.set(false);
           this.hasUnsavedChanges.set(false);
           this.closeProtocolDialog();
-        },
-        error: (err) => {
-          console.error('Fehler beim Löschen des Einsatzprotokolls', err);
-          this.isDeletingProtocol.set(false);
-          this.protocolError.set('Das Einsatzprotokoll konnte nicht gelöscht werden.');
-        },
-      });
+        } else {
+          this.archivingRowId.set(null);
+          if (this.selectedEmergency()?.id === emergency.id) {
+            this.selectedEmergency.set({ ...emergency, isArchived: true, archivedAt });
+          }
+        }
+      },
+      error: (err) => {
+        console.error('Fehler beim Archivieren des Notfalls', err);
+        this.isArchivingProtocol.set(false);
+        this.archivingRowId.set(null);
+        if (fromModal) {
+          this.protocolError.set('Der Notfall konnte nicht archiviert werden.');
+        } else {
+          this.error.set('Der Notfall konnte nicht archiviert werden.');
+        }
+      },
     });
+  }
+
+  unarchiveEmergency(emergency: DashboardEmergency, event?: Event): void {
+    event?.stopPropagation();
+    if (this.archivingRowId() === emergency.id || this.isArchivingProtocol()) return;
+
+    const fromModal = !event && this.selectedEmergency()?.id === emergency.id;
+    if (fromModal) {
+      this.isArchivingProtocol.set(true);
+    } else {
+      this.archivingRowId.set(emergency.id);
+    }
+
+    this.dashboardService.unarchiveEmergency(emergency.id).subscribe({
+      next: () => {
+        this.emergencies.update((list) =>
+          list.map((e) =>
+            e.id === emergency.id ? { ...e, isArchived: false, archivedAt: null } : e,
+          ),
+        );
+        this.isArchivingProtocol.set(false);
+        this.archivingRowId.set(null);
+        if (this.selectedEmergency()?.id === emergency.id) {
+          this.selectedEmergency.set({ ...emergency, isArchived: false, archivedAt: null });
+        }
+      },
+      error: (err) => {
+        console.error('Fehler beim Wiederherstellen des Notfalls', err);
+        this.isArchivingProtocol.set(false);
+        this.archivingRowId.set(null);
+        if (fromModal) {
+          this.protocolError.set('Der Notfall konnte nicht wiederhergestellt werden.');
+        } else {
+          this.error.set('Der Notfall konnte nicht wiederhergestellt werden.');
+        }
+      },
+    });
+  }
+
+  toggleArchiveSelectedEmergency(): void {
+    const emergency = this.selectedEmergency();
+    if (!emergency) return;
+    if (emergency.isArchived) {
+      this.unarchiveEmergency(emergency);
+    } else {
+      this.archiveEmergency(emergency);
+    }
   }
 
   // ── Multi-Select & Sammel-PDF-Export (Issue 149) ──

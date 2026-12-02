@@ -12,6 +12,8 @@ export interface DashboardEmergency {
   handlerName: string | null;
   address: string | null;
   protocolId?: number | null;
+  isArchived?: boolean;
+  archivedAt?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -22,8 +24,13 @@ export class DashboardService {
     return this.http.get<DashboardEmergency[]>(`${environment.apiUrl}/Emergency/dashboard`);
   }
 
-  /** Löscht den Einsatz inkl. Einsatzprotokoll (Cascade im Backend). */
-  deleteEmergency(id: number): Observable<void> {
-    return this.http.delete<void>(`${environment.apiUrl}/Emergency/${id}`);
+  /** Archiviert den Einsatz statt ihn zu löschen. */
+  archiveEmergency(id: number): Observable<void> {
+    return this.http.put<void>(`${environment.apiUrl}/Emergency/${id}/archive`, {});
+  }
+
+  /** Stellt einen archivierten Einsatz wieder her. */
+  unarchiveEmergency(id: number): Observable<void> {
+    return this.http.put<void>(`${environment.apiUrl}/Emergency/${id}/unarchive`, {});
   }
 }
