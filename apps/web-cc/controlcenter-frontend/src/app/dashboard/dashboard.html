@@ -18,16 +18,36 @@
   @if (loading()) {
     <section aria-busy="true">
       <div class="section-title"><h2>Aktive Notrufe</h2></div>
-      <div class="emergency-list" role="status" aria-label="Notrufe werden geladen">
-        @for (i of [1, 2, 3]; track i) {
-          <div class="emergency-row skeleton-row" aria-hidden="true">
-            <div class="main-info"><span class="sk sk-strong"></span><span class="sk sk-sub"></span></div>
-            <div class="field"><span class="sk sk-sub"></span><span class="sk sk-strong"></span></div>
-            <div class="field"><span class="sk sk-sub"></span><span class="sk sk-strong"></span></div>
-            <div class="field"><span class="sk sk-sub"></span><span class="sk sk-strong"></span></div>
-            <div class="row-status-and-actions"><span class="sk sk-btn"></span></div>
-          </div>
-        }
+      <div class="emergency-table-wrapper" role="status" aria-label="Notrufe werden geladen">
+        <table class="emergency-table">
+          <thead>
+            <tr>
+              <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
+              <th scope="col" class="col-handler">Notrufbehandler</th>
+              <th scope="col" class="col-time">Beginn</th>
+              <th scope="col" class="col-time">Ende</th>
+              <th scope="col" class="col-actions">Aktionen</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (i of [1, 2, 3]; track i) {
+              <tr class="emergency-row skeleton-row" aria-hidden="true">
+                <td class="col-incident">
+                  <div class="incident-cell">
+                    <span class="sk sk-strong"></span>
+                    <span class="sk sk-sub"></span>
+                  </div>
+                </td>
+                <td class="col-handler"><span class="sk sk-cell"></span></td>
+                <td class="col-time"><span class="sk sk-time"></span></td>
+                <td class="col-time"><span class="sk sk-time"></span></td>
+                <td class="col-actions">
+                  <div class="row-status-and-actions"><span class="sk sk-btn"></span></div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
       </div>
     </section>
   } @else if (error()) {
@@ -42,57 +62,82 @@
         <h2>Aktive Notrufe</h2>
       </div>
 
-      <div class="emergency-list">
-        @for (emergency of activeEmergencies(); track emergency.id) {
-          <mat-card
-            class="emergency-row active clickable"
-            (click)="openProtocolDialog(emergency, $event)"
-            matTooltip="Klicken, um das Einsatzprotokoll zu öffnen und zu bearbeiten"
-          >
-            <div class="main-info">
-              <strong>{{ emergency.emergencyType || 'Einsatzart nicht erfasst' }}</strong>
-              <span>{{ getLocationLabel(emergency) }}</span>
-            </div>
-            <div class="field caller">
-              <span>Notrufbehandler</span>
-              <strong>{{ emergency.handlerName || 'Nicht zugewiesen' }}</strong>
-            </div>
-            <div class="field">
-              <span>Beginn</span>
-              <strong>{{ emergency.startedAt | date: 'dd.MM., HH:mm' }}</strong>
-            </div>
-            <div class="field">
-              <span>Ende</span>
-              <strong>–</strong>
-            </div>
-            <div class="row-status-and-actions">
-              <span class="status active-status">Aktiv</span>
-              <div class="row-actions">
-                <button
-                  type="button"
-                  class="row-btn protocol-btn"
-                  (click)="openProtocolDialog(emergency, $event); $event.stopPropagation()"
-                  title="Protokoll bearbeiten"
+      @if (activeEmergencies().length > 0) {
+        <div class="emergency-table-wrapper active-wrapper">
+          <table class="emergency-table" aria-label="Aktive Notrufe">
+            <thead>
+              <tr>
+                <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
+                <th scope="col" class="col-handler">Notrufbehandler</th>
+                <th scope="col" class="col-time">Beginn</th>
+                <th scope="col" class="col-time">Ende</th>
+                <th scope="col" class="col-actions">Status &amp; Aktionen</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (emergency of activeEmergencies(); track emergency.id) {
+                <tr
+                  class="emergency-row active clickable"
+                  tabindex="0"
+                  (click)="openProtocolDialog(emergency, $event)"
+                  (keydown.enter)="openProtocolDialog(emergency, $event)"
+                  (keydown.space)="$event.preventDefault(); openProtocolDialog(emergency, $event)"
+                  matTooltip="Klicken, um das Einsatzprotokoll zu öffnen und zu bearbeiten"
                 >
-                  <mat-icon>edit_note</mat-icon>
-                  <span>Protokoll</span>
-                </button>
-                <button
-                  type="button"
-                  class="row-btn pdf-btn"
-                  (click)="exportEmergencyPdf(emergency, $event)"
-                  title="Protokoll als PDF exportieren"
-                >
-                  <mat-icon>picture_as_pdf</mat-icon>
-                  <span>PDF</span>
-                </button>
-              </div>
-            </div>
-          </mat-card>
-        } @empty {
-          <div class="empty">Keine aktiven Notrufe.</div>
-        }
-      </div>
+                  <td class="col-incident">
+                    <div class="incident-cell">
+                      <strong class="incident-type">{{ emergency.emergencyType || 'Einsatzart nicht erfasst' }}</strong>
+                      <span class="incident-address">{{ getLocationLabel(emergency) }}</span>
+                    </div>
+                  </td>
+                  <td class="col-handler">
+                    <span class="cell-value" [class.is-muted]="!emergency.handlerName">
+                      {{ emergency.handlerName || 'Nicht zugewiesen' }}
+                    </span>
+                  </td>
+                  <td class="col-time">
+                    <span class="cell-time">{{ emergency.startedAt | date: 'dd.MM., HH:mm' }}</span>
+                  </td>
+                  <td class="col-time">
+                    <span class="cell-time is-muted">–</span>
+                  </td>
+                  <td class="col-actions">
+                    <div class="row-status-and-actions">
+                      <span class="status active-status">Aktiv</span>
+                      <div class="row-actions">
+                        <button
+                          type="button"
+                          class="row-btn protocol-btn"
+                          (click)="openProtocolDialog(emergency, $event); $event.stopPropagation()"
+                          (keydown.enter)="$event.stopPropagation()"
+                          (keydown.space)="$event.stopPropagation()"
+                          title="Protokoll bearbeiten"
+                        >
+                          <mat-icon>edit_note</mat-icon>
+                          <span>Protokoll</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="row-btn pdf-btn"
+                          (click)="exportEmergencyPdf(emergency, $event)"
+                          (keydown.enter)="$event.stopPropagation()"
+                          (keydown.space)="$event.stopPropagation()"
+                          title="Protokoll als PDF exportieren"
+                        >
+                          <mat-icon>picture_as_pdf</mat-icon>
+                          <span>PDF</span>
+                        </button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="empty">Keine aktiven Notrufe.</div>
+      }
     </section>
 
     <!-- Vergangene Notrufe -->
@@ -101,49 +146,72 @@
         <h2>Vergangene Notrufe</h2>
       </div>
 
-      <div class="emergency-list">
-        @for (emergency of completedEmergencies(); track emergency.id) {
-          <mat-card
-            class="emergency-row clickable"
-            (click)="openProtocolDialog(emergency, $event)"
-            matTooltip="Klicken, um das Protokoll im Nachhinein einzusehen oder zu bearbeiten"
-          >
-            <div class="main-info">
-              <strong>{{ emergency.emergencyType || 'Einsatzart nicht erfasst' }}</strong>
-              <span>{{ getLocationLabel(emergency) }}</span>
-            </div>
-            <div class="field caller">
-              <span>Notrufbehandler</span>
-              <strong>{{ emergency.handlerName || 'Nicht zugewiesen' }}</strong>
-            </div>
-            <div class="field">
-              <span>Beginn</span>
-              <strong>{{ emergency.startedAt | date: 'dd.MM., HH:mm' }}</strong>
-            </div>
-            <div class="field">
-              <span>Ende</span>
-              <strong>
-                {{ emergency.endedAt ? (emergency.endedAt | date: 'dd.MM., HH:mm') : '–' }}
-              </strong>
-            </div>
-            <div class="row-status-and-actions">
-              <div class="row-actions">
-                <button
-                  type="button"
-                  class="row-btn pdf-btn"
-                  (click)="exportEmergencyPdf(emergency, $event)"
-                  title="Protokoll als PDF exportieren"
+      @if (completedEmergencies().length > 0) {
+        <div class="emergency-table-wrapper">
+          <table class="emergency-table" aria-label="Vergangene Notrufe">
+            <thead>
+              <tr>
+                <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
+                <th scope="col" class="col-handler">Notrufbehandler</th>
+                <th scope="col" class="col-time">Beginn</th>
+                <th scope="col" class="col-time">Ende</th>
+                <th scope="col" class="col-actions">Aktionen</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (emergency of completedEmergencies(); track emergency.id) {
+                <tr
+                  class="emergency-row clickable"
+                  tabindex="0"
+                  (click)="openProtocolDialog(emergency, $event)"
+                  (keydown.enter)="openProtocolDialog(emergency, $event)"
+                  (keydown.space)="$event.preventDefault(); openProtocolDialog(emergency, $event)"
+                  matTooltip="Klicken, um das Protokoll im Nachhinein einzusehen oder zu bearbeiten"
                 >
-                  <mat-icon>picture_as_pdf</mat-icon>
-                  <span>PDF</span>
-                </button>
-              </div>
-            </div>
-          </mat-card>
-        } @empty {
-          <div class="empty">Keine vergangenen Notrufe.</div>
-        }
-      </div>
+                  <td class="col-incident">
+                    <div class="incident-cell">
+                      <strong class="incident-type">{{ emergency.emergencyType || 'Einsatzart nicht erfasst' }}</strong>
+                      <span class="incident-address">{{ getLocationLabel(emergency) }}</span>
+                    </div>
+                  </td>
+                  <td class="col-handler">
+                    <span class="cell-value" [class.is-muted]="!emergency.handlerName">
+                      {{ emergency.handlerName || 'Nicht zugewiesen' }}
+                    </span>
+                  </td>
+                  <td class="col-time">
+                    <span class="cell-time">{{ emergency.startedAt | date: 'dd.MM., HH:mm' }}</span>
+                  </td>
+                  <td class="col-time">
+                    <span class="cell-time" [class.is-muted]="!emergency.endedAt">
+                      {{ emergency.endedAt ? (emergency.endedAt | date: 'dd.MM., HH:mm') : '–' }}
+                    </span>
+                  </td>
+                  <td class="col-actions">
+                    <div class="row-status-and-actions">
+                      <div class="row-actions">
+                        <button
+                          type="button"
+                          class="row-btn pdf-btn"
+                          (click)="exportEmergencyPdf(emergency, $event)"
+                          (keydown.enter)="$event.stopPropagation()"
+                          (keydown.space)="$event.stopPropagation()"
+                          title="Protokoll als PDF exportieren"
+                        >
+                          <mat-icon>picture_as_pdf</mat-icon>
+                          <span>PDF</span>
+                        </button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="empty">Keine vergangenen Notrufe.</div>
+      }
     </section>
   }
 

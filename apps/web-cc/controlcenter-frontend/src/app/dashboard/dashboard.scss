@@ -28,8 +28,7 @@ $radius:         6px;
 }
 
 .dashboard-header,
-.section-title,
-.emergency-row {
+.section-title {
   display: flex;
   align-items: center;
 }
@@ -104,83 +103,163 @@ h2 {
   font-weight: 800;
 }
 
-.emergency-list {
-  display: grid;
-  gap: 8px;
-}
-
-// ── Emergency Rows ───────────────────────────────────────────────────
-.emergency-row {
-  display: grid;
-  grid-template-columns: minmax(190px, 1.4fr) minmax(130px, 1fr) 115px 115px auto;
-  gap: 16px;
-  min-height: 58px;
-  padding: 10px 16px;
-  border: 1px solid $border;
-  border-radius: $radius;
+// ── Emergency Table ──────────────────────────────────────────────────
+.emergency-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
   background: $surface;
-  box-shadow: 0 1px 3px rgba(35, 83, 161, 0.04);
-  transition: var(--rg-transition-ui);
+  border: 1px solid $border;
+  border-radius: var(--rg-radius-md);
+  box-shadow: 0 1px 3px rgba(35, 83, 161, 0.05);
 
-  &.clickable {
-    cursor: pointer;
-
-    &:hover {
-      border-color: $rg-blue;
-      box-shadow: 0 4px 14px rgba(35, 83, 161, 0.10);
-      transform: translateY(-1px);
-    }
-  }
-
-  &.active {
+  &.active-wrapper {
     border-color: oklch(0.8077 0.1035 19.57);
-    background: #ffffff;
     box-shadow: 0 1px 4px rgba(217, 38, 50, 0.08);
-
-    &:hover {
-      border-color: $rg-red;
-      box-shadow: 0 3px 10px rgba(217, 38, 50, 0.12);
-    }
   }
 }
 
-.main-info,
-.field {
+.emergency-table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+
+  thead th {
+    padding: 10px 16px;
+    text-align: left;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: $text-muted;
+    background: oklch(0.978 0.006 258);
+    border-bottom: 1px solid $border;
+    white-space: nowrap;
+
+    &.col-actions {
+      text-align: right;
+    }
+  }
+
+  tbody tr.emergency-row {
+    border-bottom: 1px solid $border-light;
+    background: $surface;
+    transition: background-color 150ms ease-out;
+
+    &:last-child {
+      border-bottom: none;
+    }
+
+    &.clickable {
+      cursor: pointer;
+
+      &:hover {
+        background: $rg-blue-soft;
+      }
+
+      &:focus-visible {
+        outline: 2px solid $rg-blue;
+        outline-offset: -2px;
+      }
+    }
+
+    &.active {
+      td:first-child {
+        box-shadow: inset 3px 0 0 $rg-red;
+      }
+
+      &:hover {
+        background: $rg-red-soft;
+      }
+    }
+  }
+
+  tbody td {
+    padding: 12px 16px;
+    vertical-align: middle;
+    font-size: 0.86rem;
+    color: $text;
+  }
+
+  .col-incident {
+    width: 38%;
+    max-width: 360px;
+  }
+
+  .col-handler {
+    width: 22%;
+    max-width: 220px;
+  }
+
+  .col-time {
+    width: 130px;
+    white-space: nowrap;
+  }
+
+  .col-actions {
+    width: 1%;
+    white-space: nowrap;
+    text-align: right;
+  }
+}
+
+.incident-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
-.main-info strong,
-.main-info span,
-.field span,
-.field strong {
-  display: block;
+.incident-type {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: $text;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.main-info span,
-.field span {
-  margin-top: 2px;
-  color: $text-muted;
-  font-size: 0.72rem;
+.incident-address {
+  font-size: 0.75rem;
   font-weight: 500;
+  color: $text-muted;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.main-info strong,
-.field strong {
-  font-size: 0.86rem;
-  font-weight: 700;
+.cell-value {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: $text;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &.is-muted {
+    color: $text-muted;
+    font-weight: 500;
+  }
+}
+
+.cell-time {
+  font-size: 0.84rem;
+  font-weight: 600;
   color: $text;
   font-variant-numeric: tabular-nums;
+
+  &.is-muted {
+    color: $text-muted;
+    font-weight: 500;
+  }
 }
 
 // ── Row Actions & Status ─────────────────────────────────────────────
 .row-status-and-actions {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
-  justify-self: end;
 
   .status {
     flex-shrink: 0;
@@ -642,7 +721,7 @@ h2 {
   }
 
   .sk-strong {
-    width: 70%;
+    width: 65%;
     height: 12px;
   }
 
@@ -651,12 +730,14 @@ h2 {
     margin-top: 6px;
   }
 
-  .field .sk-sub {
-    margin-top: 0;
+  .sk-cell {
+    width: 75%;
+    height: 12px;
   }
 
-  .field .sk-strong {
-    margin-top: 6px;
+  .sk-time {
+    width: 82px;
+    height: 12px;
   }
 
   .sk-btn {
@@ -726,25 +807,12 @@ h2 {
   to   { transform: scale(1); opacity: 1; }
 }
 
-@media (max-width: 900px) {
-  .emergency-row {
-    grid-template-columns: 1fr 1fr auto;
-  }
-
-  .row-status-and-actions {
-    flex-direction: column;
-    align-items: flex-end;
-  }
-}
-
 @media (max-width: 600px) {
-  .emergency-row {
-    grid-template-columns: 1fr;
-  }
-
-  .row-status-and-actions {
-    flex-direction: row;
-    justify-content: space-between;
-    width: 100%;
+  .emergency-table {
+    thead th,
+    tbody td {
+      padding-left: 12px;
+      padding-right: 12px;
+    }
   }
 }

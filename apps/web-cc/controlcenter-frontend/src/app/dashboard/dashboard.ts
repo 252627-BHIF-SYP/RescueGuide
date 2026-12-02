@@ -1,7 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, HostListener, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { DashboardEmergency, DashboardService } from '../services/dashboard.service';
@@ -24,7 +23,6 @@ import {
   imports: [
     CommonModule,
     MatButtonModule,
-    MatCardModule,
     MatIconModule,
     MatTooltipModule,
     MatDialogModule,
