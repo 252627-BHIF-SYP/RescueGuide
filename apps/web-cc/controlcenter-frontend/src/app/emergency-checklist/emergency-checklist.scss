@@ -386,7 +386,18 @@ $pending-text: oklch(0.4455 0.0374 257.28);
   }
 
   .type-chip-label {
+    flex: 1;
+    min-width: 0;
     line-height: 1.2;
+  }
+
+  .type-chip-check {
+    margin-left: auto;
+    font-size: 15px;
+    width: 15px;
+    height: 15px;
+    color: $success;
+    flex-shrink: 0;
   }
 
   &:hover {
@@ -405,14 +416,14 @@ $pending-text: oklch(0.4455 0.0374 257.28);
   }
 
   &.selected {
-    background: $accent-soft;
-    border-color: $accent;
-    color: var(--rg-primary-dark);
+    background: $success-soft;
+    border-color: $success-border;
+    border-left: 3px solid $success;
+    color: #15803d;
     font-weight: 700;
-    box-shadow: inset 0 0 0 1px $accent;
 
     .type-chip-icon {
-      color: $accent;
+      color: $success;
     }
   }
 
