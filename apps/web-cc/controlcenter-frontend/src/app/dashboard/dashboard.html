@@ -16,43 +16,45 @@
   </header>
 
   @if (loading()) {
-    <section aria-busy="true">
+    <section class="active-section" aria-busy="true">
       <div class="section-title"><h2>Aktive Notrufe</h2></div>
       <div class="emergency-table-wrapper" role="status" aria-label="Notrufe werden geladen">
-        <table class="emergency-table">
-          <thead>
-            <tr>
-              <th scope="col" class="col-select" aria-label="Auswahl"></th>
-              <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
-              <th scope="col" class="col-handler">Notrufbehandler</th>
-              <th scope="col" class="col-timeframe">Datum &amp; Zeitraum</th>
-              <th scope="col" class="col-actions">Aktionen</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (i of [1, 2, 3]; track i) {
-              <tr class="emergency-row skeleton-row" aria-hidden="true">
-                <td class="col-select"><span class="sk sk-check"></span></td>
-                <td class="col-incident">
-                  <div class="incident-cell">
-                    <span class="sk sk-strong"></span>
-                    <span class="sk sk-sub"></span>
-                  </div>
-                </td>
-                <td class="col-handler"><span class="sk sk-cell"></span></td>
-                <td class="col-timeframe">
-                  <div class="timeframe-cell">
-                    <span class="sk sk-time"></span>
-                    <span class="sk sk-sub"></span>
-                  </div>
-                </td>
-                <td class="col-actions">
-                  <div class="row-status-and-actions"><span class="sk sk-btn"></span></div>
-                </td>
+        <div class="table-scroll">
+          <table class="emergency-table">
+            <thead>
+              <tr>
+                <th scope="col" class="col-select" aria-label="Auswahl"></th>
+                <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
+                <th scope="col" class="col-handler">Notrufbehandler</th>
+                <th scope="col" class="col-timeframe">Datum &amp; Zeitraum</th>
+                <th scope="col" class="col-actions">Aktionen</th>
               </tr>
-            }
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              @for (i of [1, 2, 3]; track i) {
+                <tr class="emergency-row skeleton-row" aria-hidden="true">
+                  <td class="col-select"><span class="sk sk-check"></span></td>
+                  <td class="col-incident">
+                    <div class="incident-cell">
+                      <span class="sk sk-strong"></span>
+                      <span class="sk sk-sub"></span>
+                    </div>
+                  </td>
+                  <td class="col-handler"><span class="sk sk-cell"></span></td>
+                  <td class="col-timeframe">
+                    <div class="timeframe-cell">
+                      <span class="sk sk-time"></span>
+                      <span class="sk sk-sub"></span>
+                    </div>
+                  </td>
+                  <td class="col-actions">
+                    <div class="row-status-and-actions"><span class="sk sk-btn"></span></div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
   } @else if (error()) {
@@ -62,42 +64,42 @@
     </div>
   } @else {
     <!-- Aktive Notrufe -->
-    <section>
+    <section class="active-section">
       <div class="section-title">
         <h2>Aktive Notrufe</h2>
       </div>
 
       @if (activeEmergencies().length > 0) {
         <div class="emergency-table-wrapper active-wrapper">
-          <table class="emergency-table" aria-label="Aktive Notrufe">
-            <thead>
-              <tr>
-                <th scope="col" class="col-select">
-                  <label class="checkbox-hit" title="Alle aktiven Notrufe auswählen">
-                    <input
-                      type="checkbox"
-                      [checked]="areAllSelected(activeEmergencies())"
-                      [indeterminate]="areSomeSelected(activeEmergencies())"
-                      (change)="toggleSelectAll(activeEmergencies(), $event)"
-                      aria-label="Alle aktiven Notrufe auswählen"
-                    />
-                  </label>
-                </th>
-                <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
-                <th scope="col" class="col-handler">Notrufbehandler</th>
-                <th scope="col" class="col-timeframe">Datum &amp; Zeitraum</th>
-                <th scope="col" class="col-actions">Status &amp; Aktionen</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (emergency of activeEmergencies(); track emergency.id) {
-                @let tf = getTimeframe(emergency);
-                <tr
-                  class="emergency-row active clickable"
-                  [class.is-selected]="isSelected(emergency.id)"
-                  (click)="openProtocolDialog(emergency, $event)"
-                  matTooltip="Klicken, um das Einsatzprotokoll zu öffnen und zu bearbeiten"
-                >
+          <div class="table-scroll">
+            <table class="emergency-table" aria-label="Aktive Notrufe">
+              <thead>
+                <tr>
+                  <th scope="col" class="col-select">
+                    <label class="checkbox-hit" title="Alle aktiven Notrufe auswählen">
+                      <input
+                        type="checkbox"
+                        [checked]="areAllSelected(activeEmergencies())"
+                        [indeterminate]="areSomeSelected(activeEmergencies())"
+                        (change)="toggleSelectAll(activeEmergencies(), $event)"
+                        aria-label="Alle aktiven Notrufe auswählen"
+                      />
+                    </label>
+                  </th>
+                  <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
+                  <th scope="col" class="col-handler">Notrufbehandler</th>
+                  <th scope="col" class="col-timeframe">Datum &amp; Zeitraum</th>
+                  <th scope="col" class="col-actions">Status &amp; Aktionen</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (emergency of activeEmergencies(); track emergency.id) {
+                  @let tf = getTimeframe(emergency);
+                  <tr
+                    class="emergency-row active clickable"
+                    [class.is-selected]="isSelected(emergency.id)"
+                    (click)="openProtocolDialog(emergency, $event)"
+                  >
                   <td class="col-select" (click)="$event.stopPropagation()">
                     <label class="checkbox-hit" title="Notfall auswählen">
                       <input
@@ -158,9 +160,10 @@
                     </div>
                   </td>
                 </tr>
-              }
-            </tbody>
-          </table>
+                }
+              </tbody>
+            </table>
+          </div>
         </div>
       } @else {
         <div class="empty">Keine aktiven Notrufe.</div>
@@ -168,7 +171,7 @@
     </section>
 
     <!-- Vergangene Notrufe -->
-    <section>
+    <section class="history-section">
       <div class="section-title">
         <h2>{{ archiveFilter() === 'archived' ? 'Archivierte Notrufe' : 'Vergangene Notrufe' }}</h2>
         <span class="count">{{ totalFilteredCount() }}</span>
@@ -269,36 +272,36 @@
 
         @if (filteredCompletedEmergencies().length > 0) {
           <div class="emergency-table-wrapper">
-            <table class="emergency-table" aria-label="Vergangene Notrufe">
-              <thead>
-                <tr>
-                  <th scope="col" class="col-select">
-                    <label class="checkbox-hit" title="Alle auf dieser Seite auswählen">
-                      <input
-                        type="checkbox"
-                        [checked]="areAllSelected(pagedCompletedEmergencies())"
-                        [indeterminate]="areSomeSelected(pagedCompletedEmergencies())"
-                        (change)="toggleSelectAll(pagedCompletedEmergencies(), $event)"
-                        aria-label="Alle angezeigten vergangenen Notrufe auswählen"
-                      />
-                    </label>
-                  </th>
-                  <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
-                  <th scope="col" class="col-handler">Notrufbehandler</th>
-                  <th scope="col" class="col-timeframe">Datum &amp; Zeitraum</th>
-                  <th scope="col" class="col-actions">Aktionen</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (emergency of pagedCompletedEmergencies(); track emergency.id) {
-                  @let tf = getTimeframe(emergency);
-                  <tr
-                    class="emergency-row clickable"
-                    [class.is-selected]="isSelected(emergency.id)"
-                    [class.is-archived]="emergency.isArchived"
-                    (click)="openProtocolDialog(emergency, $event)"
-                    matTooltip="Klicken, um das Protokoll im Nachhinein einzusehen oder zu bearbeiten"
-                  >
+            <div class="table-scroll">
+              <table class="emergency-table" aria-label="Vergangene Notrufe">
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-select">
+                      <label class="checkbox-hit" title="Alle auf dieser Seite auswählen">
+                        <input
+                          type="checkbox"
+                          [checked]="areAllSelected(pagedCompletedEmergencies())"
+                          [indeterminate]="areSomeSelected(pagedCompletedEmergencies())"
+                          (change)="toggleSelectAll(pagedCompletedEmergencies(), $event)"
+                          aria-label="Alle angezeigten vergangenen Notrufe auswählen"
+                        />
+                      </label>
+                    </th>
+                    <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
+                    <th scope="col" class="col-handler">Notrufbehandler</th>
+                    <th scope="col" class="col-timeframe">Datum &amp; Zeitraum</th>
+                    <th scope="col" class="col-actions">Aktionen</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (emergency of pagedCompletedEmergencies(); track emergency.id) {
+                    @let tf = getTimeframe(emergency);
+                    <tr
+                      class="emergency-row clickable"
+                      [class.is-selected]="isSelected(emergency.id)"
+                      [class.is-archived]="emergency.isArchived"
+                      (click)="openProtocolDialog(emergency, $event)"
+                    >
                     <td class="col-select" (click)="$event.stopPropagation()">
                       <label class="checkbox-hit" title="Notfall auswählen">
                         <input
@@ -375,9 +378,10 @@
                       </div>
                     </td>
                   </tr>
-                }
-              </tbody>
-            </table>
+                  }
+                </tbody>
+              </table>
+            </div>
 
             <div class="table-paginator" role="navigation" aria-label="Seitennavigation vergangene Notrufe">
               <div class="paginator-left">

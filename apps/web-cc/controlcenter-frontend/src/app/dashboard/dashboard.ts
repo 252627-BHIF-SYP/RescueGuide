@@ -55,8 +55,8 @@ export class Dashboard implements OnInit, OnDestroy {
   readonly dateFilter = signal<'all' | 'today' | '7d' | '30d'>('all');
   readonly typeFilter = signal<string>('all');
   readonly archiveFilter = signal<'active' | 'archived' | 'all'>('active');
-  readonly pageSize = signal<number>(10);
-  readonly pageSizeOptions = [10, 25, 50];
+  readonly pageSize = signal<number>(5);
+  readonly pageSizeOptions = [5, 10, 25, 50];
   readonly currentPage = signal<number>(1);
 
   // Multi-Select & Sammel-Export (Issue 149)
