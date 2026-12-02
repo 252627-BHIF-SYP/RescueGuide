@@ -48,11 +48,6 @@
           >
             <div class="label-row">
               <span class="input-label" id="emergencyTypeLabel">Art des Notrufs</span>
-              @if (isFilled('type')) {
-                <span class="status-indicator filled">
-                  <mat-icon>check_circle</mat-icon> Erfasst
-                </span>
-              }
             </div>
             <div class="type-chip-grid" role="group" aria-labelledby="emergencyTypeLabel">
               @for (opt of emergencyTypeOptions; track opt.value) {
