@@ -48,6 +48,7 @@ export class VideoCall implements OnInit, OnDestroy {
   readonly streamAspectRatio = signal<number | null>(null);
   readonly orientationMode = signal<'portrait' | 'landscape'>('portrait');
   readonly orientationChange = output<'portrait' | 'landscape'>();
+  readonly popoutChange = output<boolean>();
   readonly isPoppedOut = signal<boolean>(false);
   readonly popoutBlocked = signal<boolean>(false);
   private manualOrientationOverride = false;
@@ -56,6 +57,7 @@ export class VideoCall implements OnInit, OnDestroy {
   private popoutStandbyEl: HTMLElement | null = null;
   private popoutLiveOverlayEl: HTMLElement | null = null;
   private popoutCallerLabelEl: HTMLElement | null = null;
+  private popoutOrientationBtnEl: HTMLButtonElement | null = null;
   private popoutClosePollTimer?: ReturnType<typeof setInterval>;
   private popoutBlockedTimer?: ReturnType<typeof setTimeout>;
 
@@ -344,6 +346,7 @@ export class VideoCall implements OnInit, OnDestroy {
         if (detected !== this.orientationMode()) {
           this.orientationMode.set(detected);
           this.orientationChange.emit(detected);
+          this.syncPopoutOrientation(false);
         }
       }
     }
@@ -354,6 +357,7 @@ export class VideoCall implements OnInit, OnDestroy {
     const next: 'portrait' | 'landscape' = this.orientationMode() === 'portrait' ? 'landscape' : 'portrait';
     this.orientationMode.set(next);
     this.orientationChange.emit(next);
+    this.syncPopoutOrientation(true);
   }
 
   @HostListener('window:beforeunload')
@@ -399,7 +403,10 @@ export class VideoCall implements OnInit, OnDestroy {
     this.popoutBlocked.set(false);
     this.popoutWindow = popup;
     this.buildPopoutDocument(popup);
-    this.isPoppedOut.set(true);
+    if (!this.isPoppedOut()) {
+      this.isPoppedOut.set(true);
+      this.popoutChange.emit(true);
+    }
     this.syncPopoutStream();
     popup.focus();
 
@@ -445,8 +452,10 @@ export class VideoCall implements OnInit, OnDestroy {
     this.popoutStandbyEl = null;
     this.popoutLiveOverlayEl = null;
     this.popoutCallerLabelEl = null;
+    this.popoutOrientationBtnEl = null;
     if (this.isPoppedOut()) {
       this.isPoppedOut.set(false);
+      this.popoutChange.emit(false);
       const video = this.remoteVideo?.nativeElement;
       if (video?.srcObject) {
         video.play().catch(() => {});
@@ -520,14 +529,19 @@ export class VideoCall implements OnInit, OnDestroy {
         border-radius: 4px;
         border: 1px solid rgba(255, 255, 255, 0.14);
       }
-      .popout-return-btn {
+      .popout-controls {
         position: absolute;
         top: 14px;
         right: 14px;
         z-index: 10;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .popout-ctrl-btn {
         appearance: none;
         border: 1px solid rgba(255, 255, 255, 0.24);
-        background: rgba(11, 17, 28, 0.8);
+        background: rgba(11, 17, 28, 0.82);
         color: #ffffff;
         font-family: inherit;
         font-size: 13px;
@@ -536,12 +550,18 @@ export class VideoCall implements OnInit, OnDestroy {
         padding: 6px 12px;
         border-radius: 6px;
         cursor: pointer;
+        transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
       }
-      .popout-return-btn:hover {
+      .popout-ctrl-btn:hover {
         background: rgba(255, 255, 255, 0.94);
         color: #0f172a;
       }
-      .popout-return-btn:focus-visible {
+      .popout-ctrl-btn.active {
+        background: #2353a1;
+        border-color: rgba(255, 255, 255, 0.4);
+        color: #ffffff;
+      }
+      .popout-ctrl-btn:focus-visible {
         outline: 2px solid #ffffff;
         outline-offset: 2px;
       }
@@ -587,11 +607,21 @@ export class VideoCall implements OnInit, OnDestroy {
     callerLabel.className = 'popout-caller';
     liveOverlay.append(liveBadge, callerLabel);
 
+    const controls = doc.createElement('div');
+    controls.className = 'popout-controls';
+
+    const orientationBtn = doc.createElement('button');
+    orientationBtn.type = 'button';
+    orientationBtn.className = 'popout-ctrl-btn popout-orientation-btn';
+    orientationBtn.addEventListener('click', () => this.toggleOrientation());
+
     const returnBtn = doc.createElement('button');
     returnBtn.type = 'button';
-    returnBtn.className = 'popout-return-btn';
+    returnBtn.className = 'popout-ctrl-btn popout-return-btn';
     returnBtn.textContent = 'Zurück ins Hauptfenster';
     returnBtn.addEventListener('click', () => this.closeVideoPopout());
+
+    controls.append(orientationBtn, returnBtn);
 
     const standby = doc.createElement('div');
     standby.className = 'popout-standby';
@@ -601,13 +631,34 @@ export class VideoCall implements OnInit, OnDestroy {
     standbySub.textContent = 'Sobald der Ersthelfer streamt, erscheint das Bild automatisch hier.';
     standby.append(standbyTitle, standbySub);
 
-    stage.append(video, liveOverlay, returnBtn, standby);
+    stage.append(video, liveOverlay, controls, standby);
     doc.body.appendChild(stage);
 
     this.popoutVideoEl = video;
     this.popoutStandbyEl = standby;
     this.popoutLiveOverlayEl = liveOverlay;
     this.popoutCallerLabelEl = callerLabel;
+    this.popoutOrientationBtnEl = orientationBtn;
+    this.syncPopoutOrientation(false);
+  }
+
+  private syncPopoutOrientation(resizePopup = false) {
+    const isLandscape = this.orientationMode() === 'landscape';
+    if (this.popoutOrientationBtnEl) {
+      this.popoutOrientationBtnEl.textContent = isLandscape ? 'Hochformat' : 'Querformat';
+      this.popoutOrientationBtnEl.setAttribute('aria-pressed', String(isLandscape));
+      this.popoutOrientationBtnEl.title = isLandscape
+        ? 'Auf Hochformat umschalten'
+        : 'Auf Querformat umschalten';
+      this.popoutOrientationBtnEl.classList.toggle('active', isLandscape);
+    }
+    if (resizePopup && this.popoutWindow && !this.popoutWindow.closed) {
+      try {
+        this.popoutWindow.resizeTo(isLandscape ? 960 : 460, isLandscape ? 560 : 800);
+      } catch {
+        // Ignore if browser restricts programmatic window resize
+      }
+    }
   }
 
   private syncPopoutStream() {

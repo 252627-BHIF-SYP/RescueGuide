@@ -71,11 +71,18 @@
   </header>
 
   <!-- 2-COLUMN MAIN LAYOUT: Live-Video (~28%) + Workspace (~72%) -->
-  <main class="content-2col">
+  <main class="content-2col" [class.video-popped-out]="isVideoPoppedOut()">
     <!-- LINKER BEREICH: Konstantes Live-Video -->
-    <aside class="video-column" [class.is-landscape]="videoOrientation() === 'landscape'">
+    <aside
+      class="video-column"
+      [class.is-landscape]="videoOrientation() === 'landscape'"
+      [class.is-collapsed]="isVideoPoppedOut()"
+    >
       <div class="video-container">
-        <app-video-call (orientationChange)="onVideoOrientationChange($event)"></app-video-call>
+        <app-video-call
+          (orientationChange)="onVideoOrientationChange($event)"
+          (popoutChange)="onVideoPopoutChange($event)"
+        ></app-video-call>
       </div>
     </aside>
 
@@ -97,6 +104,30 @@
             <span class="tab-label">Maßnahmen senden</span>
           </button>
         </div>
+
+        @if (isVideoPoppedOut()) {
+          <div class="external-video-pill" role="status">
+            <mat-icon class="ext-video-icon" aria-hidden="true">open_in_new</mat-icon>
+            <span class="ext-video-label">Video extern</span>
+            <button
+              type="button"
+              class="ext-video-btn"
+              (click)="focusExternalVideo()"
+              title="Separates Video-Fenster in den Vordergrund holen"
+            >
+              Fokussieren
+            </button>
+            <button
+              type="button"
+              class="ext-video-btn primary"
+              (click)="returnExternalVideo()"
+              title="Live-Video zurück ins Hauptfenster holen"
+            >
+              <mat-icon aria-hidden="true">close_fullscreen</mat-icon>
+              <span>Zurückholen</span>
+            </button>
+          </div>
+        }
       </header>
 
       <!-- Tab Content Area -->

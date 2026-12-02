@@ -340,6 +340,10 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
   gap: 14px;
   background: $bg;
   overflow: hidden;
+
+  &.video-popped-out {
+    gap: 0;
+  }
 }
 
 // ── SPALTE 1: Live-Video (~28% Breite, dauerhaft sichtbar) ────────────
@@ -360,6 +364,18 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
     width: 42%;
     max-width: 640px;
     min-width: 340px;
+  }
+
+  &.is-collapsed {
+    position: absolute;
+    width: 0;
+    height: 0;
+    min-width: 0;
+    max-width: 0;
+    flex: 0 0 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
   }
 
   .video-container {
@@ -391,8 +407,10 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
 // ── Workspace Mode Navigation Switcher ────────────────────────────────
 .workspace-nav-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
+  gap: 10px 14px;
   padding: 0 0 6px;
   flex-shrink: 0;
 
@@ -1084,9 +1102,97 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
     height: clamp(220px, 38dvh, 420px);
   }
 
+  .video-column.is-collapsed,
+  .video-column.is-landscape.is-collapsed {
+    position: absolute;
+    width: 0;
+    height: 0;
+    min-width: 0;
+    max-width: 0;
+    flex: 0 0 0;
+  }
+
   .workspace-column {
     flex: 1 0 auto;
     min-height: 420px;
+  }
+}
+
+.external-video-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: $surface;
+  border: 1px solid $accent-border;
+  border-radius: var(--rg-radius-md);
+  padding: 3px 6px 3px 10px;
+  box-shadow: $shadow-sm;
+}
+
+.ext-video-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  color: $accent;
+}
+
+.ext-video-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: $text;
+}
+
+.ext-video-btn {
+  position: relative;
+  appearance: none;
+  border: 1px solid $border;
+  background: $surface;
+  color: $text;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: var(--rg-radius-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: var(--rg-transition-ui);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -6px -2px;
+  }
+
+  mat-icon {
+    font-size: 15px;
+    width: 15px;
+    height: 15px;
+  }
+
+  &:hover {
+    background: $accent-soft;
+    border-color: $accent-border;
+    color: $accent;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $accent;
+    outline-offset: 1px;
+  }
+
+  &.primary {
+    background: $accent;
+    border-color: $accent;
+    color: #ffffff;
+
+    &:hover {
+      background: $accent-hover;
+      border-color: $accent-hover;
+      color: #ffffff;
+    }
   }
 }
 

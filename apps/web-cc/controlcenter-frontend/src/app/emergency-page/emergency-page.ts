@@ -46,6 +46,7 @@ export class EmergencyPage implements OnInit, OnDestroy {
   // Tab State & Video Orientation
   activeTab: 'checklist' | 'plans' = 'checklist';
   videoOrientation = signal<'portrait' | 'landscape'>('portrait');
+  isVideoPoppedOut = signal<boolean>(false);
 
   // Karten & Standort-Zustände
   showMap = signal<boolean>(false);
@@ -142,6 +143,18 @@ export class EmergencyPage implements OnInit, OnDestroy {
 
   onVideoOrientationChange(mode: 'portrait' | 'landscape'): void {
     this.videoOrientation.set(mode);
+  }
+
+  onVideoPopoutChange(poppedOut: boolean): void {
+    this.isVideoPoppedOut.set(poppedOut);
+  }
+
+  focusExternalVideo(): void {
+    this.videoCallComponent?.focusVideoPopout();
+  }
+
+  returnExternalVideo(): void {
+    this.videoCallComponent?.closeVideoPopout();
   }
 
   toggleMap(event?: Event) {

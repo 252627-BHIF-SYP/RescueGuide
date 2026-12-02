@@ -86,6 +86,8 @@ describe('VideoCall', () => {
 
     const popoutDoc = document.implementation.createHTMLDocument('Popout');
     const listeners: Record<string, Array<() => void>> = {};
+    const popoutEvents: boolean[] = [];
+    const sub = component.popoutChange.subscribe((val) => popoutEvents.push(val));
     let isPopupClosed = false;
     const mockPopup = {
       document: popoutDoc,
@@ -93,6 +95,7 @@ describe('VideoCall', () => {
         return isPopupClosed;
       },
       focus: jasmine.createSpy('focus'),
+      resizeTo: jasmine.createSpy('resizeTo'),
       close: jasmine.createSpy('close').and.callFake(() => {
         isPopupClosed = true;
       }),
@@ -111,9 +114,25 @@ describe('VideoCall', () => {
 
     expect(openSpy).toHaveBeenCalled();
     expect(component.isPoppedOut()).toBeTrue();
+    expect(popoutEvents).toEqual([true]);
     expect(popoutBtn.getAttribute('aria-pressed')).toBe('true');
     expect(compiled.querySelector('.feed-popout-placeholder')).toBeTruthy();
     expect(popoutDoc.querySelector('.popout-video')).toBeTruthy();
+
+    // Orientation toggle inside pop-out window switches to landscape & resizes popup
+    const popoutOrientBtn = popoutDoc.querySelector('.popout-orientation-btn') as HTMLButtonElement;
+    expect(popoutOrientBtn).toBeTruthy();
+    expect(popoutOrientBtn.textContent?.trim()).toBe('Querformat');
+    popoutOrientBtn.click();
+    fixture.detectChanges();
+    expect(component.orientationMode()).toBe('landscape');
+    expect((mockPopup as any).resizeTo).toHaveBeenCalledWith(960, 560);
+    expect(popoutOrientBtn.textContent?.trim()).toBe('Hochformat');
+
+    popoutOrientBtn.click();
+    fixture.detectChanges();
+    expect(component.orientationMode()).toBe('portrait');
+    expect((mockPopup as any).resizeTo).toHaveBeenCalledWith(460, 800);
 
     // Closing via placeholder "Hierher zurückholen" restores inline feed
     const returnBtn = Array.from(compiled.querySelectorAll('.popout-action-btn')).find((b) =>
@@ -125,6 +144,7 @@ describe('VideoCall', () => {
 
     expect((mockPopup as any).close).toHaveBeenCalled();
     expect(component.isPoppedOut()).toBeFalse();
+    expect(popoutEvents).toEqual([true, false]);
     expect(compiled.querySelector('.feed-popout-placeholder')).toBeNull();
 
     // Also handle beforeunload from external popup close
@@ -135,6 +155,8 @@ describe('VideoCall', () => {
     listeners['beforeunload']?.forEach((cb) => cb());
     fixture.detectChanges();
     expect(component.isPoppedOut()).toBeFalse();
+    expect(popoutEvents).toEqual([true, false, true, false]);
+    sub.unsubscribe();
   });
 
   it('should set popoutBlocked when browser blocks window.open (#167)', () => {
