@@ -24,8 +24,7 @@
             <tr>
               <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
               <th scope="col" class="col-handler">Notrufbehandler</th>
-              <th scope="col" class="col-time">Beginn</th>
-              <th scope="col" class="col-time">Ende</th>
+              <th scope="col" class="col-timeframe">Datum &amp; Zeitraum</th>
               <th scope="col" class="col-actions">Aktionen</th>
             </tr>
           </thead>
@@ -39,8 +38,12 @@
                   </div>
                 </td>
                 <td class="col-handler"><span class="sk sk-cell"></span></td>
-                <td class="col-time"><span class="sk sk-time"></span></td>
-                <td class="col-time"><span class="sk sk-time"></span></td>
+                <td class="col-timeframe">
+                  <div class="timeframe-cell">
+                    <span class="sk sk-time"></span>
+                    <span class="sk sk-sub"></span>
+                  </div>
+                </td>
                 <td class="col-actions">
                   <div class="row-status-and-actions"><span class="sk sk-btn"></span></div>
                 </td>
@@ -69,13 +72,13 @@
               <tr>
                 <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
                 <th scope="col" class="col-handler">Notrufbehandler</th>
-                <th scope="col" class="col-time">Beginn</th>
-                <th scope="col" class="col-time">Ende</th>
+                <th scope="col" class="col-timeframe">Datum &amp; Zeitraum</th>
                 <th scope="col" class="col-actions">Status &amp; Aktionen</th>
               </tr>
             </thead>
             <tbody>
               @for (emergency of activeEmergencies(); track emergency.id) {
+                @let tf = getTimeframe(emergency);
                 <tr
                   class="emergency-row active clickable"
                   tabindex="0"
@@ -95,11 +98,11 @@
                       {{ emergency.handlerName || 'Nicht zugewiesen' }}
                     </span>
                   </td>
-                  <td class="col-time">
-                    <span class="cell-time">{{ emergency.startedAt | date: 'dd.MM., HH:mm' }}</span>
-                  </td>
-                  <td class="col-time">
-                    <span class="cell-time is-muted">–</span>
+                  <td class="col-timeframe">
+                    <div class="timeframe-cell">
+                      <strong class="timeframe-date">{{ tf.date }}</strong>
+                      <span class="timeframe-range" [class.is-ongoing]="tf.isOngoing">{{ tf.range }}</span>
+                    </div>
                   </td>
                   <td class="col-actions">
                     <div class="row-status-and-actions">
@@ -153,13 +156,13 @@
               <tr>
                 <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
                 <th scope="col" class="col-handler">Notrufbehandler</th>
-                <th scope="col" class="col-time">Beginn</th>
-                <th scope="col" class="col-time">Ende</th>
+                <th scope="col" class="col-timeframe">Datum &amp; Zeitraum</th>
                 <th scope="col" class="col-actions">Aktionen</th>
               </tr>
             </thead>
             <tbody>
               @for (emergency of completedEmergencies(); track emergency.id) {
+                @let tf = getTimeframe(emergency);
                 <tr
                   class="emergency-row clickable"
                   tabindex="0"
@@ -179,13 +182,11 @@
                       {{ emergency.handlerName || 'Nicht zugewiesen' }}
                     </span>
                   </td>
-                  <td class="col-time">
-                    <span class="cell-time">{{ emergency.startedAt | date: 'dd.MM., HH:mm' }}</span>
-                  </td>
-                  <td class="col-time">
-                    <span class="cell-time" [class.is-muted]="!emergency.endedAt">
-                      {{ emergency.endedAt ? (emergency.endedAt | date: 'dd.MM., HH:mm') : '–' }}
-                    </span>
+                  <td class="col-timeframe">
+                    <div class="timeframe-cell">
+                      <strong class="timeframe-date">{{ tf.date }}</strong>
+                      <span class="timeframe-range" [class.is-ongoing]="tf.isOngoing">{{ tf.range }}</span>
+                    </div>
                   </td>
                   <td class="col-actions">
                     <div class="row-status-and-actions">

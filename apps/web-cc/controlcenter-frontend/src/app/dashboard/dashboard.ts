@@ -75,6 +75,44 @@ export class Dashboard implements OnInit, OnDestroy {
     return 'Adresse nicht erfasst';
   }
 
+  getTimeframe(emergency: DashboardEmergency): {
+    date: string;
+    range: string;
+    isOngoing: boolean;
+  } {
+    const start = new Date(emergency.startedAt);
+    if (Number.isNaN(start.getTime())) {
+      return { date: '–', range: '–', isOngoing: false };
+    }
+
+    const pad2 = (n: number): string => String(n).padStart(2, '0');
+    const dateStr = `${pad2(start.getDate())}.${pad2(start.getMonth() + 1)}.${start.getFullYear()}`;
+    const startTime = `${pad2(start.getHours())}:${pad2(start.getMinutes())}`;
+
+    if (!emergency.endedAt) {
+      return emergency.status === 'Active'
+        ? { date: dateStr, range: `${startTime} – laufend`, isOngoing: true }
+        : { date: dateStr, range: `${startTime} – –`, isOngoing: false };
+    }
+
+    const end = new Date(emergency.endedAt);
+    if (Number.isNaN(end.getTime())) {
+      return { date: dateStr, range: `${startTime} – –`, isOngoing: false };
+    }
+
+    const endTime = `${pad2(end.getHours())}:${pad2(end.getMinutes())}`;
+    const sameDay =
+      start.getFullYear() === end.getFullYear() &&
+      start.getMonth() === end.getMonth() &&
+      start.getDate() === end.getDate();
+
+    const range = sameDay
+      ? `${startTime} – ${endTime}`
+      : `${startTime} – ${pad2(end.getDate())}.${pad2(end.getMonth() + 1)}. ${endTime}`;
+
+    return { date: dateStr, range, isOngoing: false };
+  }
+
   ngOnInit(): void {
     this.loadEmergencies();
     this.refreshInterval = setInterval(() => this.loadEmergencies(true), 15000);
