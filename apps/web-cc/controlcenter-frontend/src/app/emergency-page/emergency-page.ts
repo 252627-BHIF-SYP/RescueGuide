@@ -15,6 +15,7 @@ import { Router } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { MatIcon } from '@angular/material/icon';
 import { MatButton } from '@angular/material/button';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { VideoCall } from '../video-call/video-call';
 import { EmergencyChecklist } from '../emergency-checklist/emergency-checklist';
 import { PlanSelector } from '../plan-selector/plan-selector';
@@ -32,7 +33,7 @@ import {
 @Component({
   selector: 'app-emergency-page',
   standalone: true,
-  imports: [CommonModule, MatIcon, MatButton, VideoCall, EmergencyChecklist, PlanSelector],
+  imports: [CommonModule, MatIcon, MatButton, CdkTrapFocus, VideoCall, EmergencyChecklist, PlanSelector],
   templateUrl: './emergency-page.html',
   styleUrl: './emergency-page.scss',
 })
@@ -62,8 +63,6 @@ export class EmergencyPage implements OnInit, OnDestroy {
   isPostEmergencyReview = signal<boolean>(false);
   endedEmergencyId = signal<number | null>(null);
   emergencyEndedAt = signal<Date | null>(null);
-  isSaving = signal<boolean>(false);
-  saveSuccess = signal<boolean>(false);
   hasUnsavedChanges = signal<boolean>(false);
   private initialReviewProtocolSnapshot = '';
 
@@ -303,18 +302,6 @@ export class EmergencyPage implements OnInit, OnDestroy {
 
   onReviewProtocolChanged(updated: EmergencyProtocol): void {
     this.hasUnsavedChanges.set(JSON.stringify(updated) !== this.initialReviewProtocolSnapshot);
-  }
-
-  savePostReviewProtocol() {
-    this.isSaving.set(true);
-    this.emergencyService.executeSaveProtocol();
-    setTimeout(() => {
-      this.isSaving.set(false);
-      this.initialReviewProtocolSnapshot = JSON.stringify(this.emergencyData());
-      this.hasUnsavedChanges.set(false);
-      this.saveSuccess.set(true);
-      setTimeout(() => this.saveSuccess.set(false), 3000);
-    }, 400);
   }
 
   exportPdf() {

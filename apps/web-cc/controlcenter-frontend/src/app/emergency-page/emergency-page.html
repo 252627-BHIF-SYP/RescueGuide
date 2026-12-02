@@ -1,326 +1,236 @@
 <div class="container">
   <!-- Top Unified Header Bar with integrated Location & Controls -->
   <header class="page-header-bar">
-      <div class="header-left">
-        <img src="assets/logo.png" alt="RescueGuide+" class="header-brand-logo" />
-        <div class="header-left-divider"></div>
-        <div class="header-text-group">
-          <h2 class="header-title">Notfalleinsatz</h2>
+    <div class="header-left">
+      <img src="assets/logo.png" alt="RescueGuide+" class="header-brand-logo" />
+      <div class="header-left-divider"></div>
+      <div class="header-text-group">
+        <h2 class="header-title">Notfalleinsatz</h2>
+      </div>
+    </div>
+
+    <!-- Center: Prominent Location & Coordinates Bar -->
+    <div class="header-location-center">
+      <div class="compact-loc-pill">
+        <div class="loc-icon-bubble">
+          <mat-icon>location_on</mat-icon>
+        </div>
+
+        <div class="loc-content">
+          <div class="loc-address-line" [title]="displayAddress()">
+            {{ displayAddress() }}
+          </div>
+          <div class="loc-meta-line">
+            @if (latitude() !== null && longitude() !== null) {
+            <span class="coords-text">{{ formattedCoordinates() }}</span>
+            }
+          </div>
+        </div>
+
+        @if (latitude() !== null && longitude() !== null) {
+        <button type="button" class="loc-copy-btn" (click)="copyCoordinates()" [class.copied]="copiedCoords()"
+          title="GPS-Koordinaten in Zwischenablage kopieren">
+          @if (copiedCoords()) {
+          <mat-icon class="rg-icon-swap">check</mat-icon>
+          } @else {
+          <mat-icon class="rg-icon-swap">content_copy</mat-icon>
+          }
+          <span>{{ copiedCoords() ? 'Kopiert' : 'Kopieren' }}</span>
+        </button>
+        }
+
+        <div class="loc-pill-divider"></div>
+
+        <button #mapToggleBtn type="button" class="loc-map-toggle" [class.active]="showMap()"
+          (click)="toggleMap($event)" [disabled]="mapUrl === null" title="Einsatzort-Karte umschalten (Taste M)">
+          @if (showMap()) {
+          <mat-icon class="rg-icon-swap">layers_clear</mat-icon>
+          } @else {
+          <mat-icon class="rg-icon-swap">map</mat-icon>
+          }
+          <span>{{ showMap() ? 'Karte schließen' : 'Karte' }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Header Right: Timer & Ende -->
+    <div class="header-right">
+      <div class="timer-box">
+        <mat-icon class="timer-icon">schedule</mat-icon>
+        <div class="timer-details">
+          <span class="timer-label">Einsatzdauer</span>
+          <span class="timer-value">{{ formatTime(durationSeconds()) }}</span>
         </div>
       </div>
 
-      <!-- Center: Prominent Location & Coordinates Bar -->
-      <div class="header-location-center">
-        <div class="compact-loc-pill">
-          <div class="loc-icon-bubble">
-            <mat-icon>location_on</mat-icon>
-          </div>
+      <button #endCallBtn mat-flat-button color="warn" class="btn-end-call" (click)="requestEndCall($event)">
+        <mat-icon>close</mat-icon>
+        <span>Ende</span>
+      </button>
+    </div>
+  </header>
 
-          <div class="loc-content">
-            <div class="loc-address-line" [title]="displayAddress()">
-              {{ displayAddress() }}
-            </div>
-            <div class="loc-meta-line">
-              @if (latitude() !== null && longitude() !== null) {
-                <span class="coords-text">{{ formattedCoordinates() }}</span>
-              }
-            </div>
-          </div>
+  <!-- 2-COLUMN MAIN LAYOUT: Live-Video (~28%) + Workspace (~72%) -->
+  <main class="content-2col">
+    <!-- LINKER BEREICH: Konstantes Live-Video (~28% Breite, 9:16 Portrait) -->
+    <aside class="video-column">
+      <div class="video-container">
+        <app-video-call></app-video-call>
+      </div>
+    </aside>
 
-          @if (latitude() !== null && longitude() !== null) {
-            <button
-              type="button"
-              class="loc-copy-btn"
-              (click)="copyCoordinates()"
-              [class.copied]="copiedCoords()"
-              title="GPS-Koordinaten in Zwischenablage kopieren"
-            >
-              <mat-icon>{{ copiedCoords() ? 'check' : 'content_copy' }}</mat-icon>
-              <span>{{ copiedCoords() ? 'Kopiert' : 'Kopieren' }}</span>
-            </button>
-          }
+    <!-- RECHTER BEREICH: Workspace mit Tabs (Protokoll / Maßnahmen & Pläne) (~72% Breite) -->
+    <section class="workspace-column">
+      <!-- Workspace Mode Navigation Switcher -->
+      <header class="workspace-nav-header">
+        <div class="workspace-switcher-capsule" role="tablist" aria-label="Arbeitsbereich Modus">
+          <button type="button" class="capsule-tab-btn" role="tab" [attr.aria-selected]="activeTab === 'checklist'"
+            [class.active]="activeTab === 'checklist'" (click)="activeTab = 'checklist'"
+            title="Zwischen Tabs wechseln (Tab)">
+            <mat-icon class="tab-icon">fact_check</mat-icon>
+            <span class="tab-label">Protokoll</span>
+          </button>
 
-          <div class="loc-pill-divider"></div>
+          <button type="button" class="capsule-tab-btn" role="tab" [attr.aria-selected]="activeTab === 'plans'"
+            [class.active]="activeTab === 'plans'" (click)="activeTab = 'plans'" title="Zwischen Tabs wechseln (Tab)">
+            <mat-icon class="tab-icon">send</mat-icon>
+            <span class="tab-label">Maßnahmen senden</span>
+          </button>
+        </div>
+      </header>
 
-          <button
-            #mapToggleBtn
-            type="button"
-            class="loc-map-toggle"
-            [class.active]="showMap()"
-            (click)="toggleMap($event)"
-            [disabled]="mapUrl === null"
-            title="Einsatzort-Karte umschalten (Taste M)"
-          >
-            <mat-icon>{{ showMap() ? 'layers_clear' : 'map' }}</mat-icon>
-            <span>{{ showMap() ? 'Karte schließen' : 'Karte' }}</span>
+      <!-- Tab Content Area -->
+      <div class="workspace-tab-content">
+        <div class="tab-pane" [class.tab-hidden]="activeTab !== 'checklist'">
+          <app-emergency-checklist [emergencyData]="emergencyData()" [meta]="reviewMeta()"></app-emergency-checklist>
+        </div>
+        <div class="tab-pane" [class.tab-hidden]="activeTab !== 'plans'">
+          <app-plan-selector></app-plan-selector>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Google Maps Modal Overlay -->
+  @if (showMap() && mapUrl !== null) {
+  <div class="map-modal-backdrop rg-origin-backdrop" [class.is-closing]="isMapClosing()" (click)="closeMap()">
+    <div class="map-modal-window rg-origin-modal" [class.is-closing]="isMapClosing()" [ngStyle]="mapOriginStyle()"
+      cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-labelledby="map-modal-title"
+      (click)="$event.stopPropagation()">
+      <div class="map-modal-header">
+        <div class="map-title-left">
+          <mat-icon class="map-icon">map</mat-icon>
+          <span class="map-heading" id="map-modal-title">Einsatzort-Karte</span>
+          <span class="map-addr-hint" [title]="displayAddress()">{{ displayAddress() }}</span>
+        </div>
+        <div class="map-controls">
+          <button type="button" class="map-header-btn" (click)="toggleMapFullscreen()" aria-label="Vollbild"
+            title="Vollbild">
+            <mat-icon>fullscreen</mat-icon>
+          </button>
+          <button type="button" class="map-header-btn close-btn" (click)="closeMap()" aria-label="Schließen"
+            title="Karte schließen">
+            <mat-icon>close</mat-icon>
           </button>
         </div>
       </div>
+      <div class="map-frame-wrapper">
+        <iframe #mapIframe [src]="mapUrl!" width="100%" height="100%" style="border:0; display:block;"
+          loading="lazy"></iframe>
+      </div>
+    </div>
+  </div>
+  }
 
-      <!-- Header Right: Timer & Ende -->
-      <div class="header-right">
-        <div class="timer-box">
-          <mat-icon class="timer-icon">schedule</mat-icon>
-          <div class="timer-details">
-            <span class="timer-label">Einsatzdauer</span>
-            <span class="timer-value">{{ formatTime(durationSeconds()) }}</span>
-          </div>
+  <!-- End Call Confirmation Modal (P0 Safety Barrier) -->
+  @if (showEndConfirm()) {
+  <div class="confirm-modal-backdrop rg-origin-backdrop" [class.is-closing]="isEndConfirmClosing()"
+    (click)="cancelEndCall()" role="alertdialog" aria-modal="true" aria-labelledby="end-call-confirm-title"
+    aria-describedby="end-call-confirm-desc">
+    <div class="confirm-modal-card rg-origin-modal" [class.is-closing]="isEndConfirmClosing()"
+      [ngStyle]="endConfirmOriginStyle()" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+      (click)="$event.stopPropagation()">
+      <div class="confirm-modal-header">
+        <div class="confirm-icon-ring">
+          <mat-icon>warning_amber</mat-icon>
         </div>
-
-        <button #endCallBtn mat-flat-button color="warn" class="btn-end-call" (click)="requestEndCall($event)">
-          <mat-icon>close</mat-icon>
-          <span>Ende</span>
+        <div class="confirm-title-group">
+          <h3 id="end-call-confirm-title">Notrufeinsatz wirklich beenden?</h3>
+          <p id="end-call-confirm-desc">
+            Der aktive Live-Stream zum Ersthelfer wird getrennt und das Einsatzprotokoll zur Nachbearbeitung geöffnet.
+          </p>
+        </div>
+      </div>
+      <div class="confirm-modal-actions">
+        <button type="button" class="btn-confirm-cancel" (click)="cancelEndCall()">
+          Abbrechen (Esc)
+        </button>
+        <button type="button" class="btn-confirm-end" (click)="confirmEndCall()">
+          <mat-icon>call_end</mat-icon>
+          <span>Einsatz beenden</span>
         </button>
       </div>
-    </header>
+    </div>
+  </div>
+  }
 
-    <!-- 2-COLUMN MAIN LAYOUT: Live-Video (~28%) + Workspace (~72%) -->
-    <main class="content-2col">
-      <!-- LINKER BEREICH: Konstantes Live-Video (~28% Breite, 9:16 Portrait) -->
-      <aside class="video-column">
-        <div class="video-container">
-          <app-video-call></app-video-call>
-        </div>
-      </aside>
-
-      <!-- RECHTER BEREICH: Workspace mit Tabs (Protokoll / Maßnahmen & Pläne) (~72% Breite) -->
-      <section class="workspace-column">
-        <!-- Workspace Mode Navigation Switcher -->
-        <header class="workspace-nav-header">
-          <div class="workspace-switcher-capsule" role="tablist" aria-label="Arbeitsbereich Modus">
-            <button
-              type="button"
-              class="capsule-tab-btn"
-              role="tab"
-              [attr.aria-selected]="activeTab === 'checklist'"
-              [class.active]="activeTab === 'checklist'"
-              (click)="activeTab = 'checklist'"
-              title="Zwischen Tabs wechseln (Tab)"
-            >
-              <mat-icon class="tab-icon">fact_check</mat-icon>
-              <span class="tab-label">Protokoll</span>
-            </button>
-
-            <button
-              type="button"
-              class="capsule-tab-btn"
-              role="tab"
-              [attr.aria-selected]="activeTab === 'plans'"
-              [class.active]="activeTab === 'plans'"
-              (click)="activeTab = 'plans'"
-              title="Zwischen Tabs wechseln (Tab)"
-            >
-              <mat-icon class="tab-icon">send</mat-icon>
-              <span class="tab-label">Maßnahmen senden</span>
-            </button>
+  <!-- ── PROTOKOLL-NACHBEARBEITUNGS-MODAL (Issue 133 & 97) ── -->
+  @if (isPostEmergencyReview()) {
+  <div class="modal-backdrop" (click)="finishReviewAndExit()">
+    <div class="protocol-modal animate-scale-up" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog"
+      aria-modal="true" aria-labelledby="review-modal-title" (click)="$event.stopPropagation()">
+      <!-- Modal Header -->
+      <header class="modal-header">
+        <div class="modal-title-left">
+          <div class="title-icon-bubble">
+            <mat-icon>edit_document</mat-icon>
           </div>
-        </header>
-
-        <!-- Tab Content Area -->
-        <div class="workspace-tab-content">
-          <div class="tab-pane" [class.tab-hidden]="activeTab !== 'checklist'">
-            <app-emergency-checklist
-              [emergencyData]="emergencyData()"
-              [meta]="reviewMeta()"
-            ></app-emergency-checklist>
-          </div>
-          <div class="tab-pane" [class.tab-hidden]="activeTab !== 'plans'">
-            <app-plan-selector></app-plan-selector>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <!-- Google Maps Modal Overlay -->
-    @if (showMap() && mapUrl !== null) {
-      <div class="map-modal-backdrop rg-origin-backdrop" [class.is-closing]="isMapClosing()" (click)="closeMap()">
-        <div
-          class="map-modal-window rg-origin-modal"
-          [class.is-closing]="isMapClosing()"
-          [ngStyle]="mapOriginStyle()"
-          (click)="$event.stopPropagation()"
-        >
-          <div class="map-modal-header">
-            <div class="map-title-left">
-              <mat-icon class="map-icon">map</mat-icon>
-              <span class="map-heading">Einsatzort-Karte</span>
-              <span class="map-addr-hint" [title]="displayAddress()">{{ displayAddress() }}</span>
-            </div>
-            <div class="map-controls">
-              <button
-                type="button"
-                class="map-header-btn"
-                (click)="toggleMapFullscreen()"
-                aria-label="Vollbild"
-                title="Vollbild"
-              >
-                <mat-icon>fullscreen</mat-icon>
-              </button>
-              <button
-                type="button"
-                class="map-header-btn close-btn"
-                (click)="closeMap()"
-                aria-label="Schließen"
-                title="Karte schließen"
-              >
-                <mat-icon>close</mat-icon>
-              </button>
-            </div>
-          </div>
-          <div class="map-frame-wrapper">
-            <iframe
-              #mapIframe
-              [src]="mapUrl!"
-              width="100%"
-              height="100%"
-              style="border:0; display:block;"
-              loading="lazy"
-            ></iframe>
-          </div>
-        </div>
-      </div>
-    }
-
-    <!-- End Call Confirmation Modal (P0 Safety Barrier) -->
-    @if (showEndConfirm()) {
-      <div
-        class="confirm-modal-backdrop rg-origin-backdrop"
-        [class.is-closing]="isEndConfirmClosing()"
-        (click)="cancelEndCall()"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="end-call-confirm-title"
-        aria-describedby="end-call-confirm-desc"
-      >
-        <div
-          class="confirm-modal-card rg-origin-modal"
-          [class.is-closing]="isEndConfirmClosing()"
-          [ngStyle]="endConfirmOriginStyle()"
-          (click)="$event.stopPropagation()"
-        >
-          <div class="confirm-modal-header">
-            <div class="confirm-icon-ring">
-              <mat-icon>warning_amber</mat-icon>
-            </div>
-            <div class="confirm-title-group">
-              <h3 id="end-call-confirm-title">Notrufeinsatz wirklich beenden?</h3>
-              <p id="end-call-confirm-desc">
-                Der aktive Live-Stream zum Ersthelfer wird getrennt und das Einsatzprotokoll zur Nachbearbeitung geöffnet.
-              </p>
-            </div>
-          </div>
-          <div class="confirm-modal-actions">
-            <button
-              type="button"
-              class="btn-confirm-cancel"
-              (click)="cancelEndCall()"
-            >
-              Abbrechen (Esc)
-            </button>
-            <button
-              type="button"
-              class="btn-confirm-end"
-              (click)="confirmEndCall()"
-            >
-              <mat-icon>call_end</mat-icon>
-              <span>Einsatz beenden</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    }
-
-    <!-- ── PROTOKOLL-NACHBEARBEITUNGS-MODAL (Issue 133 & 97) ── -->
-    @if (isPostEmergencyReview()) {
-      <div class="modal-backdrop" (click)="finishReviewAndExit()">
-        <div class="protocol-modal animate-scale-up" (click)="$event.stopPropagation()">
-          <!-- Modal Header -->
-          <header class="modal-header">
-            <div class="modal-title-left">
-              <div class="title-icon-bubble">
-                <mat-icon>edit_document</mat-icon>
-              </div>
-              <div class="title-text">
-                <h2>Einsatzprotokoll</h2>
-                <p>
-                  Status: Beendet &bull; Einsatzdauer: {{ formatTime(durationSeconds()) }}
-                  @if (authService.userName()) {
-                    &bull; Bearbeiter: {{ authService.userName() }}
-                  }
-                </p>
-              </div>
-            </div>
-
-            <div class="modal-header-actions">
-              <button
-                type="button"
-                class="btn-close-modal"
-                (click)="finishReviewAndExit()"
-                aria-label="Schließen"
-                title="Nachbearbeitung beenden und zum Dashboard wechseln"
-              >
-                <mat-icon>close</mat-icon>
-              </button>
-            </div>
-          </header>
-
-          <!-- Modal Body: Checklist -->
-          <div class="modal-body">
-            <div class="modal-form-container">
-              <app-emergency-checklist
-                [emergencyData]="emergencyData()"
-                [meta]="reviewMeta()"
-                [showExportButton]="false"
-                (protocolChange)="onReviewProtocolChanged($event)"
-              ></app-emergency-checklist>
-            </div>
-          </div>
-
-          <!-- Modal Footer -->
-          <footer class="modal-footer">
-            <div class="footer-left">
-              <button
-                type="button"
-                class="btn-export-pdf"
-                (click)="exportPdf()"
-                title="Vollständiges Einsatzprotokoll als PDF exportieren"
-              >
-                <mat-icon>picture_as_pdf</mat-icon>
-                <span>Protokoll exportieren</span>
-              </button>
-            </div>
-
-            <div class="footer-right">
-              @if (saveSuccess()) {
-                <span class="save-toast-msg success">
-                  <mat-icon>check_circle</mat-icon> Änderungen erfolgreich gespeichert!
-                </span>
+          <div class="title-text">
+            <h2 id="review-modal-title">Einsatzprotokoll</h2>
+            <p>
+              Status: Beendet &bull; Einsatzdauer: {{ formatTime(durationSeconds()) }}
+              @if (authService.userName()) {
+              &bull; Bearbeiter: {{ authService.userName() }}
               }
+            </p>
+          </div>
+        </div>
 
-              <button
-                type="button"
-                class="btn-save-changes"
-                [class.saved]="saveSuccess()"
-                (click)="savePostReviewProtocol()"
-                [disabled]="isSaving() || !hasUnsavedChanges()"
-                title="Aktuellen Stand des Protokolls manuell sichern"
-              >
-                <mat-icon>{{ saveSuccess() ? 'check' : 'save' }}</mat-icon>
-                <span>{{ isSaving() ? 'Speichern...' : (saveSuccess() ? 'Gespeichert' : 'Änderungen speichern') }}</span>
-              </button>
+        <div class="modal-header-actions">
+          <button type="button" class="btn-close-modal" (click)="finishReviewAndExit()" aria-label="Schließen"
+            title="Nachbearbeitung beenden und zum Dashboard wechseln">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+      </header>
 
-              <button
-                type="button"
-                class="btn-finish-dashboard"
-                (click)="finishReviewAndExit()"
-                title="Notfall abschließen und zum Dashboard wechseln"
-              >
-                <mat-icon>dashboard</mat-icon>
-                <span>Notfall abschließen</span>
-              </button>
-            </div>
-          </footer>
+      <!-- Modal Body: Checklist -->
+      <div class="modal-body">
+        <div class="modal-form-container">
+          <app-emergency-checklist [emergencyData]="emergencyData()" [meta]="reviewMeta()" [showExportButton]="false"
+            (protocolChange)="onReviewProtocolChanged($event)"></app-emergency-checklist>
         </div>
       </div>
-    }
+
+      <!-- Modal Footer -->
+      <footer class="modal-footer">
+        <div class="footer-left">
+          <button type="button" class="btn-export-pdf" (click)="exportPdf()"
+            title="Vollständiges Einsatzprotokoll als PDF exportieren">
+            <mat-icon>picture_as_pdf</mat-icon>
+            <span>Protokoll exportieren</span>
+          </button>
+        </div>
+
+        <div class="footer-right">
+          <button type="button" class="btn-finish-dashboard" (click)="finishReviewAndExit()"
+            [title]="hasUnsavedChanges() ? 'Änderungen speichern, Notfall abschließen und zum Dashboard wechseln' : 'Notfall abschließen und zum Dashboard wechseln'">
+            <mat-icon>dashboard</mat-icon>
+            <span>{{ hasUnsavedChanges() ? 'Speichern & abschließen' : 'Notfall abschließen' }}</span>
+          </button>
+        </div>
+      </footer>
+    </div>
+  </div>
+  }
 </div>
