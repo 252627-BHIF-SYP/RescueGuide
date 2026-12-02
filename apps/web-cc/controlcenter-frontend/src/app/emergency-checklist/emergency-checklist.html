@@ -171,20 +171,6 @@
             <div class="label-row">
               <label class="input-label" for="description">Lagebeschreibung</label>
             </div>
-            <div class="quick-notes-row" role="group" aria-label="Schnellbausteine Lagebeschreibung">
-              @for (tag of quickNoteTags; track tag) {
-                <button
-                  type="button"
-                  class="quick-note-chip"
-                  [class.active]="hasQuickNote(tag)"
-                  [attr.aria-pressed]="hasQuickNote(tag)"
-                  (click)="toggleQuickNote(tag)"
-                >
-                  <mat-icon aria-hidden="true">{{ hasQuickNote(tag) ? 'check' : 'add' }}</mat-icon>
-                  <span>{{ tag }}</span>
-                </button>
-              }
-            </div>
             <textarea
               id="description"
               class="custom-textarea"

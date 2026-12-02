@@ -551,62 +551,6 @@ $pending-text: oklch(0.4455 0.0374 257.28);
   }
 }
 
-// ── Quick Notes Chips (Issue 153) ─────────────────────────────────────
-.quick-notes-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-bottom: 2px;
-}
-
-.quick-note-chip {
-  position: relative;
-  appearance: none;
-  border: 1px solid $border-alpha;
-  background: $pending-soft;
-  color: $text-muted;
-  border-radius: var(--rg-radius-pill);
-  padding: 4px 10px;
-  font-family: inherit;
-  font-size: 0.74rem;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  transition: var(--rg-transition-ui);
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: -7px -2px;
-  }
-
-  mat-icon {
-    font-size: 13px;
-    width: 13px;
-    height: 13px;
-  }
-
-  &:hover {
-    background: $accent-soft;
-    border-color: $accent-border;
-    color: $accent;
-  }
-
-  &:focus-visible {
-    outline: 2px solid $accent;
-    outline-offset: 1px;
-  }
-
-  &.active {
-    background: $accent-soft;
-    border-color: $accent;
-    color: var(--rg-primary-dark);
-    font-weight: 700;
-  }
-}
-
 .other-confirm-hint {
   display: flex;
   flex-wrap: wrap;

@@ -40,7 +40,6 @@ export class EmergencyChecklist {
   ] as const;
 
   readonly injuredPresets = [0, 1, 2, 3, 4] as const;
-  readonly quickNoteTags = ['Ansprechbar', 'Bewusstlos', 'Atemnot', 'Starke Blutung'] as const;
 
   constructor() {
     effect(() => {
@@ -156,30 +155,6 @@ export class EmergencyChecklist {
     const current = hasNumber ? Number(raw) : 0;
     const next = hasNumber ? Math.max(0, current + delta) : delta > 0 ? 1 : 0;
     this.emergencyData().injuredCount = next;
-    this.onFieldChange();
-  }
-
-  hasQuickNote(tag: string): boolean {
-    const desc = this.emergencyData()?.description ?? '';
-    return desc
-      .split(',')
-      .map((part) => part.trim().toLowerCase())
-      .includes(tag.toLowerCase());
-  }
-
-  toggleQuickNote(tag: string): void {
-    const desc = this.emergencyData()?.description ?? '';
-    const parts = desc
-      .split(',')
-      .map((part) => part.trim())
-      .filter((part) => part.length > 0);
-    const idx = parts.findIndex((part) => part.toLowerCase() === tag.toLowerCase());
-    if (idx >= 0) {
-      parts.splice(idx, 1);
-    } else {
-      parts.push(tag);
-    }
-    this.emergencyData().description = parts.join(', ');
     this.onFieldChange();
   }
 
