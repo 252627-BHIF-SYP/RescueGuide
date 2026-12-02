@@ -98,19 +98,102 @@ describe('EmergencyChecklist', () => {
     expect(component.alarmedUnitsCount).toBe(1);
   });
 
-  it('should render injured count on the left panel and alarms on the right panel', () => {
+  it('should render single triage sheet without status bar', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const leftPanel = compiled.querySelector('.form-card-panel.left-panel');
-    const rightPanel = compiled.querySelector('.form-card-panel.right-panel');
-    expect(leftPanel).toBeTruthy();
-    expect(rightPanel).toBeTruthy();
+    expect(compiled.querySelector('.protocol-sheet')).toBeTruthy();
+    expect(compiled.querySelector('.protocol-status-bar')).toBeNull();
+    expect(compiled.querySelector('.alarm-strip')).toBeTruthy();
+    expect(compiled.querySelector('#address')).toBeTruthy();
+    expect(compiled.querySelector('#description')).toBeTruthy();
+  });
 
-    // Verify injuredCount input is inside left panel
-    const injuredInput = leftPanel?.querySelector('#injuredCount');
-    expect(injuredInput).toBeTruthy();
+  it('should collapse caller details by default, toggle on click, and open when defaultShowDetails is true', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('#caller-details-panel')).toBeNull();
 
-    // Verify alarm section is inside right panel
-    const alarmSection = rightPanel?.querySelector('.alarm-section');
-    expect(alarmSection).toBeTruthy();
+    const toggleBtn = compiled.querySelector('.details-toggle-btn') as HTMLButtonElement;
+    expect(toggleBtn).toBeTruthy();
+    toggleBtn.click();
+    fixture.detectChanges();
+    expect(compiled.querySelector('#caller-details-panel')).toBeTruthy();
+
+    fixture.componentRef.setInput('defaultShowDetails', true);
+    fixture.detectChanges();
+    expect(compiled.querySelector('#caller-details-panel')).toBeTruthy();
+  });
+
+  it('should not mark initial "Sonstiges" type as filled until explicitly confirmed (Issue 152)', () => {
+    fixture.componentRef.setInput('emergencyData', {
+      ...mockProtocol,
+      id: 99,
+      emergencyId: 202,
+      type: 'Sonstiges',
+    });
+    fixture.detectChanges();
+
+    expect(component.isFilled('type')).toBeFalse();
+    expect(component.isUnconfirmedOther()).toBeTrue();
+
+    component.onTypeSelection('Sonstiges');
+    fixture.detectChanges();
+
+    expect(component.isFilled('type')).toBeTrue();
+    expect(component.isUnconfirmedOther()).toBeFalse();
+  });
+
+  it('should support 1-click type and 0/1/2/3+ injured controls with stepper (Issue 153)', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    component.selectType('Brand');
+    expect(component.emergencyData().type).toBe('Brand');
+    expect(component.isTypeSelected('Brand')).toBeTrue();
+
+    const presetButtons = Array.from(compiled.querySelectorAll('.preset-chip')) as HTMLButtonElement[];
+    const preset2Btn = presetButtons.find((b) => b.textContent?.trim() === '2');
+    expect(preset2Btn).toBeTruthy();
+    preset2Btn!.click();
+    fixture.detectChanges();
+
+    expect(component.emergencyData().injuredCount).toBe(2);
+    expect(component.isInjuredPresetActive(2)).toBeTrue();
+    expect(compiled.querySelector('#injuredCount')).toBeNull();
+
+    const moreBtn = compiled.querySelector('.preset-more') as HTMLButtonElement;
+    expect(moreBtn).toBeTruthy();
+    moreBtn.click();
+    fixture.detectChanges();
+
+    expect(component.emergencyData().injuredCount).toBe(3);
+    expect(component.isInjuredMoreActive()).toBeTrue();
+    expect(compiled.querySelector('#injuredCount')).toBeTruthy();
+
+    component.stepInjuredCount(1);
+    expect(component.emergencyData().injuredCount).toBe(4);
+    component.stepInjuredCount(-1);
+    expect(component.emergencyData().injuredCount).toBe(3);
+  });
+
+  it('should apply the same green active background to clicked alarm chips as selected type chips', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const selectedTypeChip = compiled.querySelector('.type-chip.selected') as HTMLElement;
+    const naChip = compiled.querySelector('.alarm-chip.na') as HTMLButtonElement;
+    const rdChip = compiled.querySelector('.alarm-chip.rd') as HTMLButtonElement;
+
+    expect(selectedTypeChip).toBeTruthy();
+    expect(naChip).toBeTruthy();
+    expect(rdChip).toBeTruthy();
+    expect(naChip.classList.contains('active')).toBeFalse();
+
+    naChip.click();
+    fixture.detectChanges();
+
+    expect(naChip.classList.contains('active')).toBeTrue();
+    expect(naChip.getAttribute('aria-pressed')).toBe('true');
+
+    const typeBg = getComputedStyle(selectedTypeChip).backgroundColor;
+    const naBg = getComputedStyle(naChip).backgroundColor;
+    const rdBg = getComputedStyle(rdChip).backgroundColor;
+    expect(naBg).toBe(typeBg);
+    expect(rdBg).toBe(typeBg);
   });
 });

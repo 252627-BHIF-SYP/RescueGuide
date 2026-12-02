@@ -162,7 +162,7 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
         'Technische Hilfeleistung',
       ].includes(alarm.type)
         ? alarm.type
-        : 'Sonstiges',
+        : '',
     });
 
     // Sende Akzeptanz-Event an den Ersthelfer

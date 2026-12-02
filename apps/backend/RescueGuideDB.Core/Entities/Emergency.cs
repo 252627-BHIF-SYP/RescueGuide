@@ -15,7 +15,7 @@ public class Emergency
     public DateTime? EndedAt { get; set; }
 
     public EmergencyStatus Status { get; set; }
-    public string Einsatzart { get; set; } = "Sonstiges";
+    public string Einsatzart { get; set; } = string.Empty;
     public bool IsArchived { get; set; }
     public DateTime? ArchivedAt { get; set; }
 

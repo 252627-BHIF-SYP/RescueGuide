@@ -208,7 +208,7 @@
       <div class="modal-body">
         <div class="modal-form-container">
           <app-emergency-checklist [emergencyData]="emergencyData()" [meta]="reviewMeta()" [showExportButton]="false"
-            (protocolChange)="onReviewProtocolChanged($event)"></app-emergency-checklist>
+            [defaultShowDetails]="true" (protocolChange)="onReviewProtocolChanged($event)"></app-emergency-checklist>
         </div>
       </div>
 
