@@ -704,30 +704,13 @@
                       <div class="queue-item-actions">
                         @if (flow.pendingSteps().length > 1) {
                           <div class="reorder-group">
-                            @if (i > 1) {
-                              <button
-                                type="button"
-                                class="row-action-btn promote-btn"
-                                (click)="promoteQueueStepToTop(step, $event)"
-                                matTooltip="Sofort als aktiven Schritt nach vorne"
-                                [attr.aria-label]="step.name + ' sofort als aktiven Schritt nach vorne'"
-                              >
-                                <mat-icon aria-hidden="true">vertical_align_top</mat-icon>
-                              </button>
-                            }
                             <button
                               type="button"
                               class="row-action-btn reorder-btn"
                               [disabled]="i === 0"
                               (click)="moveQueueStep(i, -1, $event)"
-                              [matTooltip]="
-                                i === 1 ? 'Sofort als aktiven Schritt vorziehen' : 'Nach oben'
-                              "
-                              [attr.aria-label]="
-                                i === 1
-                                  ? step.name + ' sofort als aktiven Schritt vorziehen'
-                                  : step.name + ' nach oben verschieben'
-                              "
+                              matTooltip="Nach oben"
+                              [attr.aria-label]="step.name + ' nach oben verschieben'"
                             >
                               <mat-icon aria-hidden="true">arrow_upward</mat-icon>
                             </button>
@@ -842,15 +825,6 @@
             }}</mat-icon>
             <span class="notice-text">{{ dispatchNotice }}</span>
           </div>
-          @if (dispatchNoticeAction) {
-            <button
-              type="button"
-              class="btn-notice-action"
-              (click)="runDispatchNoticeAction()"
-            >
-              {{ dispatchNoticeAction.label }}
-            </button>
-          }
           <button
             type="button"
             class="notice-close-btn"

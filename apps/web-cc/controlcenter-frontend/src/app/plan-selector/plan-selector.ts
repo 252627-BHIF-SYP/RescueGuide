@@ -129,7 +129,6 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   // Feedback banner & independent surgical Undo stack
   dispatchNotice: string | null = null;
   dispatchError = false;
-  dispatchNoticeAction: { label: string; callback: () => void } | null = null;
   remoteNavTimeoutDirection: 'prev' | 'next' | null = null;
   private undoStack: { label: string; entries: RemovedStepEntry[] }[] = [];
   private searchModifiedSinceUndo = false;
@@ -617,8 +616,6 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     index?: number,
   ): void {
     event?.stopPropagation();
-    const hadPendingBefore = this.flow.pendingSteps().length > 0;
-    let added: FlowStep[] = [];
 
     if (type === 'plan') {
       const plan = rawItem as Plan;
@@ -626,26 +623,10 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
         this.showDispatchNotice(`Der Plan „${plan.name}“ enthält keine Maßnahmen.`, true);
         return;
       }
-      added = this.flow.addPlan(plan, index);
+      this.flow.addPlan(plan, index);
     } else {
-      added = this.flow.addMeasure(rawItem as Measure, index);
+      this.flow.addMeasure(rawItem as Measure, index);
     }
-
-    if (index === undefined && hadPendingBefore && added.length > 0) {
-      const startPos =
-        this.flow.completedSteps().length + this.flow.pendingSteps().length - added.length + 1;
-      const uids = added.map((s) => s.uid);
-      this.showDispatchNotice(`„${rawItem.name}“ auf Platz ${startPos} eingereiht.`, false, {
-        label: 'Sofort aktivieren',
-        callback: () => this.flow.promoteStepsToFront(uids),
-      });
-    }
-  }
-
-  promoteQueueStepToTop(step: FlowStep, event?: Event): void {
-    event?.stopPropagation();
-    this.flow.promoteStepsToFront([step.uid]);
-    this.dismissNotice();
   }
 
   removeFromQueue(step: FlowStep, event?: Event): void {
@@ -1069,16 +1050,8 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     body.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
   }
 
-  runDispatchNoticeAction(): void {
-    const action = this.dispatchNoticeAction;
-    if (!action) return;
-    this.dismissNotice();
-    action.callback();
-  }
-
   dismissNotice(): void {
     this.dispatchNotice = null;
-    this.dispatchNoticeAction = null;
     if (this.dispatchTimer) {
       clearTimeout(this.dispatchTimer);
       this.dispatchTimer = null;
@@ -1086,14 +1059,9 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     this.cdr.markForCheck();
   }
 
-  private showDispatchNotice(
-    msg: string,
-    isError = false,
-    action: { label: string; callback: () => void } | null = null,
-  ): void {
+  private showDispatchNotice(msg: string, isError = false): void {
     this.dispatchNotice = msg;
     this.dispatchError = isError;
-    this.dispatchNoticeAction = action;
 
     if (this.dispatchTimer) clearTimeout(this.dispatchTimer);
     this.dispatchTimer = setTimeout(() => {

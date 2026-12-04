@@ -203,14 +203,4 @@ describe('InstructionFlowService', () => {
     service.reset();
     expect(sessionStorage.getItem('rg_flow_state_mobile-user-1')).toBeNull();
   });
-
-  it('should promote queued steps to front preserving relative order (F1)', () => {
-    const [stepA] = service.addMeasure(sampleMeasureA);
-    const [stepB] = service.addMeasure(sampleMeasureB);
-    expect(service.currentStep()?.uid).toBe(stepA.uid);
-
-    service.promoteStepsToFront([stepB.uid]);
-    expect(service.pendingSteps().map((s) => s.uid)).toEqual([stepB.uid, stepA.uid]);
-    expect(service.currentStep()?.uid).toBe(stepB.uid);
-  });
 });

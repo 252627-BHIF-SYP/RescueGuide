@@ -938,17 +938,13 @@ mat-icon {
   }
 }
 
-.btn-timeout-retry,
-.btn-notice-action {
+.btn-timeout-retry {
   appearance: none;
   background: #ffffff;
   font: inherit;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
-}
-
-.btn-timeout-retry {
   border: 1px solid #dc2626;
   color: #991b1b;
   font-size: 0.72rem;
@@ -1573,34 +1569,22 @@ mat-icon {
   color: #065f46;
 }
 
-.btn-notice-action {
-  border: 1px solid #059669;
-  color: #065f46;
-  font-size: 0.74rem;
-  padding: 4px 9px;
-  border-radius: 5px;
-
-  &:hover {
-    background: #059669;
-    color: #ffffff;
-  }
-}
-
 .undo-stack-badge {
   font-size: 0.7rem;
   font-weight: 700;
   padding: 1px 6px;
   border-radius: 999px;
-  background: #334155;
-  color: #e2e8f0;
+  background: $accent-soft;
+  color: $accent;
+  border: 1px solid $accent-border;
   flex-shrink: 0;
 }
 
 .undo-toast {
   position: relative;
-  background: #1e293b;
-  border: 1px solid #334155;
-  color: #f8fafc;
+  background: $surface;
+  border: 1px solid $accent-border;
+  color: $text;
   overflow: hidden;
 
   &:hover .undo-progress-bar span,
@@ -1617,7 +1601,7 @@ mat-icon {
 }
 
 .undo-icon {
-  color: #94a3b8;
+  color: $accent;
   flex-shrink: 0;
 }
 
@@ -1632,9 +1616,9 @@ mat-icon {
 }
 
 .btn-undo-notice {
-  border: 1px solid #38bdf8;
-  background: #0f172a;
-  color: #e0f2fe;
+  border: 1px solid $accent;
+  background: $accent;
+  color: #ffffff;
   font-size: 0.78rem;
   padding: 4px 10px;
   min-height: 30px;
@@ -1645,32 +1629,34 @@ mat-icon {
     font-size: 0.68rem;
     padding: 1px 4px;
     border-radius: 3px;
-    background: rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
   }
 
   &:hover {
-    background: #0284c7;
+    background: $accent-hover;
+    border-color: $accent-hover;
     color: #ffffff;
   }
 }
 
 .undo-close {
-  color: #cbd5e1;
+  color: #64748b;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.12);
-    color: #ffffff;
+    background: #f1f5f9;
+    color: $text;
   }
 }
 
 .undo-progress-bar {
   height: 3px;
-  background: rgba(255, 255, 255, 0.12);
+  background: $accent-soft;
 
   span {
     display: block;
     height: 100%;
-    background: #38bdf8;
+    background: $accent;
     transform-origin: left;
     animation: undoCountdown 6s linear forwards;
   }

@@ -178,21 +178,6 @@ export class InstructionFlowService {
     this.sync();
   }
 
-  /** Zieht einen oder mehrere offene Schritte sofort an Position 0 (aktuell beim Ersthelfer). */
-  promoteStepsToFront(uids: string[]): void {
-    if (!uids.length) return;
-    const targetSet = new Set(uids);
-    this.pendingSteps.update((list) => {
-      const promoted = list.filter((s) => targetSet.has(s.uid));
-      if (!promoted.length) return list;
-      const rest = list.filter((s) => !targetSet.has(s.uid));
-      return [...promoted, ...rest];
-    });
-    this.syncOptimisticCurrentUid();
-    this.persistState();
-    this.sync();
-  }
-
   clearPending(): void {
     this.pendingSteps.set([]);
     this.syncOptimisticCurrentUid();

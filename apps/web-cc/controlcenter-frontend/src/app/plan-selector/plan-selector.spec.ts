@@ -487,29 +487,15 @@ describe('PlanSelector', () => {
     expect(hostEl.querySelector('.btn-scroll-history')?.textContent).toContain('2 ältere');
   });
 
-  it('should offer instant promote on urgent tail dispatch and promote queued items to top (F1)', () => {
+  it('should omit extra promote-to-top controls so reordering uses drag-and-drop or up/down', () => {
     component.addToQueue('measure', catalogMeasures[0]);
     component.addToQueue('measure', catalogMeasures[1]);
+    component.addToQueue('measure', catalogMeasures[3]);
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const promoteNoticeBtn = compiled.querySelector('.btn-notice-action') as HTMLButtonElement;
-    expect(promoteNoticeBtn).toBeTruthy();
-    expect(promoteNoticeBtn.textContent?.trim()).toBe('Sofort aktivieren');
-
-    promoteNoticeBtn.click();
-    fixture.detectChanges();
-    expect(flowService.currentStep()?.name).toBe('Herzdruckmassage (Erwachsene)');
-
-    // 3. offenen Schritt direkt nach vorne ziehen
-    component.addToQueue('measure', catalogMeasures[3]);
-    fixture.detectChanges();
-    const rows = compiled.querySelectorAll('.queue-item-row:not(.frozen)');
-    const rowPromoteBtn = rows[2].querySelector('.promote-btn') as HTMLButtonElement;
-    expect(rowPromoteBtn).toBeTruthy();
-    rowPromoteBtn.click();
-    fixture.detectChanges();
-    expect(flowService.currentStep()?.name).toBe('Defibrillator (AED) anwenden');
+    expect(compiled.querySelector('.btn-notice-action')).toBeNull();
+    expect(compiled.querySelector('.promote-btn')).toBeNull();
   });
 
   it('should gate active label on sync state (F2), locate Offene leeren in pending header (F9), and expose combobox ARIA (F5)', () => {
