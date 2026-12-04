@@ -36,18 +36,19 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
 // ── Top Page Header Bar ───────────────────────────────────────────────
 .page-header-bar {
   flex-shrink: 0;
-  height: 60px;
-  padding: 0 18px;
+  min-height: 74px;
+  padding: 10px 22px;
   background: $surface;
-  border-bottom: 1px solid $border;
+  border-top: 3px solid $accent;
+  border-bottom: 1px solid oklch(0.2077 0.0398 265.75 / 0.14);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  box-shadow: $shadow-sm;
+  gap: 16px;
+  box-shadow: 0 2px 10px rgba(35, 83, 161, 0.07);
   z-index: 20;
 
-  // 1. Header Left (★ Logo & Notfalleinsatz)
+  // 1. Header Left (Logo, Eyebrow & Titel)
   .header-left {
     display: flex;
     align-items: center;
@@ -55,7 +56,7 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
     flex-shrink: 0;
 
     .header-brand-logo {
-      height: 20px;
+      height: 24px;
       width: auto;
       object-fit: contain;
       flex-shrink: 0;
@@ -63,7 +64,7 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
 
     .header-left-divider {
       width: 1px;
-      height: 18px;
+      height: 24px;
       background: $border;
       flex-shrink: 0;
     }
@@ -71,19 +72,29 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
     .header-text-group {
       display: flex;
       flex-direction: column;
+      gap: 1px;
+
+      .header-eyebrow {
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: $text-muted;
+        line-height: 1.1;
+      }
 
       .header-title {
         margin: 0;
-        font-size: 1.05rem;
+        font-size: 1.12rem;
         font-weight: 800;
         color: $text;
-        line-height: 1.2;
-        letter-spacing: -0.01em;
+        line-height: 1.15;
+        letter-spacing: -0.015em;
       }
     }
   }
 
-  // 2. Header Center (📍 Adresse • Karte)
+  // 2. Header Center (Standort & Karte)
   .header-location-center {
     display: flex;
     align-items: center;
@@ -95,15 +106,24 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      background: #ffffff;
-      border: 1px solid $accent-border;
-      border-radius: var(--rg-radius-md);
-      padding: 4px 8px;
-      box-shadow: 0 1px 4px rgba(35, 83, 161, 0.05);
+      min-height: 46px;
+      background: oklch(0.988 0.004 256);
+      border: 1px solid oklch(0.2077 0.0398 265.75 / 0.12);
+      border-radius: 9px;
+      padding: 6px 10px;
+      box-shadow: 0 1px 3px rgba(35, 83, 161, 0.04);
       max-width: 560px;
       min-width: 0;
 
+      @media (max-width: 1040px) {
+        max-width: 100%;
+      }
+
       .loc-icon-bubble {
+        width: 30px;
+        height: 30px;
+        border-radius: 6px;
+        background: $danger-soft;
         color: $danger;
         display: flex;
         align-items: center;
@@ -111,9 +131,9 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         flex-shrink: 0;
 
         mat-icon {
-          font-size: 20px;
-          width: 20px;
-          height: 20px;
+          font-size: 19px;
+          width: 19px;
+          height: 19px;
         }
       }
 
@@ -121,23 +141,27 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         display: flex;
         flex-direction: column;
         min-width: 0;
-        line-height: 1.15;
+        line-height: 1.2;
 
         .loc-address-line {
-          font-size: 0.83rem;
+          font-size: 0.86rem;
           font-weight: 700;
           color: $text;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
-          max-width: clamp(260px, 24vw, 420px);
+          max-width: clamp(160px, 19vw, 340px);
+
+          @media (max-width: 1280px) {
+            max-width: clamp(130px, 15vw, 240px);
+          }
         }
 
         .loc-meta-line {
           display: flex;
           align-items: center;
           gap: 6px;
-          font-size: 0.78rem;
+          font-size: 0.77rem;
           color: $text-muted;
 
           .coords-text {
@@ -155,9 +179,11 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         border: 1px solid $border;
         background: $accent-soft;
         color: $accent;
-        padding: 4px 8px;
-        border-radius: 4px;
-        font-size: 0.75rem;
+        min-height: 32px;
+        padding: 4px 10px;
+        border-radius: 5px;
+        font-family: inherit;
+        font-size: 0.76rem;
         font-weight: 700;
         display: inline-flex;
         align-items: center;
@@ -169,19 +195,24 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         &::after {
           content: '';
           position: absolute;
-          inset: -11px -5px;
+          inset: -6px -4px;
         }
 
         mat-icon {
-          font-size: 13px;
-          width: 13px;
-          height: 13px;
+          font-size: 14px;
+          width: 14px;
+          height: 14px;
         }
 
         &:hover {
           background: $accent;
           color: #ffffff;
           border-color: $accent;
+        }
+
+        &:focus-visible {
+          outline: 2px solid $accent;
+          outline-offset: 1px;
         }
 
         &.copied {
@@ -193,7 +224,7 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
 
       .loc-pill-divider {
         width: 1px;
-        height: 20px;
+        height: 22px;
         background: $border;
         flex-shrink: 0;
       }
@@ -205,10 +236,12 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         border: 1px solid transparent;
         background: transparent;
         color: $accent;
-        font-size: 0.78rem;
+        font-family: inherit;
+        font-size: 0.8rem;
         font-weight: 700;
+        min-height: 32px;
         padding: 4px 10px;
-        border-radius: 4px;
+        border-radius: 5px;
         display: inline-flex;
         align-items: center;
         gap: 5px;
@@ -219,18 +252,23 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         &::after {
           content: '';
           position: absolute;
-          inset: -9px -5px;
+          inset: -6px -4px;
         }
 
         mat-icon {
-          font-size: 16px;
-          width: 16px;
-          height: 16px;
+          font-size: 17px;
+          width: 17px;
+          height: 17px;
         }
 
         &:hover {
           background: $accent-soft;
           border-color: $accent-border;
+        }
+
+        &:focus-visible {
+          outline: 2px solid $accent;
+          outline-offset: 1px;
         }
 
         &.active {
@@ -247,7 +285,7 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
     }
   }
 
-  // 3. Header Right (⏱ Timer & ✕ Ende)
+  // 3. Header Right (Timer & Ende)
   .header-right {
     display: flex;
     align-items: center;
@@ -257,34 +295,36 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
     .timer-box {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 9px;
+      min-height: 46px;
       background: $accent-soft;
-      padding: 4px 10px;
-      border-radius: 4px;
+      padding: 6px 13px;
+      border-radius: 8px;
       border: 1px solid $accent-border;
 
       .timer-icon {
         color: $accent;
-        font-size: 17px;
-        width: 17px;
-        height: 17px;
+        font-size: 19px;
+        width: 19px;
+        height: 19px;
       }
 
       .timer-details {
         display: flex;
         flex-direction: column;
+        gap: 1px;
         line-height: 1.05;
 
         .timer-label {
-          font-size: 0.75rem;
+          font-size: 0.68rem;
           font-weight: 700;
           color: $text-muted;
           text-transform: uppercase;
-          letter-spacing: 0.04em;
+          letter-spacing: 0.05em;
         }
 
         .timer-value {
-          font-size: 0.92rem;
+          font-size: 1.04rem;
           font-weight: 800;
           color: $accent;
           font-variant-numeric: tabular-nums;
@@ -292,17 +332,19 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
       }
     }
 
-    button.btn-end-call {
+    .btn-end-call {
+      position: relative;
       appearance: none;
       -webkit-appearance: none;
-      background-color: #c92a2a !important;
-      border: 1px solid oklch(0.4764 0.1718 26.76) !important;
-      color: #ffffff !important;
+      background-color: #c92a2a;
+      border: 1px solid oklch(0.4764 0.1718 26.76);
+      color: #ffffff;
+      font-family: inherit;
       font-weight: 700;
-      font-size: 0.82rem;
-      border-radius: 4px;
-      padding: 6px 14px;
-      height: 34px;
+      font-size: 0.88rem;
+      border-radius: 7px;
+      padding: 0 18px;
+      height: 42px;
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -311,21 +353,26 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
       transition: background-color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out;
 
       mat-icon {
-        font-size: 16px;
-        width: 16px;
-        height: 16px;
-        line-height: 16px;
+        font-size: 17px;
+        width: 17px;
+        height: 17px;
+        line-height: 17px;
       }
 
       &:hover {
-        background-color: #b02323 !important;
-        border-color: oklch(0.4187 0.1485 26.50) !important;
+        background-color: #b02323;
+        border-color: oklch(0.4187 0.1485 26.50);
         box-shadow: 0 1px 3px rgba(16, 24, 40, 0.15);
       }
 
       &:active {
-        background-color: #9b1e1e !important;
+        background-color: #9b1e1e;
         box-shadow: none;
+      }
+
+      &:focus-visible {
+        outline: 2px solid $danger-hover;
+        outline-offset: 2px;
       }
     }
   }
@@ -1220,6 +1267,28 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
   .workspace-column {
     flex: 1 0 auto;
     min-height: 420px;
+  }
+}
+
+@media (max-width: 1280px) {
+  .page-header-bar {
+    padding: 8px 14px;
+    gap: 10px;
+  }
+}
+
+@media (max-width: 1040px) {
+  .page-header-bar {
+    flex-wrap: wrap;
+    min-height: auto;
+    padding: 10px 14px;
+    gap: 8px 12px;
+  }
+
+  .header-location-center {
+    order: 3;
+    flex: 1 1 100%;
+    justify-content: flex-start;
   }
 }
 
