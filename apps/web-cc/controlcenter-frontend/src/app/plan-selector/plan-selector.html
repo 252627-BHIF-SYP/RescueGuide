@@ -45,24 +45,42 @@
       >
         <span [style.width.%]="progressPercent"></span>
       </div>
-      @if (flow.currentStep(); as current) {
-        <div class="progress-current">
-          <div class="progress-current-copy">
+      <div class="progress-current">
+        <div class="progress-current-copy">
+          @if (flow.currentStep(); as current) {
             <span>Ersthelfer arbeitet gerade an:</span>
             <strong>{{ current.name }}</strong>
-          </div>
+          } @else {
+            <span>Alle übergebenen Schritte wurden abgeschlossen.</span>
+          }
+        </div>
+        <div class="remote-nav-controls" role="group" aria-label="Maßnahmen am Handy steuern">
           <button
             type="button"
-            class="btn-advance-instruction"
+            class="btn-nav-instruction prev"
+            [disabled]="!canGoPreviousInstruction"
+            (click)="previousMobileInstruction()"
+            [matTooltip]="
+              flow.canGoPrevious()
+                ? 'Zum vorherigen Schritt am Handy zurückgehen'
+                : 'Kein vorheriger Schritt vorhanden'
+            "
+          >
+            <mat-icon aria-hidden="true">skip_previous</mat-icon>
+            <span>Zurück</span>
+          </button>
+          <button
+            type="button"
+            class="btn-nav-instruction next btn-advance-instruction"
             [disabled]="!canAdvanceInstruction"
             (click)="advanceMobileInstruction()"
             matTooltip="Nächsten Schritt am Handy anzeigen"
           >
-            <mat-icon>skip_next</mat-icon>
-            <span>Am Handy weiter</span>
+            <mat-icon aria-hidden="true">skip_next</mat-icon>
+            <span>Weiter</span>
           </button>
         </div>
-      }
+      </div>
     </section>
   }
 
@@ -78,9 +96,14 @@
             <mat-icon class="col-icon">menu_book</mat-icon>
             <h3>Katalog</h3>
           </div>
-          <span class="catalog-stats"
-            >{{ filteredPlans.length }} Pläne &bull; {{ filteredMeasures.length }} Maßnahmen</span
-          >
+          <span class="catalog-stats">
+            @if (!isSearching && (hiddenPlansCount > 0 || hiddenMeasuresCount > 0)) {
+              Wichtigste ({{ filteredPlans.length }}/{{ allPlans.length }} Pläne &bull;
+              {{ filteredMeasures.length }}/{{ allMeasures.length }} Maßnahmen)
+            } @else {
+              {{ filteredPlans.length }} Pläne &bull; {{ filteredMeasures.length }} Maßnahmen
+            }
+          </span>
         </div>
 
         <!-- Search Input (sucht nach Name, Beschreibung & Tags) -->
@@ -268,6 +291,16 @@
           </div>
         }
 
+        @if (!isSearching && hiddenCatalogCount > 0) {
+          <div class="catalog-featured-hint">
+            <mat-icon aria-hidden="true">manage_search</mat-icon>
+            <span>Weitere {{ hiddenCatalogCount }} Einträge über die Suche (/) verfügbar</span>
+            <button type="button" class="btn-focus-search" (click)="focusSearch()">
+              Suchen
+            </button>
+          </div>
+        }
+
         <!-- Empty Filter State -->
         @if (filteredPlans.length === 0 && filteredMeasures.length === 0) {
           <div class="catalog-empty-state">
@@ -309,18 +342,31 @@
         </div>
       </div>
 
-      <div class="queue-body">
+      <div #queueBody class="queue-body">
         <!-- ── VERLAUF: erledigte, eingefrorene Schritte ─────────────── -->
         @if (flow.completedSteps().length > 0) {
-          <div class="flow-section-label">
-            <mat-icon>lock</mat-icon>
+          <div class="flow-section-label history-sticky">
+            <mat-icon aria-hidden="true">lock</mat-icon>
             <span>Verlauf – erledigt</span>
+            @if (flow.completedSteps().length > 1) {
+              <button
+                type="button"
+                class="btn-scroll-history"
+                (click)="scrollHistoryToTop()"
+                matTooltip="Alle früheren erledigten Schritte anzeigen"
+              >
+                <mat-icon aria-hidden="true">north</mat-icon>
+                <span>{{ flow.completedSteps().length - 1 }} ältere</span>
+              </button>
+            }
             <span class="flow-section-count">{{ flow.completedSteps().length }}</span>
           </div>
           <div class="queue-items-container history-list">
             @for (step of flow.completedSteps(); track step.uid; let i = $index) {
               <div
                 class="queue-item-row frozen"
+                [class.last-completed]="i === flow.completedSteps().length - 1"
+                [attr.data-last-completed]="i === flow.completedSteps().length - 1 ? 'true' : null"
                 matTooltip="Vom Ersthelfer erledigt – kann nicht mehr verändert werden"
               >
                 <div class="frozen-icon">
@@ -344,117 +390,162 @@
           </div>
         }
 
-        <!-- ── WARTESCHLANGE: offene Schritte (live umsortierbar) ────── -->
-        @if (flow.completedSteps().length > 0 || flow.pendingSteps().length > 0) {
-          <div class="flow-section-label pending">
-            <mat-icon>{{ flow.canReachMobile ? 'sync' : 'sync_disabled' }}</mat-icon>
-            <span>Warteschlange – offen</span>
-            <span class="flow-section-count">{{ flow.pendingSteps().length }}</span>
-          </div>
-        }
-
-        <div
-          class="queue-drop-area"
-          cdkDropList
-          id="queueDropList"
-          [cdkDropListData]="flow.pendingSteps()"
-          [cdkDropListConnectedTo]="['catalogDropList']"
-          (cdkDropListDropped)="onQueueDrop($event)"
-        >
-          @if (flow.pendingSteps().length === 0) {
-            <div class="queue-empty-dropzone" [class.compact]="flow.completedSteps().length > 0">
-              <div class="dropzone-bubble">
-                <mat-icon>playlist_play</mat-icon>
-              </div>
-              <h4>
-                {{
-                  flow.completedSteps().length > 0
-                    ? 'Keine offenen Schritte'
-                    : 'Noch keine Maßnahmen übergeben'
-                }}
-              </h4>
-              <p>
-                Klicken Sie im Katalog auf <strong>+</strong> oder ziehen Sie Pläne und Maßnahmen
-                hierher – sie erscheinen <strong>sofort</strong> beim Ersthelfer.
-              </p>
-            </div>
-          } @else {
-            <div class="queue-items-container">
-              @for (step of flow.pendingSteps(); track step.uid; let i = $index) {
-                @if (isPlanGroupStart(i)) {
-                  <div class="plan-group-label">
-                    <mat-icon>playlist_play</mat-icon>
-                    <span>{{ step.planName }}</span>
-                    <button
-                      type="button"
-                      class="btn-remove-group"
-                      (click)="removePlanGroup(step, $event)"
-                      matTooltip="Alle offenen Schritte dieses Plans entfernen"
-                    >
-                      <mat-icon>close</mat-icon>
-                    </button>
-                  </div>
-                }
-                <div
-                  class="queue-item-row"
-                  [class.current]="isCurrent(step)"
-                  [class.in-plan]="!!step.planInstanceId"
-                  cdkDrag
-                  [cdkDragData]="step"
-                >
-                  <div class="drag-handle" cdkDragHandle matTooltip="Ziehen zum Verschieben">
-                    <mat-icon>drag_indicator</mat-icon>
-                  </div>
-
-                  <div class="queue-pos-badge">
-                    <span>{{ flow.completedSteps().length + i + 1 }}.</span>
-                  </div>
-
-                  @if (isCurrent(step)) {
-                    <span class="current-badge">
-                      <span class="live-dot"></span>
-                      Aktuell
-                    </span>
-                  } @else {
-                    <div
-                      class="queue-type-badge"
-                      [class.plan]="!!step.planInstanceId"
-                      [class.measure]="!step.planInstanceId"
-                    >
-                      <mat-icon>{{ step.planInstanceId ? 'playlist_play' : 'healing' }}</mat-icon>
-                      <span>{{ step.planInstanceId ? 'Plan' : 'Maßnahme' }}</span>
-                    </div>
-                  }
-
-                  <div class="queue-item-info">
-                    <span class="queue-item-title">{{ step.name }}</span>
-                  </div>
-
-                  <div class="queue-item-actions">
-                    <button
-                      type="button"
-                      class="row-action-btn preview"
-                      (click)="previewMeasure(step.measure, $event)"
-                      matTooltip="Vorschau der Maßnahme"
-                      aria-label="Vorschau"
-                    >
-                      <mat-icon>visibility</mat-icon>
-                    </button>
-
-                    <button
-                      type="button"
-                      class="btn-remove-queue"
-                      (click)="removeFromQueue(step, $event)"
-                      matTooltip="Beim Ersthelfer entfernen"
-                      aria-label="Beim Ersthelfer entfernen"
-                    >
-                      <mat-icon>close</mat-icon>
-                    </button>
-                  </div>
-                </div>
-              }
+        <div class="queue-pending-region" [class.has-scrolled-history]="flow.completedSteps().length > 1">
+          <!-- ── WARTESCHLANGE: offene Schritte (live umsortierbar) ────── -->
+          @if (flow.completedSteps().length > 0 || flow.pendingSteps().length > 0) {
+            <div class="flow-section-label pending">
+              <mat-icon>{{ flow.canReachMobile ? 'sync' : 'sync_disabled' }}</mat-icon>
+              <span>Warteschlange – offen</span>
+              <span class="flow-section-count">{{ flow.pendingSteps().length }}</span>
             </div>
           }
+
+          <div
+            class="queue-drop-area"
+            cdkDropList
+            id="queueDropList"
+            [cdkDropListData]="flow.pendingSteps()"
+            [cdkDropListConnectedTo]="['catalogDropList']"
+            (cdkDropListDropped)="onQueueDrop($event)"
+          >
+            @if (flow.pendingSteps().length === 0) {
+              <div class="queue-empty-dropzone" [class.compact]="flow.completedSteps().length > 0">
+                <div class="dropzone-bubble">
+                  <mat-icon>playlist_play</mat-icon>
+                </div>
+                <h4>
+                  {{
+                    flow.completedSteps().length > 0
+                      ? 'Keine offenen Schritte'
+                      : 'Noch keine Maßnahmen übergeben'
+                  }}
+                </h4>
+                <p>
+                  Klicken Sie im Katalog auf <strong>+</strong> oder ziehen Sie Pläne und Maßnahmen
+                  hierher – sie erscheinen <strong>sofort</strong> beim Ersthelfer.
+                </p>
+              </div>
+            } @else {
+              <div class="queue-items-container">
+                @for (step of flow.pendingSteps(); track step.uid; let i = $index) {
+                  @if (isPlanGroupStart(i)) {
+                    <div class="plan-group-label">
+                      <mat-icon>playlist_play</mat-icon>
+                      <span>{{ step.planName }}</span>
+                      <button
+                        type="button"
+                        class="btn-remove-group"
+                        (click)="removePlanGroup(step, $event)"
+                        matTooltip="Alle offenen Schritte dieses Plans entfernen"
+                      >
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    </div>
+                  }
+                  <div
+                    class="queue-item-row"
+                    [class.current]="isCurrent(step)"
+                    [class.expanded]="isStepExpanded(step)"
+                    [class.in-plan]="!!step.planInstanceId"
+                    cdkDrag
+                    [cdkDragData]="step"
+                  >
+                    <div class="queue-item-main">
+                      <div class="drag-handle" cdkDragHandle matTooltip="Ziehen zum Verschieben">
+                        <mat-icon>drag_indicator</mat-icon>
+                      </div>
+
+                      <div class="queue-pos-badge">
+                        <span>{{ flow.completedSteps().length + i + 1 }}.</span>
+                      </div>
+
+                      @if (isCurrent(step)) {
+                        <span class="current-badge">
+                          <span class="live-dot"></span>
+                          Aktuell
+                        </span>
+                      } @else {
+                        <div
+                          class="queue-type-badge"
+                          [class.plan]="!!step.planInstanceId"
+                          [class.measure]="!step.planInstanceId"
+                        >
+                          <mat-icon>{{ step.planInstanceId ? 'playlist_play' : 'healing' }}</mat-icon>
+                          <span>{{ step.planInstanceId ? 'Plan' : 'Maßnahme' }}</span>
+                        </div>
+                      }
+
+                      <div class="queue-item-info">
+                        <span class="queue-item-title">{{ step.name }}</span>
+                      </div>
+
+                      <div class="queue-item-actions">
+                        @if (isCurrent(step)) {
+                          <button
+                            type="button"
+                            class="row-action-btn toggle-expand"
+                            (click)="toggleActiveStepExpanded(step, $event)"
+                            [attr.aria-expanded]="isStepExpanded(step)"
+                            [matTooltip]="isStepExpanded(step) ? 'Details zuklappen' : 'Details aufklappen'"
+                            aria-label="Details ein- oder ausklappen"
+                          >
+                            <mat-icon aria-hidden="true">{{
+                              isStepExpanded(step) ? 'expand_less' : 'expand_more'
+                            }}</mat-icon>
+                          </button>
+                        }
+
+                        <button
+                          type="button"
+                          class="row-action-btn preview"
+                          (click)="previewMeasure(step.measure, $event)"
+                          matTooltip="Vorschau der Maßnahme"
+                          aria-label="Vorschau"
+                        >
+                          <mat-icon>visibility</mat-icon>
+                        </button>
+
+                        <button
+                          type="button"
+                          class="btn-remove-queue"
+                          (click)="removeFromQueue(step, $event)"
+                          matTooltip="Beim Ersthelfer entfernen"
+                          aria-label="Beim Ersthelfer entfernen"
+                        >
+                          <mat-icon>close</mat-icon>
+                        </button>
+                      </div>
+                    </div>
+
+                    @if (isStepExpanded(step)) {
+                      <div class="queue-item-details animate-fade-in">
+                        <div class="active-step-banner">
+                          <mat-icon aria-hidden="true">smartphone</mat-icon>
+                          <span>Ansicht beim Ersthelfer</span>
+                          @if (step.planName) {
+                            <span class="active-step-plan">{{ step.planName }}</span>
+                          }
+                        </div>
+                        @if (step.description) {
+                          <div class="active-step-description">{{ step.description }}</div>
+                        } @else {
+                          <div class="active-step-description empty">Keine Detailanweisung hinterlegt.</div>
+                        }
+                        @if (hasVisibleImage(step)) {
+                          <img
+                            class="active-step-image"
+                            [src]="step.imageUrl"
+                            [alt]="step.name"
+                            (error)="onStepImageError(step.uid)"
+                          />
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
         </div>
       </div>
 

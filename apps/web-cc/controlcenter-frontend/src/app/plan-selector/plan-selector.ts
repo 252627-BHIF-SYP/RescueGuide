@@ -1,4 +1,16 @@
-import { Component, OnInit, OnDestroy, inject, HostListener, ViewChild, ElementRef } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  OnDestroy,
+  AfterViewInit,
+  inject,
+  HostListener,
+  ViewChild,
+  ElementRef,
+  effect,
+  signal,
+  ChangeDetectorRef,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
@@ -17,6 +29,24 @@ import { openDialogFromTrigger } from '../utils/dialog-origin.util';
 
 export type FilterCategory = 'all' | 'plans' | 'measures';
 
+const TOP_PLANS_LIMIT = 4;
+const TOP_MEASURES_LIMIT = 5;
+
+const FEATURED_PLAN_PATTERNS: readonly RegExp[] = [
+  /reanimation/i,
+  /bewusstlos/i,
+  /blutung/i,
+  /ersticken/i,
+];
+
+const FEATURED_MEASURE_PATTERNS: readonly RegExp[] = [
+  /herzdruckmassage/i,
+  /stabile\s+seitenlage/i,
+  /defibrillator|\baed\b/i,
+  /blutung.*druck|wunde.*abdr/i,
+  /druckverband/i,
+];
+
 @Component({
   selector: 'app-plan-selector',
   standalone: true,
@@ -33,8 +63,9 @@ export type FilterCategory = 'all' | 'plans' | 'measures';
   templateUrl: './plan-selector.html',
   styleUrl: './plan-selector.scss',
 })
-export class PlanSelector implements OnInit, OnDestroy {
+export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('catalogSearchInput') catalogSearchInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('queueBody') queueBody?: ElementRef<HTMLElement>;
 
   // Persisted UI state across component lifecycles / tab switching
   private static savedSearchTerm = '';
@@ -43,10 +74,15 @@ export class PlanSelector implements OnInit, OnDestroy {
   private service = inject(InstructionMenuService);
   private dialog = inject(MatDialog);
   private signaling = inject(SignalingService);
+  private cdr = inject(ChangeDetectorRef);
   readonly flow = inject(InstructionFlowService);
   private subscriptions = new Subscription();
-  private dispatchTimer: any = null;
-  private advanceTimer: any = null;
+  private dispatchTimer: ReturnType<typeof setTimeout> | null = null;
+  private navigationTimer: ReturnType<typeof setTimeout> | null = null;
+  private scrollRafId: number | null = null;
+  private viewReady = false;
+  private lastActiveUid: string | null = null;
+  private readonly failedImageUids = new Set<string>();
 
   // Catalog Data from service
   allPlans: Plan[] = [];
@@ -59,11 +95,39 @@ export class PlanSelector implements OnInit, OnDestroy {
   // UI state
   searchTerm = PlanSelector.savedSearchTerm;
   filterCategory: FilterCategory = PlanSelector.savedFilterCategory;
+  readonly manuallyCollapsedUid = signal<string | null>(null);
 
   // Feedback banner
   dispatchNotice: string | null = null;
   dispatchError = false;
-  advancePending = false;
+  navigationPending = false;
+
+  constructor() {
+    effect(() => {
+      const completedCount = this.flow.completedSteps().length;
+      const activeUid = this.flow.currentStep()?.uid ?? null;
+      const mobileUid = this.flow.currentUid();
+      void mobileUid;
+
+      if (activeUid !== this.lastActiveUid) {
+        this.lastActiveUid = activeUid;
+        this.manuallyCollapsedUid.set(null);
+      }
+
+      if (this.navigationPending) {
+        this.navigationPending = false;
+        if (this.navigationTimer) {
+          clearTimeout(this.navigationTimer);
+          this.navigationTimer = null;
+        }
+      }
+
+      if (this.viewReady) {
+        void completedCount;
+        this.scheduleHistoryScroll();
+      }
+    });
+  }
 
   ngOnInit(): void {
     this.service.fetchInitialData();
@@ -84,10 +148,18 @@ export class PlanSelector implements OnInit, OnDestroy {
     );
   }
 
+  ngAfterViewInit(): void {
+    this.viewReady = true;
+    this.scheduleHistoryScroll('auto');
+  }
+
   ngOnDestroy(): void {
     this.subscriptions.unsubscribe();
     if (this.dispatchTimer) clearTimeout(this.dispatchTimer);
-    if (this.advanceTimer) clearTimeout(this.advanceTimer);
+    if (this.navigationTimer) clearTimeout(this.navigationTimer);
+    if (this.scrollRafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.scrollRafId);
+    }
   }
 
   // ── Keyboard shortcuts ──────────────────────────────────────────────
@@ -125,8 +197,13 @@ export class PlanSelector implements OnInit, OnDestroy {
     const term = this.searchTerm.toLowerCase().trim();
 
     if (!term) {
-      this.filteredPlans = [...this.allPlans];
-      this.filteredMeasures = [...this.allMeasures];
+      this.filteredPlans = this.selectFeatured(this.allPlans, FEATURED_PLAN_PATTERNS, TOP_PLANS_LIMIT);
+      this.filteredMeasures = this.selectFeatured(
+        this.allMeasures,
+        FEATURED_MEASURE_PATTERNS,
+        TOP_MEASURES_LIMIT,
+      );
+      this.cdr.markForCheck();
       return;
     }
 
@@ -147,11 +224,68 @@ export class PlanSelector implements OnInit, OnDestroy {
         m.description?.toLowerCase().includes(term) ||
         m.tags?.some((t) => t.toLowerCase().includes(term)),
     );
+    this.cdr.markForCheck();
+  }
+
+  private selectFeatured<T extends { name: string }>(
+    items: T[],
+    patterns: readonly RegExp[],
+    limit: number,
+  ): T[] {
+    if (items.length <= limit) return [...items];
+
+    const selected: T[] = [];
+    const selectedSet = new Set<T>();
+
+    for (const pattern of patterns) {
+      if (selected.length >= limit) break;
+      const match = items.find((item) => !selectedSet.has(item) && pattern.test(item.name));
+      if (match) {
+        selected.push(match);
+        selectedSet.add(match);
+      }
+    }
+
+    for (const item of items) {
+      if (selected.length >= limit) break;
+      if (!selectedSet.has(item)) {
+        selected.push(item);
+        selectedSet.add(item);
+      }
+    }
+
+    return selected;
+  }
+
+  get isSearching(): boolean {
+    return this.searchTerm.trim().length > 0;
+  }
+
+  get hiddenPlansCount(): number {
+    return this.isSearching ? 0 : Math.max(0, this.allPlans.length - this.filteredPlans.length);
+  }
+
+  get hiddenMeasuresCount(): number {
+    return this.isSearching ? 0 : Math.max(0, this.allMeasures.length - this.filteredMeasures.length);
+  }
+
+  get hiddenCatalogCount(): number {
+    if (this.filterCategory === 'plans') return this.hiddenPlansCount;
+    if (this.filterCategory === 'measures') return this.hiddenMeasuresCount;
+    return this.hiddenPlansCount + this.hiddenMeasuresCount;
+  }
+
+  focusSearch(): void {
+    const inputEl = this.catalogSearchInput?.nativeElement;
+    if (!inputEl) return;
+    inputEl.focus();
+    inputEl.select();
   }
 
   setFilterCategory(cat: FilterCategory): void {
     this.filterCategory = cat;
     this.syncSavedState();
+    this.cdr.markForCheck();
   }
 
   clearSearch(): void {
@@ -219,6 +353,24 @@ export class PlanSelector implements OnInit, OnDestroy {
     return this.flow.currentStep()?.uid === step.uid;
   }
 
+  isStepExpanded(step: FlowStep): boolean {
+    return this.isCurrent(step) && this.manuallyCollapsedUid() !== step.uid;
+  }
+
+  toggleActiveStepExpanded(step: FlowStep, event?: Event): void {
+    event?.stopPropagation();
+    if (!this.isCurrent(step)) return;
+    this.manuallyCollapsedUid.set(this.manuallyCollapsedUid() === step.uid ? null : step.uid);
+  }
+
+  hasVisibleImage(step: FlowStep): boolean {
+    return !!step.imageUrl && !this.failedImageUids.has(step.uid);
+  }
+
+  onStepImageError(uid: string): void {
+    this.failedImageUids.add(uid);
+  }
+
   /** Ob ein Schritt die erste Zeile seiner Plan-Gruppe in der offenen Liste ist */
   isPlanGroupStart(index: number): boolean {
     const list = this.flow.pendingSteps();
@@ -281,17 +433,83 @@ export class PlanSelector implements OnInit, OnDestroy {
     );
   }
 
-  // ── Fernsteuerung ───────────────────────────────────────────────────
+  // ── Fernsteuerung (#161) ────────────────────────────────────────────
+  get canGoPreviousInstruction(): boolean {
+    return this.flow.canReachMobile && this.flow.canGoPrevious() && !this.navigationPending;
+  }
+
   get canAdvanceInstruction(): boolean {
-    return this.flow.canReachMobile && !!this.flow.currentStep() && !this.advancePending;
+    return this.flow.canReachMobile && !!this.flow.currentStep() && !this.navigationPending;
+  }
+
+  previousMobileInstruction(): void {
+    if (!this.canGoPreviousInstruction) return;
+    this.startNavigationPending();
+    this.flow.requestPrevious();
   }
 
   advanceMobileInstruction(): void {
     if (!this.canAdvanceInstruction) return;
-    this.advancePending = true;
+    this.startNavigationPending();
     this.flow.requestAdvance();
-    if (this.advanceTimer) clearTimeout(this.advanceTimer);
-    this.advanceTimer = setTimeout(() => (this.advancePending = false), 1500);
+  }
+
+  private startNavigationPending(): void {
+    this.navigationPending = true;
+    if (this.navigationTimer) clearTimeout(this.navigationTimer);
+    this.navigationTimer = setTimeout(() => {
+      this.navigationPending = false;
+      this.navigationTimer = null;
+    }, 1500);
+  }
+
+  // ── Verlauf-Scrollpositionierung (#162) ─────────────────────────────
+  scheduleHistoryScroll(forceBehavior?: ScrollBehavior): void {
+    if (typeof requestAnimationFrame !== 'function') {
+      this.alignHistoryScroll(forceBehavior);
+      return;
+    }
+    if (this.scrollRafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.scrollRafId);
+    }
+    this.scrollRafId = requestAnimationFrame(() => {
+      this.scrollRafId = null;
+      this.alignHistoryScroll(forceBehavior);
+    });
+  }
+
+  alignHistoryScroll(forceBehavior?: ScrollBehavior): void {
+    const body = this.queueBody?.nativeElement;
+    if (!body) return;
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const behavior: ScrollBehavior = forceBehavior ?? (reducedMotion ? 'auto' : 'smooth');
+
+    if (this.flow.completedSteps().length <= 1) {
+      body.scrollTo({ top: 0, behavior });
+      return;
+    }
+
+    const lastCompleted = body.querySelector<HTMLElement>('[data-last-completed="true"]');
+    if (!lastCompleted) return;
+
+    const stickyHeader = body.querySelector<HTMLElement>('.history-sticky');
+    const stickyOffset = stickyHeader ? stickyHeader.offsetHeight + 6 : 10;
+    const bodyRect = body.getBoundingClientRect();
+    const itemRect = lastCompleted.getBoundingClientRect();
+    const targetTop = Math.max(0, body.scrollTop + (itemRect.top - bodyRect.top) - stickyOffset);
+    body.scrollTo({ top: targetTop, behavior });
+  }
+
+  scrollHistoryToTop(): void {
+    const body = this.queueBody?.nativeElement;
+    if (!body) return;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    body.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
   }
 
   dismissNotice(): void {
