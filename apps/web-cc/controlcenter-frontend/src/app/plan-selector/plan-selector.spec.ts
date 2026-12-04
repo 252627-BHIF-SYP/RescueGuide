@@ -475,6 +475,9 @@ describe('PlanSelector', () => {
     const lastRect = lastCompletedEl.getBoundingClientRect();
 
     expect(Math.abs(stickyRect.top - bodyRect.top)).toBeLessThanOrEqual(1);
+    const stickyStyle = getComputedStyle(stickyEl);
+    expect(parseFloat(stickyStyle.paddingLeft)).toBeGreaterThanOrEqual(12);
+    expect(parseFloat(stickyStyle.paddingBottom)).toBeGreaterThanOrEqual(8);
     expect(lastRect.top).toBeGreaterThanOrEqual(stickyRect.bottom - 1);
     expect(lastRect.top).toBeLessThanOrEqual(stickyRect.bottom + 14);
 
