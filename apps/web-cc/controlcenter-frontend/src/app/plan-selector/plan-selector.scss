@@ -675,7 +675,6 @@ mat-icon {
   }
 }
 
-.btn-shortcuts-toggle,
 .btn-clear-queue,
 .btn-scroll-history,
 .btn-nav-instruction,
@@ -686,55 +685,6 @@ mat-icon {
   display: inline-flex;
   align-items: center;
   cursor: pointer;
-}
-
-.btn-shortcuts-toggle {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  line-height: 1;
-  justify-content: center;
-  border-radius: 999px;
-  border: 1px solid $border;
-  background: #ffffff;
-  color: #334155;
-  font-size: 0.78rem;
-  font-weight: 800;
-
-  &:hover {
-    background: $accent-soft;
-    border-color: $accent-border;
-    color: $accent;
-  }
-}
-
-.shortcuts-popover {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  padding: 7px 10px;
-  border-radius: 6px;
-  background: #f8fafc;
-  border: 1px solid $border;
-  font-size: 0.74rem;
-  color: #334155;
-
-  kbd {
-    font-family: ui-monospace, monospace;
-    font-size: 0.7rem;
-    font-weight: 700;
-    padding: 1px 5px;
-    background: #ffffff;
-    border: 1px solid $border;
-    border-radius: 4px;
-    color: $text;
-  }
-}
-
-.shortcut-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
 }
 
 .sync-status {

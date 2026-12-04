@@ -119,7 +119,6 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   filterCategory: FilterCategory = PlanSelector.savedFilterCategory;
   showAllCatalog = PlanSelector.savedShowAllCatalog;
   activeCatalogIndex = -1;
-  showShortcutsHelp = false;
   readonly manuallyCollapsedUid = signal<string | null>(null);
   readonly isViewingOlderHistory = signal<boolean>(false);
   readonly hasHiddenHistory = signal<boolean>(false);
@@ -324,12 +323,6 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     }
 
     if (event.key === 'Escape') {
-      if (this.showShortcutsHelp) {
-        event.preventDefault();
-        this.showShortcutsHelp = false;
-        this.cdr.markForCheck();
-        return;
-      }
       if (this.searchTerm) {
         event.preventDefault();
         this.clearSearch();
@@ -600,11 +593,6 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   clearSearch(): void {
     this.searchTerm = '';
     this.applyFilter();
-  }
-
-  toggleShortcutsHelp(): void {
-    this.showShortcutsHelp = !this.showShortcutsHelp;
-    this.cdr.markForCheck();
   }
 
   // ── Live-Warteschlange ──────────────────────────────────────────────

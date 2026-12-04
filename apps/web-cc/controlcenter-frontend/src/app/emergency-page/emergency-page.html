@@ -72,8 +72,57 @@
       </div>
     </nav>
 
-    <!-- Header Right: ruhiger einzeiliger Timer & Ende -->
+    <!-- Header Right: Shortcuts, Timer & Ende -->
     <div class="header-right">
+      <div class="header-shortcuts-wrap" (click)="$event.stopPropagation()">
+        <button
+          type="button"
+          class="btn-header-shortcuts"
+          [class.active]="showShortcutsHelp()"
+          [attr.aria-expanded]="showShortcutsHelp()"
+          aria-controls="header-shortcuts-popover"
+          aria-label="Tastaturkürzel anzeigen"
+          title="Tastaturkürzel anzeigen"
+          (click)="toggleShortcutsHelp($event)"
+        >
+          <mat-icon aria-hidden="true">keyboard</mat-icon>
+        </button>
+
+        @if (showShortcutsHelp()) {
+          <div
+            id="header-shortcuts-popover"
+            class="header-shortcuts-popover"
+            role="region"
+            aria-label="Tastaturkürzel"
+          >
+            <div class="shortcuts-group">
+              <div class="shortcuts-group-title">Notruf &amp; Ansicht</div>
+              <div class="shortcut-row"><span>Tab wechseln</span><kbd>Tab</kbd></div>
+              <div class="shortcut-row"><span>Karte umschalten</span><kbd>M</kbd></div>
+              <div class="shortcut-row"><span>Ansicht schließen</span><kbd>Esc</kbd></div>
+            </div>
+            <div class="shortcuts-group">
+              <div class="shortcuts-group-title">Maßnahmen senden</div>
+              <div class="shortcut-row"><span>Suche fokussieren</span><kbd>/</kbd></div>
+              <div class="shortcut-row">
+                <span>Eintrag übergeben</span>
+                <span class="kbd-combo"><kbd>↑</kbd><kbd>↓</kbd> + <kbd>Enter</kbd></span>
+              </div>
+              <div class="shortcut-row">
+                <span>Schritt steuern</span>
+                <span class="kbd-combo"><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>←/→</kbd></span>
+              </div>
+              <div class="shortcut-row">
+                <span>Löschen rückgängig</span>
+                <span class="kbd-combo"><kbd>Strg</kbd>+<kbd>Z</kbd></span>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+
+      <div class="header-right-divider" aria-hidden="true"></div>
+
       <div class="timer-box" title="Einsatzdauer" [attr.aria-label]="'Einsatzdauer: ' + formatTime(durationSeconds())">
         <mat-icon class="timer-icon" aria-hidden="true">schedule</mat-icon>
         <span class="timer-value">{{ formatTime(durationSeconds()) }}</span>

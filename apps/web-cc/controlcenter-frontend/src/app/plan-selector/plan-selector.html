@@ -359,17 +359,6 @@
           </div>
 
           <div class="queue-header-badges">
-            <button
-              type="button"
-              class="btn-shortcuts-toggle"
-              [attr.aria-expanded]="showShortcutsHelp"
-              (click)="toggleShortcutsHelp()"
-              matTooltip="Tastaturkürzel anzeigen"
-              aria-label="Tastaturkürzel anzeigen"
-            >
-              ?
-            </button>
-
             <span
               class="sync-status"
               tabindex="0"
@@ -391,15 +380,6 @@
             </span>
           </div>
         </div>
-
-        @if (showShortcutsHelp) {
-          <div class="shortcuts-popover" role="region" aria-label="Tastaturkürzel">
-            <div class="shortcut-item"><kbd>/</kbd> Suche fokussieren</div>
-            <div class="shortcut-item"><kbd>↑</kbd><kbd>↓</kbd> + <kbd>Enter</kbd> Sofort senden</div>
-            <div class="shortcut-item"><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>←/→</kbd> Schritt steuern</div>
-            <div class="shortcut-item"><kbd>Strg</kbd>+<kbd>Z</kbd> Rückgängig</div>
-          </div>
-        }
 
         @if (!flow.synced() && flow.pendingSteps().length > 0) {
           <div class="unsynced-banner" role="status">
