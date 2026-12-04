@@ -105,17 +105,19 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
     .compact-loc-pill {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
-      min-height: 46px;
+      gap: 8px;
+      height: 44px;
+      min-height: 44px;
+      box-sizing: border-box;
       background: oklch(0.988 0.004 256);
       border: 1px solid oklch(0.2077 0.0398 265.75 / 0.12);
-      border-radius: 9px;
-      padding: 6px 10px;
+      border-radius: 8px;
+      padding: 4px 8px;
       box-shadow: 0 1px 3px rgba(35, 83, 161, 0.04);
       max-width: 560px;
       min-width: 0;
 
-      @media (max-width: 1040px) {
+      @media (max-width: 1180px) {
         max-width: 100%;
       }
 
@@ -176,18 +178,17 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         position: relative;
         appearance: none;
         -webkit-appearance: none;
-        border: 1px solid $border;
-        background: $accent-soft;
-        color: $accent;
-        min-height: 32px;
-        padding: 4px 10px;
-        border-radius: 5px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: $text-muted;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        border-radius: 6px;
         font-family: inherit;
-        font-size: 0.76rem;
-        font-weight: 700;
         display: inline-flex;
         align-items: center;
-        gap: 4px;
+        justify-content: center;
         cursor: pointer;
         transition: var(--rg-transition-ui);
         flex-shrink: 0;
@@ -195,19 +196,19 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         &::after {
           content: '';
           position: absolute;
-          inset: -6px -4px;
+          inset: -6px;
         }
 
         mat-icon {
-          font-size: 14px;
-          width: 14px;
-          height: 14px;
+          font-size: 16px;
+          width: 16px;
+          height: 16px;
         }
 
         &:hover {
-          background: $accent;
-          color: #ffffff;
-          border-color: $accent;
+          background: $accent-soft;
+          color: $accent;
+          border-color: $accent-border;
         }
 
         &:focus-visible {
@@ -216,15 +217,15 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         }
 
         &.copied {
-          background: $success;
-          color: #ffffff;
-          border-color: $success;
+          background: $success-soft;
+          color: #15803d;
+          border-color: var(--rg-success-border);
         }
       }
 
       .loc-pill-divider {
         width: 1px;
-        height: 22px;
+        height: 20px;
         background: $border;
         flex-shrink: 0;
       }
@@ -233,15 +234,15 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         position: relative;
         appearance: none;
         -webkit-appearance: none;
-        border: 1px solid transparent;
-        background: transparent;
+        border: 1px solid $accent-border;
+        background: $accent-soft;
         color: $accent;
         font-family: inherit;
         font-size: 0.8rem;
         font-weight: 700;
-        min-height: 32px;
-        padding: 4px 10px;
-        border-radius: 5px;
+        height: 32px;
+        padding: 0 11px;
+        border-radius: 6px;
         display: inline-flex;
         align-items: center;
         gap: 5px;
@@ -262,8 +263,7 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         }
 
         &:hover {
-          background: $accent-soft;
-          border-color: $accent-border;
+          background: oklch(0.93 0.025 256);
         }
 
         &:focus-visible {
@@ -285,7 +285,7 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
     }
   }
 
-  // 3. Header Right (Timer & Ende)
+  // 3. Header Right (einzeiliger Timer & Ende)
   .header-right {
     display: flex;
     align-items: center;
@@ -293,62 +293,53 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
     flex-shrink: 0;
 
     .timer-box {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 4px 8px;
+      padding: 0 4px;
       color: $text-muted;
 
       .timer-icon {
         color: $text-muted;
-        font-size: 16px;
-        width: 16px;
-        height: 16px;
+        font-size: 17px;
+        width: 17px;
+        height: 17px;
       }
 
-      .timer-details {
-        display: flex;
-        flex-direction: column;
-        gap: 1px;
-        line-height: 1.05;
-
-        .timer-label {
-          font-size: 0.64rem;
-          font-weight: 600;
-          color: $text-muted;
-          opacity: 0.85;
-          text-transform: uppercase;
-          letter-spacing: 0.04em;
-        }
-
-        .timer-value {
-          font-size: 0.92rem;
-          font-weight: 700;
-          color: $text;
-          font-variant-numeric: tabular-nums;
-        }
+      .timer-value {
+        font-size: 0.94rem;
+        font-weight: 700;
+        color: $text;
+        font-variant-numeric: tabular-nums;
       }
+    }
+
+    .header-right-divider {
+      width: 1px;
+      height: 22px;
+      background: $border;
+      flex-shrink: 0;
     }
 
     .btn-end-call {
       position: relative;
       appearance: none;
       -webkit-appearance: none;
-      background-color: #c92a2a;
-      border: 1px solid oklch(0.4764 0.1718 26.76);
+      background-color: $danger;
+      border: 1px solid $danger-hover;
       color: #ffffff;
       font-family: inherit;
       font-weight: 700;
       font-size: 0.88rem;
-      border-radius: 7px;
+      border-radius: 8px;
       padding: 0 18px;
-      height: 42px;
+      height: 44px;
       display: inline-flex;
       align-items: center;
       gap: 6px;
       box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
       cursor: pointer;
-      transition: background-color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out;
+      transition: background-color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out, filter 150ms ease-out;
 
       mat-icon {
         font-size: 17px;
@@ -358,13 +349,12 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
       }
 
       &:hover {
-        background-color: #b02323;
-        border-color: oklch(0.4187 0.1485 26.50);
+        background-color: $danger-hover;
         box-shadow: 0 1px 3px rgba(16, 24, 40, 0.15);
       }
 
       &:active {
-        background-color: #9b1e1e;
+        filter: brightness(0.92);
         box-shadow: none;
       }
 
@@ -461,10 +451,12 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
 .workspace-switcher-capsule {
   display: inline-flex;
   align-items: center;
+  height: 44px;
+  box-sizing: border-box;
   background: oklch(0.948 0.016 256);
   border: 1px solid $accent-border;
-  border-radius: 9px;
-  padding: 4px;
+  border-radius: 8px;
+  padding: 3px;
   gap: 4px;
 }
 
@@ -474,7 +466,8 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
   -webkit-appearance: none;
   border: 1px solid transparent;
   background: transparent;
-  min-height: 38px;
+  height: 36px;
+  min-height: 36px;
   padding: 0 16px;
   border-radius: 6px;
   display: inline-flex;

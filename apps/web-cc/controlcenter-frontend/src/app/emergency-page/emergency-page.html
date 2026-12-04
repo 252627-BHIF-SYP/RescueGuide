@@ -13,8 +13,8 @@
     <!-- Standort & Karte (links neben dem Arbeitsbereich-Umschalter) -->
     <div class="header-location-center">
       <div class="compact-loc-pill">
-        <div class="loc-icon-bubble">
-          <mat-icon>location_on</mat-icon>
+        <div class="loc-icon-bubble" aria-hidden="true">
+          <mat-icon aria-hidden="true">location_on</mat-icon>
         </div>
 
         <div class="loc-content">
@@ -29,25 +29,30 @@
         </div>
 
         @if (latitude() !== null && longitude() !== null) {
-        <button type="button" class="loc-copy-btn" (click)="copyCoordinates()" [class.copied]="copiedCoords()"
-          title="GPS-Koordinaten in Zwischenablage kopieren">
+        <button
+          type="button"
+          class="loc-copy-btn"
+          (click)="copyCoordinates()"
+          [class.copied]="copiedCoords()"
+          [attr.aria-label]="copiedCoords() ? 'GPS-Koordinaten kopiert' : 'GPS-Koordinaten kopieren'"
+          [title]="copiedCoords() ? 'GPS-Koordinaten kopiert' : 'GPS-Koordinaten in Zwischenablage kopieren'"
+        >
           @if (copiedCoords()) {
-          <mat-icon class="rg-icon-swap">check</mat-icon>
+          <mat-icon class="rg-icon-swap" aria-hidden="true">check</mat-icon>
           } @else {
-          <mat-icon class="rg-icon-swap">content_copy</mat-icon>
+          <mat-icon class="rg-icon-swap" aria-hidden="true">content_copy</mat-icon>
           }
-          <span>{{ copiedCoords() ? 'Kopiert' : 'Kopieren' }}</span>
         </button>
         }
 
-        <div class="loc-pill-divider"></div>
+        <div class="loc-pill-divider" aria-hidden="true"></div>
 
         <button #mapToggleBtn type="button" class="loc-map-toggle" [class.active]="showMap()"
           (click)="toggleMap($event)" [disabled]="mapUrl === null" title="Einsatzort-Karte umschalten (Taste M)">
           @if (showMap()) {
-          <mat-icon class="rg-icon-swap">layers_clear</mat-icon>
+          <mat-icon class="rg-icon-swap" aria-hidden="true">layers_clear</mat-icon>
           } @else {
-          <mat-icon class="rg-icon-swap">map</mat-icon>
+          <mat-icon class="rg-icon-swap" aria-hidden="true">map</mat-icon>
           }
           <span>{{ showMap() ? 'Karte schließen' : 'Karte' }}</span>
         </button>
@@ -89,18 +94,21 @@
       </div>
     </nav>
 
-    <!-- Header Right: Timer & Ende -->
+    <!-- Header Right: ruhiger einzeiliger Timer & Ende -->
     <div class="header-right">
-      <div class="timer-box" title="Einsatzdauer">
+      <div
+        class="timer-box"
+        title="Einsatzdauer"
+        [attr.aria-label]="'Einsatzdauer: ' + formatTime(durationSeconds())"
+      >
         <mat-icon class="timer-icon" aria-hidden="true">schedule</mat-icon>
-        <div class="timer-details">
-          <span class="timer-label">Einsatzdauer</span>
-          <span class="timer-value">{{ formatTime(durationSeconds()) }}</span>
-        </div>
+        <span class="timer-value">{{ formatTime(durationSeconds()) }}</span>
       </div>
 
+      <div class="header-right-divider" aria-hidden="true"></div>
+
       <button #endCallBtn type="button" class="btn-end-call" (click)="requestEndCall($event)">
-        <mat-icon aria-hidden="true">close</mat-icon>
+        <mat-icon aria-hidden="true">call_end</mat-icon>
         <span>Ende</span>
       </button>
     </div>
