@@ -10,42 +10,7 @@
       </div>
     </div>
 
-    <!-- Header Mode Switcher: Protokoll / Maßnahmen senden (#158) -->
-    <nav class="header-mode-switcher" aria-label="Arbeitsbereich wechseln">
-      <div class="workspace-switcher-capsule" role="tablist" aria-label="Arbeitsbereich Modus">
-        <button
-          id="tab-checklist"
-          type="button"
-          class="capsule-tab-btn"
-          role="tab"
-          [attr.aria-selected]="activeTab === 'checklist'"
-          aria-controls="tab-panel-checklist"
-          [class.active]="activeTab === 'checklist'"
-          (click)="activeTab = 'checklist'"
-          title="Zwischen Tabs wechseln (Tab)"
-        >
-          <mat-icon class="tab-icon" aria-hidden="true">fact_check</mat-icon>
-          <span class="tab-label">Protokoll</span>
-        </button>
-
-        <button
-          id="tab-plans"
-          type="button"
-          class="capsule-tab-btn"
-          role="tab"
-          [attr.aria-selected]="activeTab === 'plans'"
-          aria-controls="tab-panel-plans"
-          [class.active]="activeTab === 'plans'"
-          (click)="activeTab = 'plans'"
-          title="Zwischen Tabs wechseln (Tab)"
-        >
-          <mat-icon class="tab-icon" aria-hidden="true">send</mat-icon>
-          <span class="tab-label">Maßnahmen senden</span>
-        </button>
-      </div>
-    </nav>
-
-    <!-- Center: Prominent Location & Coordinates Bar -->
+    <!-- Standort & Karte (links neben dem Arbeitsbereich-Umschalter) -->
     <div class="header-location-center">
       <div class="compact-loc-pill">
         <div class="loc-icon-bubble">
@@ -89,10 +54,45 @@
       </div>
     </div>
 
+    <!-- Header Mode Switcher: direkt über dem Arbeitsbereich (#158) -->
+    <nav class="header-mode-switcher" aria-label="Arbeitsbereich wechseln">
+      <div class="workspace-switcher-capsule" role="tablist" aria-label="Arbeitsbereich Modus">
+        <button
+          id="tab-checklist"
+          type="button"
+          class="capsule-tab-btn"
+          role="tab"
+          [attr.aria-selected]="activeTab === 'checklist'"
+          aria-controls="tab-panel-checklist"
+          [class.active]="activeTab === 'checklist'"
+          (click)="activeTab = 'checklist'"
+          title="Zwischen Tabs wechseln (Tab)"
+        >
+          <mat-icon class="tab-icon" aria-hidden="true">fact_check</mat-icon>
+          <span class="tab-label">Protokoll</span>
+        </button>
+
+        <button
+          id="tab-plans"
+          type="button"
+          class="capsule-tab-btn"
+          role="tab"
+          [attr.aria-selected]="activeTab === 'plans'"
+          aria-controls="tab-panel-plans"
+          [class.active]="activeTab === 'plans'"
+          (click)="activeTab = 'plans'"
+          title="Zwischen Tabs wechseln (Tab)"
+        >
+          <mat-icon class="tab-icon" aria-hidden="true">send</mat-icon>
+          <span class="tab-label">Maßnahmen senden</span>
+        </button>
+      </div>
+    </nav>
+
     <!-- Header Right: Timer & Ende -->
     <div class="header-right">
-      <div class="timer-box">
-        <mat-icon class="timer-icon">schedule</mat-icon>
+      <div class="timer-box" title="Einsatzdauer">
+        <mat-icon class="timer-icon" aria-hidden="true">schedule</mat-icon>
         <div class="timer-details">
           <span class="timer-label">Einsatzdauer</span>
           <span class="timer-value">{{ formatTime(durationSeconds()) }}</span>

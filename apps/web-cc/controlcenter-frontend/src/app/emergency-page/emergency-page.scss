@@ -94,13 +94,13 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
     }
   }
 
-  // 2. Header Center (Standort & Karte)
+  // 2. Standort & Karte
   .header-location-center {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     min-width: 0;
-    flex: 1;
+    flex: 0 1 auto;
 
     .compact-loc-pill {
       display: inline-flex;
@@ -295,18 +295,15 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
     .timer-box {
       display: flex;
       align-items: center;
-      gap: 9px;
-      min-height: 46px;
-      background: $accent-soft;
-      padding: 6px 13px;
-      border-radius: 8px;
-      border: 1px solid $accent-border;
+      gap: 6px;
+      padding: 4px 8px;
+      color: $text-muted;
 
       .timer-icon {
-        color: $accent;
-        font-size: 19px;
-        width: 19px;
-        height: 19px;
+        color: $text-muted;
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
       }
 
       .timer-details {
@@ -316,17 +313,18 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         line-height: 1.05;
 
         .timer-label {
-          font-size: 0.68rem;
-          font-weight: 700;
+          font-size: 0.64rem;
+          font-weight: 600;
           color: $text-muted;
+          opacity: 0.85;
           text-transform: uppercase;
-          letter-spacing: 0.05em;
+          letter-spacing: 0.04em;
         }
 
         .timer-value {
-          font-size: 1.04rem;
-          font-weight: 800;
-          color: $accent;
+          font-size: 0.92rem;
+          font-weight: 700;
+          color: $text;
           font-variant-numeric: tabular-nums;
         }
       }
@@ -453,9 +451,11 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
 
 // ── Header Mode Navigation Switcher (#158) ────────────────────────────
 .header-mode-switcher {
+  flex: 1;
   display: flex;
   align-items: center;
-  flex-shrink: 0;
+  justify-content: center;
+  min-width: 0;
 }
 
 .workspace-switcher-capsule {
@@ -1292,6 +1292,12 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
 
   .header-location-center {
     order: 3;
+    flex: 1 1 auto;
+    justify-content: flex-start;
+  }
+
+  .header-mode-switcher {
+    order: 4;
     flex: 1 1 100%;
     justify-content: flex-start;
   }
