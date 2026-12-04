@@ -49,6 +49,7 @@ export class EmergencyPage implements OnInit, OnDestroy {
 
   // Karten & Standort-Zustände
   showMap = signal<boolean>(false);
+  showShortcutsHelp = signal<boolean>(false);
   isMapClosing = signal<boolean>(false);
   mapOriginStyle = signal<Record<string, string>>({});
   geocodedAddress = signal<string | null>(null);
@@ -156,6 +157,22 @@ export class EmergencyPage implements OnInit, OnDestroy {
     this.videoCallComponent?.closeVideoPopout();
   }
 
+  toggleShortcutsHelp(event?: Event): void {
+    event?.stopPropagation();
+    this.showShortcutsHelp.update((v) => !v);
+  }
+
+  closeShortcutsHelp(): void {
+    this.showShortcutsHelp.set(false);
+  }
+
+  @HostListener('document:click')
+  onDocumentClick(): void {
+    if (this.showShortcutsHelp()) {
+      this.showShortcutsHelp.set(false);
+    }
+  }
+
   toggleMap(event?: Event) {
     if (this.showMap()) {
       this.closeMap();
@@ -217,6 +234,12 @@ export class EmergencyPage implements OnInit, OnDestroy {
       tag === 'textarea' ||
       tag === 'select' ||
       !!target?.isContentEditable;
+
+    if (this.showShortcutsHelp() && event.key === 'Escape') {
+      event.preventDefault();
+      this.showShortcutsHelp.set(false);
+      return;
+    }
 
     if (this.showEndConfirm()) {
       if (event.key === 'Escape') {

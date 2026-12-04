@@ -1,4 +1,8 @@
 {
+  "scripts": {
+    "start": "node signalingserver.ts",
+    "dev:simulator": "node -e \"const { spawn } = require('child_process'); const child = spawn(process.execPath, ['signalingserver.ts'], { stdio: 'inherit', env: { ...process.env, NODE_ENV: 'development', ENABLE_DEV_SIMULATOR: 'true' } }); child.on('exit', (code) => process.exit(code ?? 0));\""
+  },
   "dependencies": {
     "express": "^5.2.1",
     "socket.io": "^4.8.3",

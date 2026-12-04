@@ -1,9 +1,25 @@
 const express = require("express");
 const http = require("http");
+const path = require("path");
+const fs = require("fs");
 const { Server } = require("socket.io");
 
 const app = express();
 const server = http.createServer(app);
+
+// Nur im lokalen Dev-Modus über `npm run dev:simulator` aktiv (in Production/Standardstart immer aus).
+const isDevSimulatorEnabled =
+    process.env.NODE_ENV !== "production" &&
+    process.env.ENABLE_DEV_SIMULATOR === "true";
+const simulatorHtmlPath = path.join(__dirname, "dev-simulator", "simulator.html");
+
+if (isDevSimulatorEnabled && fs.existsSync(simulatorHtmlPath)) {
+    app.get("/dev/simulator", (_req, res) => {
+        res.setHeader("Cache-Control", "no-store");
+        res.setHeader("X-Robots-Tag", "noindex, nofollow");
+        res.sendFile(simulatorHtmlPath);
+    });
+}
 
 const SERVER_IP = "192.168.6.10";
 const LAPTOP_IP = "192.168.178.73";
@@ -120,6 +136,13 @@ io.on("connection", (socket) => {
         }
     });
 
+    socket.on("instruction-previous", (payload) => {
+        const target = registry.get(payload.to);
+        if (target) {
+            io.to(target).emit("instruction-previous", { from: payload.from });
+        }
+    });
+
     socket.on("call-rejected", (payload) => {
         const target = registry.get(payload.to);
         if (target) io.to(target).emit("call-rejected", { from: payload.from, reason: payload.reason });
@@ -148,9 +171,12 @@ io.on("connection", (socket) => {
     });
 });
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 server.listen(PORT, "0.0.0.0", () => {
     console.log(`Signaling server läuft auf:`);
     console.log(`- Local:   http://localhost:${PORT}`);
     console.log(`- Network: http://${SERVER_IP}:${PORT}`);
+    if (isDevSimulatorEnabled && fs.existsSync(simulatorHtmlPath)) {
+        console.log(`- Dev-Simulator (nur Entwicklung): http://localhost:${PORT}/dev/simulator`);
+    }
 });

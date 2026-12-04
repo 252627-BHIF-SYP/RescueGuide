@@ -1,0 +1,953 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>DEV-ONLY · RescueGuide Ersthelfer-Simulator</title>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --border: #dce3ee;
+      --text: #162033;
+      --muted: #5a6a85;
+      --primary: #2353a1;
+      --primary-soft: #eef4fc;
+      --danger: #d92632;
+      --danger-soft: #fef2f2;
+      --success: #16805d;
+      --success-soft: #ecfdf5;
+      --warn-bg: #fffbeb;
+      --warn-border: #f59e0b;
+      --warn-text: #92400e;
+      --radius: 10px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    .dev-ribbon {
+      background: #111827;
+      color: #fde68a;
+      border-bottom: 3px solid var(--warn-border);
+      padding: 8px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    .dev-title-block {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sim-heading {
+      margin: 0;
+      font-size: 1.32rem;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: -0.01em;
+    }
+
+    .dev-sub {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #fde68a;
+    }
+
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      font-weight: 600;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      border: 1px solid #374151;
+      background: #1f2937;
+      color: #e5e7eb;
+      font-family: var(--mono);
+    }
+
+    .pill.ok { border-color: #10b981; color: #a7f3d0; }
+    .pill.warn { border-color: #f59e0b; color: #fde68a; }
+    .pill.err { border-color: #ef4444; color: #fecaca; }
+
+    .layout {
+      max-width: 1320px;
+      margin: 16px auto;
+      padding: 0 16px 24px;
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 600px) {
+      .row2 { grid-template-columns: 1fr; }
+    }
+
+    .dev-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--warn-border);
+      color: #111827;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      letter-spacing: 0.04em;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+    }
+
+    .stack { display: flex; flex-direction: column; gap: 14px; }
+
+    h2 {
+      margin: 0 0 10px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font: inherit;
+      font-size: 0.86rem;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .row2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .field { margin-bottom: 10px; }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 7px;
+      padding: 8px 13px;
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 38px;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    button.success { background: var(--success); border-color: var(--success); color: #fff; }
+    button.soft { background: var(--primary-soft); border-color: #bfd3f2; color: var(--primary); }
+    button.mobile-primary-cta {
+      min-height: 48px;
+      flex: 1 1 100%;
+      font-size: 0.94rem;
+    }
+
+    .remote-sync-banner {
+      display: none;
+      margin-bottom: 8px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: var(--primary-soft);
+      border: 1px solid #bfd3f2;
+      color: var(--primary);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .remote-sync-banner.visible {
+      display: block;
+    }
+
+    video {
+      width: 100%;
+      max-height: 220px;
+      background: #0f172a;
+      border-radius: 8px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .phone-frame {
+      background: #ffffff;
+      border: 2px solid #cfe0d5;
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .phone-frame .pill.ok {
+      background: var(--success-soft);
+      color: #065f46;
+      border-color: #a7f3d0;
+    }
+
+    .progress-bar {
+      height: 6px;
+      background: #dce7df;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0 12px;
+    }
+
+    .progress-bar > span {
+      display: block;
+      height: 100%;
+      background: var(--success);
+      width: 0%;
+      transition: width 200ms ease-out;
+    }
+
+    .active-step-section {
+      padding: 12px 0 14px;
+      border-top: 1px solid #dce7df;
+      border-bottom: 1px solid #dce7df;
+    }
+
+    .list-heading {
+      margin: 0 0 6px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .active-plan {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--success);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .active-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      margin: 4px 0 8px;
+    }
+
+    .active-desc {
+      white-space: pre-line;
+      font-size: 0.92rem;
+      color: #24302a;
+    }
+
+    .active-img {
+      margin-top: 10px;
+      max-height: 160px;
+      max-width: 100%;
+      display: block;
+      object-fit: contain;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .list li {
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: #fff;
+      font-size: 0.84rem;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      word-break: break-word;
+    }
+
+    .list li.current {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      font-weight: 700;
+    }
+
+    .list li.done {
+      border-style: dashed;
+      background: var(--success-soft);
+      color: #065f46;
+    }
+
+    .log-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      padding: 10px;
+      border-radius: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin: 6px 0 0;
+    }
+  </style>
+</head>
+<body>
+  <header class="dev-ribbon">
+    <div class="dev-title-block">
+      <span class="dev-badge">DEV-ONLY SIMULATOR</span>
+      <h1 class="sim-heading">RescueGuide Ersthelfer-Simulator</h1>
+      <span class="dev-sub">Nur f&uuml;r lokale Entwicklung &bull; In Production automatisch deaktiviert</span>
+    </div>
+    <div class="status-strip">
+      <span id="socketStatus" class="pill warn" aria-live="polite">Socket: verbindet...</span>
+      <span id="callStatus" class="pill" aria-live="polite">Anruf: bereit</span>
+      <span id="callerIdPill" class="pill">ID: -</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Linke Spalte: Verbindung, GPS, Video -->
+    <section class="stack">
+      <div class="card">
+        <h2>Notruf &amp; Standort simulieren</h2>
+        <div class="field">
+          <label for="callerIdInput">Simulierte Mobile-User-ID</label>
+          <input id="callerIdInput" type="text" />
+        </div>
+        <div class="field">
+          <label for="addressInput">Adresse (Alarm / Standort)</label>
+          <input id="addressInput" type="text" value="Brandmairstraße 42, 4642 Sattledt" />
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="latInput">Latitude</label>
+            <input id="latInput" type="number" step="0.00001" value="48.06828" />
+          </div>
+          <div class="field">
+            <label for="lngInput">Longitude</label>
+            <input id="lngInput" type="number" step="0.00001" value="14.06928" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="videoModeSelect">Video-Quelle f&uuml;r Control Center</label>
+          <select id="videoModeSelect">
+            <option value="canvas-portrait">Test-Canvas (Hochformat 9:16)</option>
+            <option value="canvas-landscape">Test-Canvas (Querformat 16:9)</option>
+            <option value="webcam">Eigene Webcam (ohne Audio)</option>
+            <option value="none">Kein Video (Dummy-Offer)</option>
+          </select>
+        </div>
+
+        <div class="btn-row">
+          <button id="startCallBtn" class="primary" type="button">Notruf starten</button>
+          <button id="sendLocationBtn" class="soft" type="button" disabled>Standort senden</button>
+          <button id="endCallBtn" class="danger" type="button" disabled>Auflegen</button>
+        </div>
+        <p class="hint">
+          Im Control Center (<code>http://localhost:4200</code>) klingelt sofort das Alarm-Popup.
+          Nach &bdquo;Annehmen&ldquo; werden Ma&szlig;nahmen live synchronisiert.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>Lokale Vorschau (Ersthelfer-Kamera)</h2>
+        <video id="localVideo" muted autoplay playsinline></video>
+        <p class="hint">
+          Hinweis: F&uuml;r echtes WebRTC-Video im Control Center muss ggf. das Backend (Port 5001) f&uuml;r
+          <code>/api/turn/credentials</code> laufen; GPS &amp; Ma&szlig;nahmen funktionieren auch ohne Backend.
+        </p>
+      </div>
+    </section>
+
+    <!-- Rechte Spalte: Simulierte Mobile Maßnahmenansicht + Event-Log -->
+    <section class="stack">
+      <div class="card phone-frame">
+        <h2>
+          <span>Ersthelfer-Ansicht (Mobile App Simulation)</span>
+          <span id="remainingPill" class="pill">Keine Schritte</span>
+        </h2>
+
+        <div
+          id="progressBar"
+          class="progress-bar"
+          role="progressbar"
+          aria-label="Fortschritt der Maßnahmen"
+          aria-valuenow="0"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        ><span id="progressFill"></span></div>
+
+        <div id="activeStepBox" class="active-step-section" aria-live="polite">
+          <div id="remoteSyncBanner" class="remote-sync-banner" role="status">
+            Von Leitstelle aktualisiert
+          </div>
+          <div id="activePlan" class="active-plan">Warte auf Ma&szlig;nahmen der Leitstelle</div>
+          <h3 id="activeTitle" class="active-title">Noch kein Schritt aktiv</h3>
+          <div id="activeDesc" class="active-desc">
+            Starte links den Notruf, nimm im Control Center an und &uuml;bergib einen Plan oder eine Ma&szlig;nahme.
+          </div>
+          <div id="activeImgWrap"></div>
+
+          <div class="btn-row" style="margin-top: 14px;">
+            <button id="mobileNextBtn" class="success mobile-primary-cta" type="button" disabled>
+              Am Handy: Weiter / Erledigt
+            </button>
+            <button id="mobilePrevBtn" type="button" disabled>
+              Am Handy: Schritt zur&uuml;ck
+            </button>
+            <button id="syncBtn" class="soft" type="button" disabled>
+              Sync anfordern
+            </button>
+          </div>
+        </div>
+
+        <div class="row2" style="margin-top: 14px;">
+          <div>
+            <h3 class="list-heading">Offene Schritte (<span id="pendingCount">0</span>)</h3>
+            <ul id="pendingList" class="list"></ul>
+          </div>
+          <div>
+            <h3 class="list-heading">Erledigt (<span id="completedCount">0</span>)</h3>
+            <ul id="completedList" class="list"></ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>Socket.IO Event-Log</span>
+          <button id="clearLogBtn" type="button" style="min-height: 28px; padding: 3px 8px; font-size: 0.75rem;">
+            Leeren
+          </button>
+        </h2>
+        <div id="logBox" class="log-box" role="log" aria-live="polite"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    (function () {
+      const TARGET_ID = 'controlcenter';
+      const callerInput = document.getElementById('callerIdInput');
+      const addressInput = document.getElementById('addressInput');
+      const latInput = document.getElementById('latInput');
+      const lngInput = document.getElementById('lngInput');
+      const videoModeSelect = document.getElementById('videoModeSelect');
+      const startCallBtn = document.getElementById('startCallBtn');
+      const sendLocationBtn = document.getElementById('sendLocationBtn');
+      const endCallBtn = document.getElementById('endCallBtn');
+      const mobileNextBtn = document.getElementById('mobileNextBtn');
+      const mobilePrevBtn = document.getElementById('mobilePrevBtn');
+      const syncBtn = document.getElementById('syncBtn');
+      const clearLogBtn = document.getElementById('clearLogBtn');
+      const localVideo = document.getElementById('localVideo');
+
+      const socketStatusEl = document.getElementById('socketStatus');
+      const callStatusEl = document.getElementById('callStatus');
+      const callerIdPill = document.getElementById('callerIdPill');
+      const remainingPill = document.getElementById('remainingPill');
+      const progressBar = document.getElementById('progressBar');
+      const progressFill = document.getElementById('progressFill');
+      const activePlanEl = document.getElementById('activePlan');
+      const activeTitleEl = document.getElementById('activeTitle');
+      const activeDescEl = document.getElementById('activeDesc');
+      const activeImgWrapEl = document.getElementById('activeImgWrap');
+      const remoteSyncBanner = document.getElementById('remoteSyncBanner');
+      const pendingListEl = document.getElementById('pendingList');
+      const completedListEl = document.getElementById('completedList');
+      const pendingCountEl = document.getElementById('pendingCount');
+      const completedCountEl = document.getElementById('completedCount');
+      const logBoxEl = document.getElementById('logBox');
+
+      let selfId = 'mobile-sim-' + Math.floor(1000 + Math.random() * 9000);
+      callerInput.value = selfId;
+      callerIdPill.textContent = 'ID: ' + selfId;
+
+      let socket = null;
+      let pc = null;
+      let localStream = null;
+      let canvasTimer = null;
+      let remoteSyncTimer = null;
+      let remoteDescSet = false;
+      let pendingCandidates = [];
+      let callActive = false;
+      let logLines = [];
+
+      let pendingItems = [];
+      let completedItems = [];
+      let completedUids = new Set();
+      let completedHistory = [];
+
+      function log(dir, msg, data) {
+        const ts = new Date().toLocaleTimeString('de-AT');
+        const suffix = data !== undefined ? ' ' + JSON.stringify(data) : '';
+        logLines.unshift(`[${ts}] ${dir} ${msg}${suffix}`);
+        if (logLines.length > 200) logLines.length = 200;
+        logBoxEl.textContent = logLines.join('\n');
+      }
+
+      function showRemoteSyncCue(label) {
+        remoteSyncBanner.textContent = label;
+        remoteSyncBanner.classList.add('visible');
+        if (remoteSyncTimer) clearTimeout(remoteSyncTimer);
+        remoteSyncTimer = setTimeout(() => {
+          remoteSyncBanner.classList.remove('visible');
+          remoteSyncTimer = null;
+        }, 3000);
+      }
+
+      function setCallStatus(label, cls) {
+        callStatusEl.textContent = 'Anruf: ' + label;
+        callStatusEl.className = 'pill ' + (cls || '');
+      }
+
+      function connectSocket() {
+        if (socket) {
+          if (!socket.connected) socket.connect();
+          return;
+        }
+        socket = io({ transports: ['websocket', 'polling'] });
+
+        socket.on('connect', () => {
+          selfId = (callerInput.value || selfId).trim();
+          callerIdPill.textContent = 'ID: ' + selfId;
+          socket.emit('register', selfId);
+          socketStatusEl.textContent = 'Socket: verbunden';
+          socketStatusEl.className = 'pill ok';
+          log('IN', 'connect + register', { selfId });
+        });
+
+        socket.on('disconnect', () => {
+          socketStatusEl.textContent = 'Socket: getrennt';
+          socketStatusEl.className = 'pill err';
+          log('IN', 'disconnect');
+        });
+
+        socket.on('call-accepted', () => {
+          setCallStatus('verbunden', 'ok');
+          syncBtn.disabled = false;
+          log('IN', 'call-accepted -> fordere instruction-sync an');
+          socket.emit('instruction-sync-request', { from: selfId, to: TARGET_ID });
+        });
+
+        socket.on('call-rejected', (data) => {
+          setCallStatus('abgelehnt', 'err');
+          log('IN', 'call-rejected', data);
+          cleanupCall();
+        });
+
+        socket.on('call-end', (data) => {
+          setCallStatus('beendet (Leitstelle)', 'warn');
+          log('IN', 'call-end', data);
+          cleanupCall();
+        });
+
+        socket.on('call-answer', async (data) => {
+          log('IN', 'call-answer (SDP)');
+          if (pc && data && data.sdp) {
+            await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+            remoteDescSet = true;
+            for (const c of pendingCandidates) {
+              await pc.addIceCandidate(new RTCIceCandidate(c));
+            }
+            pendingCandidates = [];
+          }
+        });
+
+        socket.on('ice-candidate', async (data) => {
+          if (!pc || !data || !data.candidate) return;
+          if (remoteDescSet) {
+            try { await pc.addIceCandidate(new RTCIceCandidate(data.candidate)); } catch {}
+          } else {
+            pendingCandidates.push(data.candidate);
+          }
+        });
+
+        socket.on('instruction-queue', (data) => {
+          const items = Array.isArray(data && data.items) ? data.items : [];
+          pendingItems = items.filter((item) => item && item.uid && !completedUids.has(item.uid));
+          log('IN', 'instruction-queue', { count: pendingItems.length });
+          renderInstructions();
+          sendProgress();
+        });
+
+        socket.on('instruction-next', () => {
+          log('IN', 'instruction-next (Remote aus Control Center)');
+          if (completeCurrent()) {
+            showRemoteSyncCue('Von Leitstelle aktualisiert (nächster Schritt)');
+          }
+        });
+
+        socket.on('instruction-previous', () => {
+          log('IN', 'instruction-previous (Remote aus Control Center)');
+          if (goPrevious()) {
+            showRemoteSyncCue('Von Leitstelle aktualisiert (vorheriger Schritt)');
+          }
+        });
+      }
+
+      function createCanvasStream(portrait) {
+        const canvas = document.createElement('canvas');
+        canvas.width = portrait ? 540 : 960;
+        canvas.height = portrait ? 960 : 540;
+        const ctx = canvas.getContext('2d');
+        let frame = 0;
+
+        function draw() {
+          frame++;
+          ctx.fillStyle = '#0f223d';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          const pulse = 36 + Math.sin(frame / 10) * 10;
+          ctx.fillStyle = '#2353a1';
+          ctx.beginPath();
+          ctx.arc(canvas.width / 2, canvas.height / 2, pulse * 2.1, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.font = 'bold 28px system-ui, sans-serif';
+          ctx.fillText('DEV TEST-VIDEO', canvas.width / 2, canvas.height / 2 - 20);
+          ctx.font = '20px monospace';
+          ctx.fillText(portrait ? '9:16 Hochformat' : '16:9 Querformat', canvas.width / 2, canvas.height / 2 + 16);
+          ctx.fillText(new Date().toLocaleTimeString('de-AT') + ' · #' + frame, canvas.width / 2, canvas.height / 2 + 52);
+        }
+
+        draw();
+        canvasTimer = setInterval(draw, 100);
+        return canvas.captureStream(10);
+      }
+
+      async function prepareMedia() {
+        const mode = videoModeSelect.value;
+        if (mode === 'none') return null;
+        if (mode === 'webcam') {
+          return await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+        return createCanvasStream(mode === 'canvas-portrait');
+      }
+
+      async function startCall() {
+        startCallBtn.disabled = true;
+        connectSocket();
+        selfId = (callerInput.value || selfId).trim();
+        callerIdPill.textContent = 'ID: ' + selfId;
+        socket.emit('register', selfId);
+
+        completedItems = [];
+        completedUids = new Set();
+        completedHistory = [];
+        pendingItems = [];
+        renderInstructions();
+
+        try {
+          localStream = await prepareMedia();
+          localVideo.srcObject = localStream;
+        } catch (err) {
+          log('ERR', 'Videoquelle fehlgeschlagen, fahre ohne Video fort: ' + err.message);
+          localStream = null;
+        }
+
+        try {
+          pc = new RTCPeerConnection({
+            iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+          });
+          remoteDescSet = false;
+          pendingCandidates = [];
+
+          if (localStream) {
+            for (const track of localStream.getTracks()) {
+              pc.addTrack(track, localStream);
+            }
+          }
+
+          pc.onicecandidate = (ev) => {
+            if (ev.candidate && socket) {
+              socket.emit('ice-candidate', {
+                from: selfId,
+                to: TARGET_ID,
+                candidate: ev.candidate.toJSON(),
+              });
+            }
+          };
+
+          const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+          await pc.setLocalDescription(offer);
+
+          const locationPayload = readLocation();
+          socket.emit('call-request', {
+            from: selfId,
+            to: TARGET_ID,
+            metadata: { type: 'emergency', location: locationPayload },
+          });
+          socket.emit('call-offer', {
+            from: selfId,
+            to: TARGET_ID,
+            sdp: { type: offer.type, sdp: offer.sdp },
+          });
+
+          callActive = true;
+          sendLocationBtn.disabled = false;
+          endCallBtn.disabled = false;
+          syncBtn.disabled = true;
+          setCallStatus('klingelt...', 'warn');
+          log('OUT', 'call-request + call-offer', { location: locationPayload });
+        } catch (err) {
+          log('ERR', 'Anrufaufbau fehlgeschlagen: ' + err.message);
+          setCallStatus('Fehler', 'err');
+          startCallBtn.disabled = false;
+          cleanupCall();
+        }
+      }
+
+      function readLocation() {
+        return {
+          latitude: Number(latInput.value) || 48.06828,
+          longitude: Number(lngInput.value) || 14.06928,
+          address: addressInput.value.trim(),
+        };
+      }
+
+      function sendLocation() {
+        if (!socket || !callActive) return;
+        const location = readLocation();
+        socket.emit('location-update', { from: selfId, to: TARGET_ID, location });
+        log('OUT', 'location-update', location);
+      }
+
+      function sendProgress() {
+        if (!socket || !callActive) return;
+        const current = pendingItems[0] || null;
+        const progress = {
+          currentUid: current ? current.uid : null,
+          currentTitle: current ? current.name : '',
+          remaining: pendingItems.length,
+          completedCount: completedItems.length,
+          totalSteps: completedItems.length + pendingItems.length,
+          complete: pendingItems.length === 0 && completedItems.length > 0,
+          completed: completedItems,
+        };
+        socket.emit('instruction-progress', { from: selfId, to: TARGET_ID, progress });
+        log('OUT', 'instruction-progress', {
+          currentUid: progress.currentUid,
+          completed: completedItems.length,
+          remaining: pendingItems.length,
+        });
+      }
+
+      function completeCurrent() {
+        if (pendingItems.length === 0) return false;
+        const current = pendingItems[0];
+        completedUids.add(current.uid);
+        completedHistory.push({ ...current });
+        completedItems.push({ uid: current.uid, completedAt: new Date().toISOString() });
+        pendingItems = pendingItems.slice(1);
+        renderInstructions();
+        sendProgress();
+        return true;
+      }
+
+      function goPrevious() {
+        if (completedHistory.length === 0) return false;
+        const prev = completedHistory.pop();
+        completedUids.delete(prev.uid);
+        const idx = completedItems.findLastIndex
+          ? completedItems.findLastIndex((e) => e.uid === prev.uid)
+          : completedItems.map((e) => e.uid).lastIndexOf(prev.uid);
+        if (idx !== -1) completedItems.splice(idx, 1);
+        pendingItems = [prev, ...pendingItems];
+        renderInstructions();
+        sendProgress();
+        return true;
+      }
+
+      function renderInstructions() {
+        const current = pendingItems[0] || null;
+        const total = completedItems.length + pendingItems.length;
+        const pct = total === 0 ? 0 : Math.round((completedItems.length / total) * 100);
+        progressFill.style.width = pct + '%';
+        progressBar.setAttribute('aria-valuenow', String(pct));
+
+        if (total === 0) {
+          remainingPill.textContent = 'Keine Schritte';
+          remainingPill.className = 'pill';
+        } else if (pendingItems.length === 0) {
+          remainingPill.textContent = 'Alle erledigt';
+          remainingPill.className = 'pill ok';
+        } else if (pendingItems.length === 1) {
+          remainingPill.textContent = 'Letzter Schritt';
+          remainingPill.className = 'pill ok';
+        } else {
+          remainingPill.textContent = pendingItems.length + ' verbleibend';
+          remainingPill.className = 'pill ok';
+        }
+
+        if (current) {
+          activePlanEl.textContent = current.planName || 'Einzelmaßnahme';
+          activeTitleEl.textContent = current.name || 'Maßnahme';
+          activeDescEl.textContent = current.description || 'Keine Beschreibung hinterlegt.';
+          if (current.imageUrl) {
+            const img = document.createElement('img');
+            img.className = 'active-img';
+            img.src = current.imageUrl;
+            img.alt = current.name || 'Maßnahme';
+            img.onerror = () => {
+              log('ERR', 'Maßnahmenbild konnte nicht geladen werden', { src: current.imageUrl });
+              img.remove();
+            };
+            activeImgWrapEl.replaceChildren(img);
+          } else {
+            activeImgWrapEl.replaceChildren();
+          }
+        } else {
+          activePlanEl.textContent = total > 0 ? 'Abgeschlossen' : 'Warte auf Maßnahmen der Leitstelle';
+          activeTitleEl.textContent = total > 0 ? 'Alle Schritte erledigt' : 'Noch kein Schritt aktiv';
+          activeDescEl.textContent =
+            total > 0
+              ? 'Alle übertragenen Schritte wurden abgeschlossen. Im Control Center kannst du mit „Zurück“ wieder auf den letzten Schritt springen.'
+              : 'Starte links den Notruf, nimm im Control Center an und übergib einen Plan oder eine Maßnahme.';
+          activeImgWrapEl.replaceChildren();
+        }
+
+        mobileNextBtn.disabled = !callActive || pendingItems.length === 0;
+        mobilePrevBtn.disabled = !callActive || completedHistory.length === 0;
+
+        pendingCountEl.textContent = String(pendingItems.length);
+        completedCountEl.textContent = String(completedItems.length);
+
+        pendingListEl.replaceChildren(
+          ...pendingItems.map((item, idx) => {
+            const li = document.createElement('li');
+            if (idx === 0) li.className = 'current';
+            li.textContent = `${idx + 1}. ${item.name}`;
+            return li;
+          }),
+        );
+
+        completedListEl.replaceChildren(
+          ...completedHistory.map((item, idx) => {
+            const li = document.createElement('li');
+            li.className = 'done';
+            li.textContent = `✓ ${idx + 1}. ${item.name}`;
+            return li;
+          }),
+        );
+      }
+
+      function cleanupCall() {
+        callActive = false;
+        startCallBtn.disabled = false;
+        sendLocationBtn.disabled = true;
+        endCallBtn.disabled = true;
+        syncBtn.disabled = true;
+        mobileNextBtn.disabled = true;
+        mobilePrevBtn.disabled = true;
+        if (canvasTimer) { clearInterval(canvasTimer); canvasTimer = null; }
+        if (localStream) {
+          localStream.getTracks().forEach((t) => t.stop());
+          localStream = null;
+        }
+        localVideo.srcObject = null;
+        if (pc) { pc.close(); pc = null; }
+      }
+
+      function endCall() {
+        if (socket && callActive) {
+          socket.emit('call-end', { from: selfId, to: TARGET_ID, reason: 'simulator-hangup' });
+          log('OUT', 'call-end');
+        }
+        setCallStatus('beendet', 'warn');
+        cleanupCall();
+      }
+
+      startCallBtn.addEventListener('click', startCall);
+      sendLocationBtn.addEventListener('click', sendLocation);
+      endCallBtn.addEventListener('click', endCall);
+      mobileNextBtn.addEventListener('click', completeCurrent);
+      mobilePrevBtn.addEventListener('click', goPrevious);
+      syncBtn.addEventListener('click', () => {
+        if (socket && callActive) {
+          socket.emit('instruction-sync-request', { from: selfId, to: TARGET_ID });
+          log('OUT', 'instruction-sync-request');
+        }
+      });
+      clearLogBtn.addEventListener('click', () => {
+        logLines = [];
+        logBoxEl.textContent = '';
+      });
+
+      connectSocket();
+    })();
+  </script>
+</body>
+</html>

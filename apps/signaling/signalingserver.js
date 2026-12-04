@@ -1,9 +1,24 @@
 const express = require("express");
 const http = require("http");
+const path = require("path");
+const fs = require("fs");
 const { Server } = require("socket.io");
 
 const app = express();
 const server = http.createServer(app);
+
+const isDevSimulatorEnabled =
+    process.env.NODE_ENV !== "production" &&
+    process.env.ENABLE_DEV_SIMULATOR === "true";
+const simulatorHtmlPath = path.join(__dirname, "dev-simulator", "simulator.html");
+
+if (isDevSimulatorEnabled && fs.existsSync(simulatorHtmlPath)) {
+    app.get("/dev/simulator", (_req, res) => {
+        res.setHeader("Cache-Control", "no-store");
+        res.setHeader("X-Robots-Tag", "noindex, nofollow");
+        res.sendFile(simulatorHtmlPath);
+    });
+}
 const io = new Server(server, {
     cors: { origin: true, methods: ["GET", "POST"] },
 });
@@ -67,6 +82,23 @@ io.on("connection", (socket) => {
         }
     });
 
+    socket.on("instruction-queue", (payload) => {
+        const target = registry.get(payload.to);
+        if (target) {
+            io.to(target).emit("instruction-queue", {
+                from: payload.from,
+                items: payload.items,
+            });
+        }
+    });
+
+    socket.on("instruction-sync-request", (payload) => {
+        const target = registry.get(payload.to);
+        if (target) {
+            io.to(target).emit("instruction-sync-request", { from: payload.from });
+        }
+    });
+
     socket.on("instruction-progress", (payload) => {
         const target = registry.get(payload.to);
         if (target) {
@@ -81,6 +113,13 @@ io.on("connection", (socket) => {
         const target = registry.get(payload.to);
         if (target) {
             io.to(target).emit("instruction-next", { from: payload.from });
+        }
+    });
+
+    socket.on("instruction-previous", (payload) => {
+        const target = registry.get(payload.to);
+        if (target) {
+            io.to(target).emit("instruction-previous", { from: payload.from });
         }
     });
 
@@ -113,4 +152,9 @@ io.on("connection", (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Signaling server listening on ${PORT}`));
+server.listen(PORT, () => {
+    console.log(`Signaling server listening on ${PORT}`);
+    if (isDevSimulatorEnabled && fs.existsSync(simulatorHtmlPath)) {
+        console.log(`Dev simulator (dev only): http://localhost:${PORT}/dev/simulator`);
+    }
+});

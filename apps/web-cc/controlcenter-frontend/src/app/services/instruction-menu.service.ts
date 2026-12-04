@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, tap } from 'rxjs';
 import { AuthService } from './auth.service';
@@ -35,6 +35,10 @@ export class InstructionMenuService {
   private readonly _plans$ = new BehaviorSubject<Plan[]>([]);
   private readonly _currentMeasures$ = new BehaviorSubject<Measure[]>([]);
 
+  readonly loading = signal<boolean>(false);
+  readonly usingFallbackCatalog = signal<boolean>(false);
+  readonly loadError = signal<boolean>(false);
+
   constructor(
     private auth: AuthService,
     private http: HttpClient
@@ -43,6 +47,21 @@ export class InstructionMenuService {
   fetchInitialData(): void {
     const storedMeasureTags = this.getStoredTags(MEASURE_TAGS_KEY);
     const storedPlanTags = this.getStoredTags(PLAN_TAGS_KEY);
+    let measuresDone = false;
+    let plansDone = false;
+    let measuresFallback = false;
+    let plansFallback = false;
+    let hadError = false;
+
+    this.loading.set(true);
+    this.loadError.set(false);
+
+    const finalize = () => {
+      if (!measuresDone || !plansDone) return;
+      this.loading.set(false);
+      this.loadError.set(hadError);
+      this.usingFallbackCatalog.set(measuresFallback || plansFallback);
+    };
 
     this.http.get<Measure[]>(`${environment.apiUrl}/Measures`).subscribe({
       next: (measures) => {
@@ -52,14 +71,21 @@ export class InstructionMenuService {
             : (storedMeasureTags[m.id] || this.deriveDefaultTags(m.name, m.description));
           return { ...m, tags };
         });
+        measuresDone = true;
+        measuresFallback = false;
         this._availableMeasures$.next(enriched);
+        finalize();
       },
       error: (err) => {
         console.error('Failed to load measures', err);
+        hadError = true;
         // Fallback for offline / dev preview if backend unreachable
         if (this._availableMeasures$.getValue().length === 0) {
           this._availableMeasures$.next(this.getMockMeasures());
+          measuresFallback = true;
         }
+        measuresDone = true;
+        finalize();
       }
     });
 
@@ -71,14 +97,21 @@ export class InstructionMenuService {
             : (storedPlanTags[p.id] || this.deriveDefaultTags(p.name, ''));
           return { ...p, tags };
         });
+        plansDone = true;
+        plansFallback = false;
         this._plans$.next(enriched);
+        finalize();
       },
       error: (err) => {
         console.error('Failed to load plans', err);
+        hadError = true;
         // Fallback for offline / dev preview if backend unreachable
         if (this._plans$.getValue().length === 0) {
           this._plans$.next(this.getMockPlans());
+          plansFallback = true;
         }
+        plansDone = true;
+        finalize();
       }
     });
   }

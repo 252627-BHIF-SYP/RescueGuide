@@ -41,3 +41,6 @@ docker-compose*.yaml
 *.log
 *.tmp
 .npmrc
+
+# Dev-only tools (niemals ins Production-Image)
+dev-simulator/

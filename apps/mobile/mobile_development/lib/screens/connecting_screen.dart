@@ -27,9 +27,10 @@ class _ConnectingScreenState extends State<ConnectingScreen>
   /// Noch offene Schritte in der Reihenfolge der Leitstelle (erster = aktueller Schritt)
   List<Map<String, dynamic>> _pendingItems = [];
 
-  /// Erledigte Schritte (uid + Abschlusszeitpunkt) – werden nie wieder angezeigt
+  /// Erledigte Schritte (uid + Abschlusszeitpunkt) – werden nicht mehr aktiv angezeigt
   final List<Map<String, String>> _completedItems = [];
   final Set<String> _completedUids = {};
+  final List<Map<String, dynamic>> _completedStepHistory = [];
 
   Map<String, dynamic>? get _currentItem =>
       _pendingItems.isEmpty ? null : _pendingItems.first;
@@ -74,6 +75,10 @@ class _ConnectingScreenState extends State<ConnectingScreen>
       if (!mounted) return;
       _completeCurrentInstruction();
     };
+    _webRTCService.onInstructionPreviousRequested = () {
+      if (!mounted) return;
+      _goToPreviousInstruction();
+    };
 
     final settings = await SettingsService.init();
     if (!mounted) return;
@@ -115,11 +120,29 @@ class _ConnectingScreenState extends State<ConnectingScreen>
 
     setState(() {
       _completedUids.add(uid);
+      _completedStepHistory.add(Map<String, dynamic>.from(current));
       _completedItems.add({
         'uid': uid,
         'completedAt': DateTime.now().toUtc().toIso8601String(),
       });
       _pendingItems = _pendingItems.sublist(1);
+    });
+    _sendInstructionProgress();
+  }
+
+  /// „Zurück“ (Remote aus Leitstelle): letzten erledigten Schritt wieder aktivieren.
+  void _goToPreviousInstruction() {
+    if (_completedStepHistory.isEmpty) return;
+    final previousItem = _completedStepHistory.removeLast();
+    final prevUid = (previousItem['uid'] ?? '').toString();
+
+    setState(() {
+      _completedUids.remove(prevUid);
+      final idx = _completedItems.lastIndexWhere((entry) => entry['uid'] == prevUid);
+      if (idx != -1) {
+        _completedItems.removeAt(idx);
+      }
+      _pendingItems = [previousItem, ..._pendingItems];
     });
     _sendInstructionProgress();
   }

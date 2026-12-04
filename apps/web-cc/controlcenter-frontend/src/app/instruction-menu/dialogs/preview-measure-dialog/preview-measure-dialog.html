@@ -4,6 +4,7 @@
 </h2>
 
 <mat-dialog-content class="custom-dialog-content">
+  <div class="preview-dialog-body">
   <div class="measure-meta-banner">
     @if (data.measure.author) {
       <div class="meta-item">
@@ -19,6 +20,17 @@
     }
   </div>
 
+  @if (data.measure.tags?.length) {
+    <div class="measure-tags-banner">
+      <mat-icon class="tags-icon" aria-hidden="true">sell</mat-icon>
+      <div class="tags-row">
+        @for (tag of data.measure.tags; track tag) {
+          <span class="preview-tag-pill">{{ tag }}</span>
+        }
+      </div>
+    </div>
+  }
+
   <div class="measure-detail-card">
     <div class="section-heading">
       <mat-icon>description</mat-icon>
@@ -28,32 +40,46 @@
       {{ data.measure.description || 'Keine Beschreibung für diese Maßnahme vorhanden.' }}
     </div>
 
-    @if (data.measure.imageUrl) {
+    @if (data.measure.imageUrl && !imageFailed) {
       <div class="section-heading media-heading">
         <mat-icon>photo_camera</mat-icon>
         <h3>Anleitung & Bildmaterial</h3>
       </div>
       <div class="measure-media-container">
-        <img class="measure-image" [src]="data.measure.imageUrl" alt="{{ data.measure.name }}">
+        <img class="measure-image" [src]="data.measure.imageUrl" [alt]="data.measure.name" (error)="onImageError()">
       </div>
     }
+  </div>
   </div>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end" class="dialog-actions-row">
-  @if (data.toggleSelection) {
-    <button
-      mat-stroked-button
-      type="button"
-      class="select-toggle-btn"
-      [class.selected]="data.isSelected"
-      (click)="onToggle()">
-      <mat-icon>{{ data.isSelected ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
-      <span>{{ data.isSelected ? 'Ausgewählt' : 'Maßnahme auswählen' }}</span>
+  @if (data.toggleSelection && data.actionLabel) {
+    <button mat-stroked-button mat-dialog-close class="close-btn" type="button">
+      <mat-icon aria-hidden="true">close</mat-icon>
+      <span>Schließen</span>
+    </button>
+    <button mat-flat-button color="primary" type="button" class="dispatch-measure-btn primary-action" (click)="onToggle()">
+      <mat-icon aria-hidden="true">send</mat-icon>
+      <span>{{ data.actionLabel }}</span>
+    </button>
+  } @else {
+    @if (data.toggleSelection) {
+      <button
+        mat-stroked-button
+        type="button"
+        class="select-toggle-btn"
+        [class.selected]="data.isSelected"
+        (click)="onToggle()">
+        <mat-icon aria-hidden="true">{{
+          data.isSelected ? 'check_box' : 'check_box_outline_blank'
+        }}</mat-icon>
+        <span>{{ data.isSelected ? 'Ausgewählt' : 'Maßnahme auswählen' }}</span>
+      </button>
+    }
+    <button mat-flat-button color="primary" mat-dialog-close class="close-btn primary-action" type="button">
+      <mat-icon aria-hidden="true">close</mat-icon>
+      <span>Schließen</span>
     </button>
   }
-  <button mat-flat-button color="primary" mat-dialog-close class="close-btn" type="button">
-    <mat-icon>close</mat-icon>
-    <span>Schließen</span>
-  </button>
 </mat-dialog-actions>

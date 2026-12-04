@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { io, Socket } from 'socket.io-client';
 
 @Injectable({ providedIn: 'root' })
@@ -6,20 +6,30 @@ export class SignalingService {
   private socket?: Socket;
   private userId?: string;
   private listeners = new Map<string, Set<(data: any) => void>>();
+  readonly connected = signal<boolean>(false);
 
   get isConnected(): boolean {
-    return this.socket?.connected ?? false;
+    return this.socket?.connected ?? this.connected();
   }
 
   connect(serverUrl: string, userId: string) {
     this.userId = userId;
     if (this.socket) {
-      if (this.socket.connected) this.socket.emit('register', userId);
+      if (this.socket.connected) {
+        this.connected.set(true);
+        this.socket.emit('register', userId);
+      } else {
+        this.socket.connect();
+      }
       return;
     }
     this.socket = io(serverUrl);
     this.socket.on('connect', () => {
+      this.connected.set(true);
       this.socket!.emit('register', this.userId);
+    });
+    this.socket.on('disconnect', () => {
+      this.connected.set(false);
     });
     this.listeners.forEach((callbacks, event) => {
       callbacks.forEach((callback) => this.socket!.on(event, callback));
@@ -51,6 +61,7 @@ export class SignalingService {
   }
 
   disconnect() {
+    this.connected.set(false);
     this.socket?.disconnect();
   }
 }
