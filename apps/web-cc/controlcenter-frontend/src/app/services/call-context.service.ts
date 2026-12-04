@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { BehaviorSubject, Observable, Subject } from 'rxjs';
 
 export interface PendingOffer {
@@ -12,6 +12,7 @@ export class CallContextService {
   private acceptSubject = new Subject<void>();
   private acceptedFlag$ = new BehaviorSubject<boolean>(false);
   private activeCallId: string | null = null;
+  readonly activeCallIdSignal = signal<string | null>(null);
 
   // === NEU: Der globale Auffang-Korb für frühe ICE-Candidates ===
   private earlyIceCandidates: any[] = [];
@@ -58,6 +59,7 @@ export class CallContextService {
 
   setActiveCallId(callId: string | null) {
     this.activeCallId = callId;
+    this.activeCallIdSignal.set(callId);
   }
 
   getActiveCallId(): string | null {

@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Measure, Plan } from './instruction-menu.service';
 import { SignalingService } from './signaling.service';
 import { CallContextService } from './call-context.service';
@@ -27,6 +27,11 @@ export interface FlowStep {
   completedAt?: string;
 }
 
+export interface RemovedStepEntry {
+  step: FlowStep;
+  index: number;
+}
+
 /** Eintrag im persistierten Maßnahmenverlauf des Einsatzprotokolls */
 export interface InstructionHistoryEntry {
   order: number;
@@ -53,10 +58,13 @@ interface MobileProgress {
   completed?: { uid: string; completedAt?: string }[];
 }
 
+const FLOW_STORAGE_PREFIX = 'rg_flow_state_';
+
 @Injectable({ providedIn: 'root' })
 export class InstructionFlowService {
   private signaling = inject(SignalingService);
   private callContext = inject(CallContextService);
+  private lastHydratedCallId: string | null = null;
 
   /** Erledigte (eingefrorene) Schritte in Abschluss-Reihenfolge */
   readonly completedSteps = signal<FlowStep[]>([]);
@@ -66,6 +74,15 @@ export class InstructionFlowService {
   readonly currentUid = signal<string | null>(null);
   /** true, sobald der aktuelle Stand an das Handy übertragen wurde */
   readonly synced = signal<boolean>(false);
+
+  readonly canReachMobileSignal = computed(() => {
+    const sigConnected =
+      typeof this.signaling.connected === 'function'
+        ? this.signaling.connected()
+        : this.signaling.isConnected;
+    const callId = this.callContext.activeCallIdSignal();
+    return sigConnected && !!callId;
+  });
 
   readonly currentStep = computed(() => {
     const pending = this.pendingSteps();
@@ -87,9 +104,30 @@ export class InstructionFlowService {
       if (!this.isFromActiveCall(payload)) return;
       this.sync();
     });
+
+    effect(() => {
+      const callId = this.callContext.activeCallIdSignal();
+      const reachable = this.canReachMobileSignal();
+
+      untracked(() => {
+        if (callId && callId !== this.lastHydratedCallId) {
+          this.lastHydratedCallId = callId;
+          if (!this.hasSteps()) {
+            this.hydrateForCall(callId);
+          }
+        } else if (!callId) {
+          this.lastHydratedCallId = null;
+        }
+
+        if (reachable && !this.synced() && this.pendingSteps().length > 0) {
+          this.sync();
+        }
+      });
+    });
   }
 
   get canReachMobile(): boolean {
+    this.canReachMobileSignal();
     return this.signaling.isConnected && !!this.callContext.getActiveCallId();
   }
 
@@ -114,11 +152,15 @@ export class InstructionFlowService {
   // ── Bearbeiten offener Schritte (erledigte bleiben unangetastet) ─────
   removePending(uid: string): void {
     this.pendingSteps.update((list) => list.filter((s) => s.uid !== uid));
+    this.syncOptimisticCurrentUid();
+    this.persistState();
     this.sync();
   }
 
   removePlanInstance(planInstanceId: string): void {
     this.pendingSteps.update((list) => list.filter((s) => s.planInstanceId !== planInstanceId));
+    this.syncOptimisticCurrentUid();
+    this.persistState();
     this.sync();
   }
 
@@ -131,11 +173,15 @@ export class InstructionFlowService {
       next.splice(Math.max(0, Math.min(currentIndex, next.length)), 0, moved);
       return next;
     });
+    this.syncOptimisticCurrentUid();
+    this.persistState();
     this.sync();
   }
 
   clearPending(): void {
     this.pendingSteps.set([]);
+    this.syncOptimisticCurrentUid();
+    this.persistState();
     this.sync();
   }
 
@@ -146,6 +192,35 @@ export class InstructionFlowService {
       .filter((s) => !completedUids.has(s.uid))
       .map((s) => ({ ...s, completedAt: undefined }));
     this.pendingSteps.set(restored);
+    this.syncOptimisticCurrentUid();
+    this.persistState();
+    this.sync();
+  }
+
+  /**
+   * Chirurgisches Undo: Fügt ausschließlich die zuvor entfernten Schritte wieder an ihren
+   * ursprünglichen Positionen ein, ohne zwischenzeitlich neu ergänzte Schritte zu verlieren.
+   */
+  reinsertRemovedSteps(entries: RemovedStepEntry[]): void {
+    if (!entries.length) return;
+    const completedUids = new Set(this.completedSteps().map((s) => s.uid));
+
+    this.pendingSteps.update((list) => {
+      const next = [...list];
+      const existingUids = new Set(next.map((s) => s.uid));
+      const sorted = [...entries].sort((a, b) => a.index - b.index);
+
+      for (const entry of sorted) {
+        if (completedUids.has(entry.step.uid) || existingUids.has(entry.step.uid)) continue;
+        const pos = Math.max(0, Math.min(entry.index, next.length));
+        next.splice(pos, 0, { ...entry.step, completedAt: undefined });
+        existingUids.add(entry.step.uid);
+      }
+      return next;
+    });
+
+    this.syncOptimisticCurrentUid();
+    this.persistState();
     this.sync();
   }
 
@@ -225,6 +300,7 @@ export class InstructionFlowService {
     }
 
     this.currentUid.set(progress.currentUid ?? null);
+    this.persistState();
   }
 
   // ── Protokoll ────────────────────────────────────────────────────────
@@ -244,6 +320,10 @@ export class InstructionFlowService {
 
   /** Setzt den Ablauf für einen neuen Einsatz zurück. */
   reset(): void {
+    const callId = this.callContext.getActiveCallId();
+    if (callId) {
+      this.clearStoredState(callId);
+    }
     this.completedSteps.set([]);
     this.pendingSteps.set([]);
     this.currentUid.set(null);
@@ -259,7 +339,61 @@ export class InstructionFlowService {
       next.splice(at, 0, ...steps);
       return next;
     });
+    this.syncOptimisticCurrentUid();
+    this.persistState();
     this.sync();
+  }
+
+  private syncOptimisticCurrentUid(): void {
+    this.currentUid.set(this.pendingSteps()[0]?.uid ?? null);
+  }
+
+  private persistState(): void {
+    const callId = this.callContext.getActiveCallId();
+    if (!callId || typeof sessionStorage === 'undefined') return;
+    try {
+      sessionStorage.setItem(
+        `${FLOW_STORAGE_PREFIX}${callId}`,
+        JSON.stringify({
+          completedSteps: this.completedSteps(),
+          pendingSteps: this.pendingSteps(),
+          currentUid: this.currentUid(),
+        }),
+      );
+    } catch {
+      // sessionStorage evtl. deaktiviert oder voll
+    }
+  }
+
+  private hydrateForCall(callId: string): void {
+    if (typeof sessionStorage === 'undefined') return;
+    try {
+      const raw = sessionStorage.getItem(`${FLOW_STORAGE_PREFIX}${callId}`);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as {
+        completedSteps?: FlowStep[];
+        pendingSteps?: FlowStep[];
+        currentUid?: string | null;
+      };
+      if (Array.isArray(parsed.completedSteps)) {
+        this.completedSteps.set(parsed.completedSteps);
+      }
+      if (Array.isArray(parsed.pendingSteps)) {
+        this.pendingSteps.set(parsed.pendingSteps);
+      }
+      this.currentUid.set(parsed.currentUid ?? parsed.pendingSteps?.[0]?.uid ?? null);
+    } catch {
+      // Beschädigten Speicherstand ignorieren
+    }
+  }
+
+  private clearStoredState(callId: string): void {
+    if (typeof sessionStorage === 'undefined') return;
+    try {
+      sessionStorage.removeItem(`${FLOW_STORAGE_PREFIX}${callId}`);
+    } catch {
+      // Ignorieren
+    }
   }
 
   private createStep(

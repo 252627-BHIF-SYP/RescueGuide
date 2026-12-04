@@ -46,14 +46,16 @@
       mat-stroked-button
       type="button"
       class="select-toggle-btn"
-      [class.selected]="data.isSelected"
+      [class.selected]="!data.actionLabel && data.isSelected"
       (click)="onToggle()">
-      <mat-icon>{{ data.isSelected ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
-      <span>{{ data.isSelected ? 'Ausgewählt' : 'Maßnahme auswählen' }}</span>
+      <mat-icon aria-hidden="true">{{
+        data.actionLabel ? 'send' : (data.isSelected ? 'check_box' : 'check_box_outline_blank')
+      }}</mat-icon>
+      <span>{{ data.actionLabel || (data.isSelected ? 'Ausgewählt' : 'Maßnahme auswählen') }}</span>
     </button>
   }
   <button mat-flat-button color="primary" mat-dialog-close class="close-btn" type="button">
-    <mat-icon>close</mat-icon>
+    <mat-icon aria-hidden="true">close</mat-icon>
     <span>Schließen</span>
   </button>
 </mat-dialog-actions>

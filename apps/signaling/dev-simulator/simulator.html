@@ -48,17 +48,25 @@
       font-weight: 700;
     }
 
-    .dev-badge {
-      display: inline-flex;
+    .dev-title-block {
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
-      background: var(--warn-border);
-      color: #111827;
-      padding: 2px 8px;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 0.75rem;
-      letter-spacing: 0.04em;
+      gap: 10px;
+    }
+
+    .sim-heading {
+      margin: 0;
+      font-size: 1.32rem;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: -0.01em;
+    }
+
+    .dev-sub {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #fde68a;
     }
 
     .status-strip {
@@ -100,6 +108,23 @@
       .layout { grid-template-columns: 1fr; }
     }
 
+    @media (max-width: 600px) {
+      .row2 { grid-template-columns: 1fr; }
+    }
+
+    .dev-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--warn-border);
+      color: #111827;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      letter-spacing: 0.04em;
+    }
+
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -112,7 +137,7 @@
 
     h2 {
       margin: 0 0 10px;
-      font-size: 0.96rem;
+      font-size: 1.05rem;
       font-weight: 800;
       display: flex;
       align-items: center;
@@ -180,6 +205,27 @@
     button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
     button.success { background: var(--success); border-color: var(--success); color: #fff; }
     button.soft { background: var(--primary-soft); border-color: #bfd3f2; color: var(--primary); }
+    button.mobile-primary-cta {
+      min-height: 48px;
+      flex: 1 1 100%;
+      font-size: 0.94rem;
+    }
+
+    .remote-sync-banner {
+      display: none;
+      margin-bottom: 8px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: var(--primary-soft);
+      border: 1px solid #bfd3f2;
+      color: var(--primary);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .remote-sync-banner.visible {
+      display: block;
+    }
 
     video {
       width: 100%;
@@ -227,7 +273,7 @@
 
     .list-heading {
       margin: 0 0 6px;
-      font-size: 0.76rem;
+      font-size: 0.85rem;
       font-weight: 700;
       color: var(--muted);
     }
@@ -316,13 +362,14 @@
 </head>
 <body>
   <header class="dev-ribbon">
-    <div>
+    <div class="dev-title-block">
       <span class="dev-badge">DEV-ONLY SIMULATOR</span>
-      <span>Nur f&uuml;r lokale Entwicklung &bull; In Production automatisch deaktiviert</span>
+      <h1 class="sim-heading">RescueGuide Ersthelfer-Simulator</h1>
+      <span class="dev-sub">Nur f&uuml;r lokale Entwicklung &bull; In Production automatisch deaktiviert</span>
     </div>
     <div class="status-strip">
-      <span id="socketStatus" class="pill warn">Socket: verbindet...</span>
-      <span id="callStatus" class="pill">Anruf: bereit</span>
+      <span id="socketStatus" class="pill warn" aria-live="polite">Socket: verbindet...</span>
+      <span id="callStatus" class="pill" aria-live="polite">Anruf: bereit</span>
       <span id="callerIdPill" class="pill">ID: -</span>
     </div>
   </header>
@@ -386,7 +433,7 @@
       <div class="card phone-frame">
         <h2>
           <span>Ersthelfer-Ansicht (Mobile App Simulation)</span>
-          <span id="remainingPill" class="pill ok">Keine Schritte</span>
+          <span id="remainingPill" class="pill">Keine Schritte</span>
         </h2>
 
         <div
@@ -400,15 +447,18 @@
         ><span id="progressFill"></span></div>
 
         <div id="activeStepBox" class="active-step-section" aria-live="polite">
+          <div id="remoteSyncBanner" class="remote-sync-banner" role="status">
+            Von Leitstelle aktualisiert
+          </div>
           <div id="activePlan" class="active-plan">Warte auf Ma&szlig;nahmen der Leitstelle</div>
-          <div id="activeTitle" class="active-title">Noch kein Schritt aktiv</div>
+          <h3 id="activeTitle" class="active-title">Noch kein Schritt aktiv</h3>
           <div id="activeDesc" class="active-desc">
             Starte links den Notruf, nimm im Control Center an und &uuml;bergib einen Plan oder eine Ma&szlig;nahme.
           </div>
           <div id="activeImgWrap"></div>
 
           <div class="btn-row" style="margin-top: 14px;">
-            <button id="mobileNextBtn" class="success" type="button" disabled>
+            <button id="mobileNextBtn" class="success mobile-primary-cta" type="button" disabled>
               Am Handy: Weiter / Erledigt
             </button>
             <button id="mobilePrevBtn" type="button" disabled>
@@ -439,7 +489,7 @@
             Leeren
           </button>
         </h2>
-        <div id="logBox" class="log-box"></div>
+        <div id="logBox" class="log-box" role="log" aria-live="polite"></div>
       </div>
     </section>
   </main>
@@ -472,6 +522,7 @@
       const activeTitleEl = document.getElementById('activeTitle');
       const activeDescEl = document.getElementById('activeDesc');
       const activeImgWrapEl = document.getElementById('activeImgWrap');
+      const remoteSyncBanner = document.getElementById('remoteSyncBanner');
       const pendingListEl = document.getElementById('pendingList');
       const completedListEl = document.getElementById('completedList');
       const pendingCountEl = document.getElementById('pendingCount');
@@ -486,9 +537,11 @@
       let pc = null;
       let localStream = null;
       let canvasTimer = null;
+      let remoteSyncTimer = null;
       let remoteDescSet = false;
       let pendingCandidates = [];
       let callActive = false;
+      let logLines = [];
 
       let pendingItems = [];
       let completedItems = [];
@@ -498,7 +551,19 @@
       function log(dir, msg, data) {
         const ts = new Date().toLocaleTimeString('de-AT');
         const suffix = data !== undefined ? ' ' + JSON.stringify(data) : '';
-        logBoxEl.textContent = `[${ts}] ${dir} ${msg}${suffix}\n` + logBoxEl.textContent;
+        logLines.unshift(`[${ts}] ${dir} ${msg}${suffix}`);
+        if (logLines.length > 200) logLines.length = 200;
+        logBoxEl.textContent = logLines.join('\n');
+      }
+
+      function showRemoteSyncCue(label) {
+        remoteSyncBanner.textContent = label;
+        remoteSyncBanner.classList.add('visible');
+        if (remoteSyncTimer) clearTimeout(remoteSyncTimer);
+        remoteSyncTimer = setTimeout(() => {
+          remoteSyncBanner.classList.remove('visible');
+          remoteSyncTimer = null;
+        }, 3000);
       }
 
       function setCallStatus(label, cls) {
@@ -507,7 +572,10 @@
       }
 
       function connectSocket() {
-        if (socket) return;
+        if (socket) {
+          if (!socket.connected) socket.connect();
+          return;
+        }
         socket = io({ transports: ['websocket', 'polling'] });
 
         socket.on('connect', () => {
@@ -576,11 +644,13 @@
         socket.on('instruction-next', () => {
           log('IN', 'instruction-next (Remote aus Control Center)');
           completeCurrent();
+          showRemoteSyncCue('Von Leitstelle aktualisiert (nächster Schritt)');
         });
 
         socket.on('instruction-previous', () => {
           log('IN', 'instruction-previous (Remote aus Control Center)');
           goPrevious();
+          showRemoteSyncCue('Von Leitstelle aktualisiert (vorheriger Schritt)');
         });
       }
 
@@ -685,7 +755,7 @@
         startCallBtn.disabled = true;
         sendLocationBtn.disabled = false;
         endCallBtn.disabled = false;
-        syncBtn.disabled = false;
+        syncBtn.disabled = true;
         setCallStatus('klingelt...', 'warn');
         log('OUT', 'call-request + call-offer', { location: locationPayload });
       }
@@ -706,7 +776,7 @@
       }
 
       function sendProgress() {
-        if (!socket) return;
+        if (!socket || !callActive) return;
         const current = pendingItems[0] || null;
         const progress = {
           currentUid: current ? current.uid : null,
@@ -758,12 +828,16 @@
 
         if (total === 0) {
           remainingPill.textContent = 'Keine Schritte';
+          remainingPill.className = 'pill';
         } else if (pendingItems.length === 0) {
           remainingPill.textContent = 'Alle erledigt';
+          remainingPill.className = 'pill ok';
         } else if (pendingItems.length === 1) {
           remainingPill.textContent = 'Letzter Schritt';
+          remainingPill.className = 'pill ok';
         } else {
           remainingPill.textContent = pendingItems.length + ' verbleibend';
+          remainingPill.className = 'pill ok';
         }
 
         if (current) {
@@ -790,8 +864,8 @@
           activeImgWrapEl.replaceChildren();
         }
 
-        mobileNextBtn.disabled = pendingItems.length === 0;
-        mobilePrevBtn.disabled = completedHistory.length === 0;
+        mobileNextBtn.disabled = !callActive || pendingItems.length === 0;
+        mobilePrevBtn.disabled = !callActive || completedHistory.length === 0;
 
         pendingCountEl.textContent = String(pendingItems.length);
         completedCountEl.textContent = String(completedItems.length);
@@ -821,6 +895,8 @@
         sendLocationBtn.disabled = true;
         endCallBtn.disabled = true;
         syncBtn.disabled = true;
+        mobileNextBtn.disabled = true;
+        mobilePrevBtn.disabled = true;
         if (canvasTimer) { clearInterval(canvasTimer); canvasTimer = null; }
         if (localStream) {
           localStream.getTracks().forEach((t) => t.stop());
@@ -845,12 +921,15 @@
       mobileNextBtn.addEventListener('click', completeCurrent);
       mobilePrevBtn.addEventListener('click', goPrevious);
       syncBtn.addEventListener('click', () => {
-        if (socket) {
+        if (socket && callActive) {
           socket.emit('instruction-sync-request', { from: selfId, to: TARGET_ID });
           log('OUT', 'instruction-sync-request');
         }
       });
-      clearLogBtn.addEventListener('click', () => { logBoxEl.textContent = ''; });
+      clearLogBtn.addEventListener('click', () => {
+        logLines = [];
+        logBoxEl.textContent = '';
+      });
 
       connectSocket();
     })();

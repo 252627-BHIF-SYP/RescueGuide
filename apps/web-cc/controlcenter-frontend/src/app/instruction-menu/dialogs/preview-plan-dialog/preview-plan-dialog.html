@@ -70,8 +70,14 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end" class="dialog-actions-row">
+  @if (data.onDispatch && data.plan?.measures?.length) {
+    <button mat-stroked-button color="primary" type="button" class="dispatch-plan-btn" (click)="onDispatchAction()">
+      <mat-icon aria-hidden="true">send</mat-icon>
+      <span>{{ data.actionLabel || 'Einsatzplan übergeben' }}</span>
+    </button>
+  }
   <button mat-flat-button color="primary" mat-dialog-close class="close-btn" type="button">
-    <mat-icon>close</mat-icon>
+    <mat-icon aria-hidden="true">close</mat-icon>
     <span>Schließen</span>
   </button>
 </mat-dialog-actions>

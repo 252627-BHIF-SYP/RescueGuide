@@ -1,7 +1,7 @@
-import { Component, Inject } from '@angular/core';
+import { Component, Inject, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialogModule, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { Measure } from '../../../services/instruction-menu.service';
 
@@ -9,6 +9,8 @@ export interface PreviewMeasureDialogData {
   measure: Measure;
   isSelected?: boolean;
   toggleSelection?: () => void;
+  actionLabel?: string;
+  closeOnAction?: boolean;
 }
 
 @Component({
@@ -24,12 +26,18 @@ export interface PreviewMeasureDialogData {
   ]
 })
 export class PreviewMeasureDialog {
+  private readonly dialogRef = inject(MatDialogRef<PreviewMeasureDialog>, { optional: true });
+
   constructor(@Inject(MAT_DIALOG_DATA) public data: PreviewMeasureDialogData) {}
 
   onToggle(): void {
-    if (this.data.toggleSelection) {
+    if (typeof this.data.toggleSelection === 'function') {
       this.data.toggleSelection();
-      this.data.isSelected = !this.data.isSelected;
+      if (this.data.closeOnAction) {
+        this.dialogRef?.close(true);
+      } else {
+        this.data.isSelected = !this.data.isSelected;
+      }
     }
   }
 }

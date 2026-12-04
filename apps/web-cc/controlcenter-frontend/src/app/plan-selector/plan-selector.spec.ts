@@ -1,8 +1,9 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { BehaviorSubject } from 'rxjs';
+import { MatDialog } from '@angular/material/dialog';
+import { BehaviorSubject, EMPTY } from 'rxjs';
 import { PlanSelector } from './plan-selector';
 import { InstructionMenuService, Measure, Plan } from '../services/instruction-menu.service';
 import { SignalingService } from '../services/signaling.service';
@@ -17,6 +18,7 @@ describe('PlanSelector', () => {
   let flowService: InstructionFlowService;
   let emittedEvents: { event: string; payload: any }[];
   let listeners: Map<string, Set<(data: any) => void>>;
+  let signalingConnected: ReturnType<typeof signal<boolean>>;
 
   const catalogMeasures: Measure[] = [
     { id: 1, name: 'Eigenschutz & Notfallstelle sichern', description: 'Gefahren prüfen.', tags: ['Basis'] },
@@ -55,10 +57,12 @@ describe('PlanSelector', () => {
   }
 
   beforeEach(async () => {
+    try { sessionStorage.clear(); } catch {}
     measuresSubject = new BehaviorSubject<Measure[]>(catalogMeasures);
     plansSubject = new BehaviorSubject<Plan[]>(catalogPlans);
     emittedEvents = [];
     listeners = new Map();
+    signalingConnected = signal(true);
 
     await TestBed.configureTestingModule({
       imports: [PlanSelector],
@@ -73,12 +77,18 @@ describe('PlanSelector', () => {
             fetchInitialData: () => {},
             plans$: plansSubject.asObservable(),
             availableMeasures$: measuresSubject.asObservable(),
+            loading: signal(false),
+            usingFallbackCatalog: signal(false),
+            loadError: signal(false),
           },
         },
         {
           provide: SignalingService,
           useValue: {
-            isConnected: true,
+            connected: signalingConnected,
+            get isConnected() {
+              return signalingConnected();
+            },
             connect: () => {},
             on: (event: string, cb: (data: any) => void) => {
               if (!listeners.has(event)) listeners.set(event, new Set());
@@ -106,10 +116,11 @@ describe('PlanSelector', () => {
 
   afterEach(() => {
     flowService.reset();
+    try { sessionStorage.clear(); } catch {}
     fixture.destroy();
   });
 
-  it('should display only featured plans/measures initially and reveal hidden items via search (#159)', () => {
+  it('should display only featured plans/measures initially and reveal hidden items via search (#159, F8)', () => {
     const compiled = fixture.nativeElement as HTMLElement;
 
     expect(component.filteredPlans.length).toBe(4);
@@ -120,31 +131,31 @@ describe('PlanSelector', () => {
       'Ersticken durch Fremdkörper',
     ]);
 
-    expect(component.filteredMeasures.length).toBe(5);
+    expect(component.filteredMeasures.length).toBe(4);
     expect(component.filteredMeasures.map((m) => m.name)).toEqual([
       'Herzdruckmassage (Erwachsene)',
       'Stabile Seitenlage',
       'Defibrillator (AED) anwenden',
       'Blutung durch direkten Druck stoppen',
-      'Druckverband anlegen',
     ]);
 
     const hint = compiled.querySelector('.catalog-featured-hint');
     expect(hint).toBeTruthy();
-    expect(hint?.textContent).toContain('5 Einträge über Suche');
+    expect(hint?.textContent).toContain('6 Einträge über Suche');
 
-    // "Alle anzeigen"-Toggle macht alle Einträge ohne Suche sichtbar (F4)
-    const showAllBtn = compiled.querySelector('.btn-toggle-catalog') as HTMLButtonElement;
+    // "Alle anzeigen"-Toggle macht alle Einträge ohne Suche sichtbar (F4, F8)
+    const showAllBtn = compiled.querySelector('.btn-toggle-catalog.header-toggle') as HTMLButtonElement;
     expect(showAllBtn).toBeTruthy();
     showAllBtn.click();
     fixture.detectChanges();
     expect(component.filteredPlans.length).toBe(6);
     expect(component.filteredMeasures.length).toBe(8);
-    expect(compiled.querySelector('.btn-toggle-catalog')?.textContent?.trim()).toBe('Nur Wichtigste');
+    expect(compiled.querySelector('.btn-toggle-catalog.header-toggle')?.textContent?.trim()).toBe('Nur Wichtigste');
 
-    (compiled.querySelector('.btn-toggle-catalog') as HTMLButtonElement).click();
+    (compiled.querySelector('.btn-toggle-catalog.header-toggle') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(component.filteredPlans.length).toBe(4);
+    expect(component.filteredMeasures.length).toBe(4);
 
     // Suche findet zuvor ausgeblendete Einträge
     component.searchTerm = 'Schlaganfall';
@@ -159,10 +170,10 @@ describe('PlanSelector', () => {
     component.clearSearch();
     fixture.detectChanges();
     expect(component.filteredPlans.length).toBe(4);
-    expect(component.filteredMeasures.length).toBe(5);
+    expect(component.filteredMeasures.length).toBe(4);
   });
 
-  it('should auto-expand the active measure details, hide redundant preview when expanded, and update on step transitions (#160, F7)', () => {
+  it('should auto-expand the active measure details, omit preview icon on active row, and update on step transitions (#160, F9)', () => {
     component.addToQueue('measure', catalogMeasures[1]);
     component.addToQueue('measure', catalogMeasures[3]);
     fixture.detectChanges();
@@ -177,12 +188,15 @@ describe('PlanSelector', () => {
     const currentRow = compiled.querySelector('.queue-item-row.current') as HTMLElement;
     expect(currentRow.querySelector('.row-action-btn.preview')).toBeNull();
 
-    // Manuelles Zuklappen testen -> Vorschau-Button erscheint wieder
+    // Manuelles Zuklappen hält aktive Zeile ruhig (weiterhin ohne Vorschau-Icon; nicht-aktive Zeile hat Vorschau)
     const collapseBtn = compiled.querySelector('.toggle-expand') as HTMLButtonElement;
     collapseBtn.click();
     fixture.detectChanges();
     expect(compiled.querySelectorAll('.queue-item-details').length).toBe(0);
-    expect(currentRow.querySelector('.row-action-btn.preview')).toBeTruthy();
+    expect(currentRow.querySelector('.row-action-btn.preview')).toBeNull();
+
+    const rows = compiled.querySelectorAll('.queue-item-row:not(.frozen)');
+    expect(rows[1].querySelector('.row-action-btn.preview')).toBeTruthy();
 
     // Wechsel zum nächsten Schritt klappt neuen Schritt automatisch auf
     triggerProgress(step2.uid, [step1.uid]);
@@ -191,7 +205,7 @@ describe('PlanSelector', () => {
     expect(expandedDetails[0].textContent).toContain('Elektroden aufkleben.');
   });
 
-  it('should integrate remote navigation into queue column with pending feedback and keyboard shortcuts (#161, F2, F5, F6)', () => {
+  it('should integrate remote navigation into queue column with safe Ctrl+Shift shortcuts (#161, F2, F5)', () => {
     component.addToQueue('measure', catalogMeasures[1]);
     component.addToQueue('measure', catalogMeasures[3]);
     fixture.detectChanges();
@@ -215,21 +229,30 @@ describe('PlanSelector', () => {
     expect(emittedEvents.some((e) => e.event === 'instruction-previous')).toBeTrue();
     expect(prevBtn().getAttribute('aria-busy')).toBe('true');
 
+    // Alt+ArrowLeft darf NICHT mehr ausgelöst werden (Browser-Back-Kollision F2)
+    emittedEvents = [];
+    component.handleKeyboardEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true }));
+    expect(emittedEvents.some((e) => e.event === 'instruction-previous')).toBeFalse();
+
     // Nach Rückkehr vom Handy sind Pending-Status & Buttons zurückgesetzt
     triggerProgress(step1.uid, []);
     expect(prevBtn().getAttribute('aria-busy')).toBe('false');
     expect(prevBtn().disabled).toBeTrue();
     expect(nextBtn().disabled).toBeFalse();
 
-    // Alt+ArrowRight Shortcut löst Weiter aus (F6)
+    // Ctrl+Shift+ArrowRight Shortcut löst Weiter sicher aus (F2)
     emittedEvents = [];
-    const altRight = new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true });
-    component.handleKeyboardEvent(altRight);
+    const ctrlShiftRight = new KeyboardEvent('keydown', {
+      key: 'ArrowRight',
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    component.handleKeyboardEvent(ctrlShiftRight);
     fixture.detectChanges();
     expect(emittedEvents.some((e) => e.event === 'instruction-next')).toBeTrue();
   });
 
-  it('should delete queue items immediately with 1 click (no modal) and support Undo in notice banner (F1)', () => {
+  it('should delete queue items immediately with 1 click, preserve newer items on surgical Undo, and support Ctrl+Z (F1, F3, F17)', () => {
     component.addToQueue('measure', catalogMeasures[1]);
     component.addToQueue('measure', catalogMeasures[3]);
     fixture.detectChanges();
@@ -243,10 +266,49 @@ describe('PlanSelector', () => {
     const undoBtn = compiled.querySelector('.btn-undo-notice') as HTMLButtonElement;
     expect(undoBtn).toBeTruthy();
 
-    undoBtn.click();
+    // Nach Löschen wird ein neuer Schritt ergänzt -> Undo fügt gelöschten wieder vorne ein ohne neuen zu verlieren
+    component.addToQueue('measure', catalogMeasures[2]);
     fixture.detectChanges();
     expect(flowService.pendingSteps().length).toBe(2);
+
+    component.handleKeyboardEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }));
+    fixture.detectChanges();
+    expect(flowService.pendingSteps().length).toBe(3);
+    expect(flowService.pendingSteps()[0].name).toBe('Herzdruckmassage (Erwachsene)');
     expect(compiled.querySelector('.btn-undo-notice')).toBeNull();
+
+    // Singular-Grammatik bei 1 übrigem Schritt
+    flowService.removePending(flowService.pendingSteps()[0].uid);
+    flowService.removePending(flowService.pendingSteps()[0].uid);
+    fixture.detectChanges();
+    component.clearQueue();
+    fixture.detectChanges();
+    expect(compiled.querySelector('.undo-text')?.textContent?.trim()).toBe('1 offenen Schritt entfernt.');
+  });
+
+  it('should pass callable toggleSelection handler to PreviewMeasureDialog (F1 crash fix) and support Enter dispatch from search (F5)', () => {
+    const componentDialog = fixture.debugElement.injector.get(MatDialog);
+    const dialogSpy = spyOn(componentDialog, 'open').and.returnValue({
+      id: 'test-dlg',
+      beforeClosed: () => EMPTY,
+    } as any);
+    component.previewMeasure(catalogMeasures[1]);
+    expect(dialogSpy).toHaveBeenCalled();
+    const config = dialogSpy.calls.mostRecent().args[1] as { data?: { toggleSelection?: unknown } };
+    expect(typeof config.data?.toggleSelection).toBe('function');
+
+    // Suche + Enter übergibt gewählten Katalog-Eintrag direkt (F5)
+    const inputEl = component.catalogSearchInput!.nativeElement;
+    component.searchTerm = 'Seitenlage';
+    component.applyFilter();
+    fixture.detectChanges();
+
+    const enterEv = new KeyboardEvent('keydown', { key: 'Enter' });
+    Object.defineProperty(enterEv, 'target', { value: inputEl });
+    component.handleKeyboardEvent(enterEv);
+    fixture.detectChanges();
+
+    expect(flowService.pendingSteps().some((s) => s.name === 'Stabile Seitenlage')).toBeTrue();
   });
 
   it('should not clear search on Escape when component is hidden (F13)', () => {
@@ -263,26 +325,33 @@ describe('PlanSelector', () => {
     expect(component.searchTerm).toBe('Verbrennung');
   });
 
-  it('should keep only the last completed step visible above active and toggle scroll state (#162, F11, F12)', () => {
+  it('should keep only the last completed step visible above active and toggle scroll state when history overflows (#162, F14)', () => {
+    const hostEl = fixture.nativeElement as HTMLElement;
+    hostEl.style.display = 'block';
+    hostEl.style.height = '420px';
+    hostEl.style.width = '980px';
+
     component.addToQueue('measure', catalogMeasures[0]);
     component.addToQueue('measure', catalogMeasures[1]);
+    component.addToQueue('measure', catalogMeasures[2]);
     component.addToQueue('measure', catalogMeasures[3]);
     fixture.detectChanges();
 
-    const [step1, step2, step3] = flowService.pendingSteps();
+    const [step1, step2, step3, step4] = flowService.pendingSteps();
     const queueBodyEl = component.queueBody!.nativeElement;
     const scrollToSpy = spyOn(queueBodyEl, 'scrollTo');
 
-    triggerProgress(step3.uid, [step1.uid, step2.uid]);
+    triggerProgress(step4.uid, [step1.uid, step2.uid, step3.uid]);
     component.alignHistoryScroll('auto');
+    fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
     const lastCompleted = compiled.querySelectorAll('[data-last-completed="true"]');
     expect(lastCompleted.length).toBe(1);
-    expect(lastCompleted[0].textContent).toContain('Herzdruckmassage (Erwachsene)');
+    expect(lastCompleted[0].textContent).toContain('Stabile Seitenlage');
     expect(lastCompleted[0].querySelector('.last-completed-badge')?.textContent?.trim()).toBe('Zuletzt');
     expect(compiled.querySelector('.queue-pending-region')?.classList.contains('has-scrolled-history')).toBeTrue();
-    expect(compiled.querySelector('.btn-scroll-history')?.textContent).toContain('1 ältere');
+    expect(compiled.querySelector('.btn-scroll-history')?.textContent).toContain('2 ältere');
     expect(scrollToSpy).toHaveBeenCalled();
 
     scrollToSpy.calls.reset();

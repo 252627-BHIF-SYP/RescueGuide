@@ -1,54 +1,27 @@
 <div class="workspace-dual-column">
-  <!-- Feedback / Dispatch Notice Banner (inkl. 1-Klick-Undo ohne Modal) -->
-  @if (dispatchNotice) {
-    <div
-      class="dispatch-notice-banner animate-slide-down"
-      [class.error]="dispatchError"
-      [attr.role]="dispatchError ? 'alert' : 'status'"
-      [attr.aria-live]="dispatchError ? 'assertive' : 'polite'"
-    >
-      <div class="notice-inner">
-        <mat-icon class="notice-icon" aria-hidden="true">{{
-          dispatchError ? 'error_outline' : 'check_circle'
-        }}</mat-icon>
-        <span class="notice-text">{{ dispatchNotice }}</span>
-      </div>
-      <div class="notice-actions">
-        @if (undoPendingSnapshot) {
-          <button type="button" class="btn-undo-notice" (click)="undoLastRemoval()">
-            Rückgängig
-          </button>
-        }
-        <button
-          type="button"
-          class="notice-close-btn"
-          (click)="dismissNotice()"
-          aria-label="Meldung schließen"
-        >
-          <mat-icon aria-hidden="true">close</mat-icon>
-        </button>
-      </div>
-    </div>
-  }
-
   <div class="columns-grid">
     <!-- ═══════════════════════════════════════════════════════════════ -->
-    <!-- SPALTE 1: KATALOG (Pläne & Sofortmaßnahmen)                     -->
+    <!-- SPALTE 1: KATALOG (Einsatzpläne & Sofortmaßnahmen)              -->
     <!-- ═══════════════════════════════════════════════════════════════ -->
     <section class="catalog-column" aria-label="Maßnahmen- und Plankatalog">
       <div class="catalog-header-bar">
         <div class="column-title-row">
           <div class="title-with-icon">
             <mat-icon class="col-icon" aria-hidden="true">menu_book</mat-icon>
-            <h3>Katalog</h3>
+            <h2>Katalog</h2>
           </div>
-          <span class="catalog-stats">
-            @if (!isSearching && !showAllCatalog && (hiddenPlansCount > 0 || hiddenMeasuresCount > 0)) {
-              Wichtigste ({{ visibleCatalogCount }} von {{ totalCatalogCount }})
-            } @else {
-              {{ filteredPlans.length }} Pläne &bull; {{ filteredMeasures.length }} Maßnahmen
+          <div class="catalog-header-meta">
+            <span class="catalog-stats">{{ catalogStatsText }}</span>
+            @if (!isSearching && filterCategory === 'all' && (hiddenCatalogCount > 0 || canCollapseCatalog)) {
+              <button
+                type="button"
+                class="btn-toggle-catalog header-toggle"
+                (click)="toggleShowAllCatalog()"
+              >
+                {{ showAllCatalog ? 'Nur Wichtigste' : 'Alle anzeigen' }}
+              </button>
             }
-          </span>
+          </div>
         </div>
 
         <div class="catalog-search-box">
@@ -59,10 +32,15 @@
             class="search-input"
             [(ngModel)]="searchTerm"
             (ngModelChange)="applyFilter()"
-            placeholder="Maßnahme oder Plan nach Name oder Thema suchen (/)..."
-            aria-label="Plan oder Maßnahme suchen"
+            placeholder="Einsatzplan oder Maßnahme suchen..."
+            aria-label="Einsatzplan oder Maßnahme suchen"
+            [attr.aria-activedescendant]="
+              activeCatalogIndex >= 0 ? 'catalog-opt-' + activeCatalogIndex : null
+            "
           />
-          @if (searchTerm) {
+          @if (!searchTerm) {
+            <kbd class="search-kbd" aria-hidden="true">/</kbd>
+          } @else {
             <button
               type="button"
               class="clear-btn"
@@ -86,7 +64,11 @@
             <span>{{
               !isSearching && !showAllCatalog && hiddenCatalogCount > 0 ? 'Wichtigste' : 'Alle'
             }}</span>
-            <span class="pill-count">{{ filteredPlans.length + filteredMeasures.length }}</span>
+            <span class="pill-count">{{
+              !isSearching && !showAllCatalog && hiddenCatalogCount > 0
+                ? visibleCatalogCount
+                : totalCatalogCount
+            }}</span>
           </button>
 
           <button
@@ -97,8 +79,8 @@
             (click)="setFilterCategory('plans')"
           >
             <mat-icon aria-hidden="true">playlist_play</mat-icon>
-            <span>Pläne</span>
-            <span class="pill-count">{{ filteredPlans.length }}</span>
+            <span>Einsatzpläne</span>
+            <span class="pill-count">{{ allPlans.length }}</span>
           </button>
 
           <button
@@ -110,10 +92,17 @@
           >
             <mat-icon aria-hidden="true">healing</mat-icon>
             <span>Sofortmaßnahmen</span>
-            <span class="pill-count">{{ filteredMeasures.length }}</span>
+            <span class="pill-count">{{ allMeasures.length }}</span>
           </button>
         </div>
       </div>
+
+      @if (isUsingFallbackCatalog) {
+        <div class="catalog-fallback-note" role="status">
+          <mat-icon aria-hidden="true">cloud_off</mat-icon>
+          <span>Lokaler Notfall-Basiskatalog (Server nicht erreichbar)</span>
+        </div>
+      }
 
       <div
         class="catalog-body"
@@ -133,7 +122,18 @@
 
             <div class="catalog-items-list">
               @for (plan of filteredPlans; track plan.id) {
-                <div class="catalog-item-card plan-item" cdkDrag [cdkDragData]="plan">
+                <div
+                  class="catalog-item-card plan-item"
+                  [class.is-kb-active]="isCatalogKeyboardActive('plan', plan.id)"
+                  [id]="
+                    isCatalogKeyboardActive('plan', plan.id)
+                      ? 'catalog-opt-' + activeCatalogIndex
+                      : null
+                  "
+                  (click)="previewPlan(plan, $event)"
+                  cdkDrag
+                  [cdkDragData]="plan"
+                >
                   <div class="card-main-content">
                     <div class="card-icon-box plan-bg">
                       <mat-icon aria-hidden="true">playlist_play</mat-icon>
@@ -142,10 +142,20 @@
                     <div class="card-details">
                       <div class="card-name-line">
                         <span class="item-name">{{ plan.name }}</span>
-                        @if (countInQueue('plan', plan.id) > 0) {
-                          <span class="in-queue-badge">
+                        <span class="item-step-meta"
+                          >{{ plan.measures.length }}
+                          {{ plan.measures.length === 1 ? 'Schritt' : 'Schritte' }}</span
+                        >
+                        @if (countOpenInQueue('plan', plan.id) > 0) {
+                          <span class="in-queue-badge open">
+                            <mat-icon aria-hidden="true">schedule</mat-icon>
+                            {{ countOpenInQueue('plan', plan.id) }}× offen
+                          </span>
+                        }
+                        @if (countCompletedInQueue('plan', plan.id) > 0) {
+                          <span class="in-queue-badge done">
                             <mat-icon aria-hidden="true">check</mat-icon>
-                            {{ countInQueue('plan', plan.id) }}x übergeben
+                            {{ countCompletedInQueue('plan', plan.id) }}× erledigt
                           </span>
                         }
                       </div>
@@ -167,7 +177,7 @@
                         class="btn-add-to-queue"
                         (click)="addToQueue('plan', plan, $event)"
                         matTooltip="Sofort an Ersthelfer übergeben"
-                        [attr.aria-label]="'Plan ' + plan.name + ' übergeben'"
+                        [attr.aria-label]="'Einsatzplan ' + plan.name + ' übergeben'"
                       >
                         <mat-icon aria-hidden="true">add</mat-icon>
                       </button>
@@ -192,7 +202,18 @@
 
             <div class="catalog-items-list">
               @for (measure of filteredMeasures; track measure.id) {
-                <div class="catalog-item-card measure-item" cdkDrag [cdkDragData]="measure">
+                <div
+                  class="catalog-item-card measure-item"
+                  [class.is-kb-active]="isCatalogKeyboardActive('measure', measure.id)"
+                  [id]="
+                    isCatalogKeyboardActive('measure', measure.id)
+                      ? 'catalog-opt-' + activeCatalogIndex
+                      : null
+                  "
+                  (click)="previewMeasure(measure, $event)"
+                  cdkDrag
+                  [cdkDragData]="measure"
+                >
                   <div class="card-main-content">
                     <div class="card-icon-box measure-bg">
                       <mat-icon aria-hidden="true">healing</mat-icon>
@@ -201,10 +222,16 @@
                     <div class="card-details">
                       <div class="card-name-line">
                         <span class="item-name">{{ measure.name }}</span>
-                        @if (countInQueue('measure', measure.id) > 0) {
-                          <span class="in-queue-badge">
+                        @if (countOpenInQueue('measure', measure.id) > 0) {
+                          <span class="in-queue-badge open">
+                            <mat-icon aria-hidden="true">schedule</mat-icon>
+                            {{ countOpenInQueue('measure', measure.id) }}× offen
+                          </span>
+                        }
+                        @if (countCompletedInQueue('measure', measure.id) > 0) {
+                          <span class="in-queue-badge done">
                             <mat-icon aria-hidden="true">check</mat-icon>
-                            {{ countInQueue('measure', measure.id) }}x übergeben
+                            {{ countCompletedInQueue('measure', measure.id) }}× erledigt
                           </span>
                         }
                       </div>
@@ -263,7 +290,7 @@
           </div>
         }
 
-        @if (catalogLoading && allPlans.length === 0 && allMeasures.length === 0) {
+        @if (isCatalogLoading && allPlans.length === 0 && allMeasures.length === 0) {
           <div class="catalog-empty-state" role="status">
             <mat-icon aria-hidden="true">hourglass_top</mat-icon>
             <p>Katalog wird geladen…</p>
@@ -296,13 +323,25 @@
         <div class="queue-title-row">
           <div class="title-with-icon">
             <mat-icon class="queue-icon" aria-hidden="true">playlist_add_check</mat-icon>
-            <h3>Live-Ablauf beim Ersthelfer</h3>
+            <h2>Live-Ablauf beim Ersthelfer</h2>
           </div>
 
           <div class="queue-header-badges">
+            <button
+              type="button"
+              class="btn-shortcuts-toggle"
+              [attr.aria-expanded]="showShortcutsHelp"
+              (click)="toggleShortcutsHelp()"
+              matTooltip="Tastaturkürzel anzeigen"
+              aria-label="Tastaturkürzel anzeigen"
+            >
+              ?
+            </button>
+
             <span
               class="sync-status"
               [class.live]="flow.canReachMobile"
+              [class.offline]="!flow.canReachMobile"
               [matTooltip]="
                 flow.canReachMobile
                   ? 'Änderungen werden live an das Ersthelfer-Handy übertragen'
@@ -327,6 +366,22 @@
           </div>
         </div>
 
+        @if (showShortcutsHelp) {
+          <div class="shortcuts-popover" role="region" aria-label="Tastaturkürzel">
+            <div class="shortcut-item"><kbd>/</kbd> Suche fokussieren</div>
+            <div class="shortcut-item"><kbd>↑</kbd><kbd>↓</kbd> + <kbd>Enter</kbd> Sofort senden</div>
+            <div class="shortcut-item"><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>←/→</kbd> Schritt steuern</div>
+            <div class="shortcut-item"><kbd>Strg</kbd>+<kbd>Z</kbd> Rückgängig</div>
+          </div>
+        }
+
+        @if (!flow.synced() && flow.pendingSteps().length > 0) {
+          <div class="unsynced-banner" role="status">
+            <mat-icon aria-hidden="true">sync_problem</mat-icon>
+            <span>Wartet auf Verbindung – offene Schritte werden automatisch synchronisiert.</span>
+          </div>
+        }
+
         @if (flow.hasSteps()) {
           <div class="queue-progress-strip">
             <div class="progress-meta">
@@ -347,6 +402,7 @@
 
             <div class="progress-current">
               <span class="sr-only" aria-live="polite">
+                {{ navigationAnnouncement() }}
                 @if (flow.currentStep(); as activeAnnouncement) {
                   Aktiver Schritt beim Ersthelfer: {{ activeAnnouncement.name }}
                 } @else {
@@ -356,14 +412,14 @@
 
               <div class="progress-current-copy">
                 @if (flow.currentStep(); as current) {
-                  <span>Aktiv am Handy:</span>
+                  <span>Beim Ersthelfer aktiv:</span>
                   <strong [title]="current.name">{{ current.name }}</strong>
                 } @else {
                   <span>Alle übergebenen Schritte abgeschlossen.</span>
                 }
               </div>
 
-              <div class="remote-nav-controls" role="group" aria-label="Maßnahmen am Handy steuern">
+              <div class="remote-nav-controls" role="group" aria-label="Maßnahmen beim Ersthelfer steuern">
                 <span class="tooltip-wrap" [matTooltip]="previousTooltip">
                   <button
                     type="button"
@@ -371,7 +427,7 @@
                     [class.is-pending]="navigationPendingDirection === 'prev'"
                     [disabled]="!canGoPreviousInstruction"
                     [attr.aria-busy]="navigationPendingDirection === 'prev'"
-                    aria-keyshortcuts="Alt+ArrowLeft"
+                    aria-keyshortcuts="Control+Shift+ArrowLeft"
                     (click)="previousMobileInstruction()"
                   >
                     <mat-icon aria-hidden="true">{{
@@ -388,7 +444,7 @@
                     [class.is-pending]="navigationPendingDirection === 'next'"
                     [disabled]="!canAdvanceInstruction"
                     [attr.aria-busy]="navigationPendingDirection === 'next'"
-                    aria-keyshortcuts="Alt+ArrowRight"
+                    aria-keyshortcuts="Control+Shift+ArrowRight"
                     (click)="advanceMobileInstruction()"
                   >
                     <mat-icon aria-hidden="true">{{
@@ -410,7 +466,7 @@
             <div class="flow-section-label history-sticky">
               <mat-icon aria-hidden="true">history</mat-icon>
               <span>Verlauf – erledigt</span>
-              @if (flow.completedSteps().length > 1) {
+              @if (flow.completedSteps().length > 1 && (hasHiddenHistory() || isViewingOlderHistory())) {
                 <button
                   type="button"
                   class="btn-scroll-history"
@@ -440,7 +496,6 @@
                   class="queue-item-row frozen"
                   [class.last-completed]="i === flow.completedSteps().length - 1"
                   [attr.data-last-completed]="i === flow.completedSteps().length - 1 ? 'true' : null"
-                  matTooltip="Erledigt – über „Zurück“ erneut aktivierbar"
                 >
                   <div class="frozen-icon">
                     <mat-icon aria-hidden="true">check_circle</mat-icon>
@@ -464,6 +519,15 @@
                     <mat-icon aria-hidden="true">schedule</mat-icon>
                     {{ formatTime(step.completedAt) }}
                   </span>
+                  <button
+                    type="button"
+                    class="row-action-btn frozen-preview"
+                    (click)="previewMeasure(step.measure, $event)"
+                    matTooltip="Details des erledigten Schritts ansehen"
+                    [attr.aria-label]="'Details für erledigten Schritt ' + step.name + ' ansehen'"
+                  >
+                    <mat-icon aria-hidden="true">visibility</mat-icon>
+                  </button>
                 </div>
               }
             </div>
@@ -472,7 +536,7 @@
 
         <div
           class="queue-pending-region"
-          [class.has-scrolled-history]="flow.completedSteps().length > 1"
+          [class.has-scrolled-history]="flow.completedSteps().length > 1 && flow.pendingSteps().length > 0"
         >
           @if (flow.completedSteps().length > 0 || flow.pendingSteps().length > 0) {
             <div class="flow-section-label pending">
@@ -493,17 +557,25 @@
             (cdkDropListDropped)="onQueueDrop($event)"
           >
             @if (flow.pendingSteps().length === 0) {
-              <div class="queue-empty-dropzone" [class.compact]="flow.completedSteps().length > 0">
-                <div class="dropzone-bubble">
-                  <mat-icon aria-hidden="true">playlist_play</mat-icon>
+              @if (flow.completedSteps().length > 0) {
+                <div class="queue-complete-card" role="status">
+                  <mat-icon aria-hidden="true">task_alt</mat-icon>
+                  <div>
+                    <h3>Alle {{ flow.completedSteps().length }} Schritte abgeschlossen</h3>
+                    <p>
+                      Weitere Maßnahmen links im Katalog auswählen oder über „Zurück“ erneut beim
+                      Ersthelfer aktivieren.
+                    </p>
+                  </div>
                 </div>
-                <h4>
-                  {{
-                    flow.completedSteps().length > 0
-                      ? 'Keine offenen Schritte'
-                      : 'Noch keine Maßnahmen übergeben'
-                  }}
-                </h4>
+              }
+              <div class="queue-empty-dropzone" [class.compact]="flow.completedSteps().length > 0">
+                @if (flow.completedSteps().length === 0) {
+                  <div class="dropzone-bubble">
+                    <mat-icon aria-hidden="true">playlist_play</mat-icon>
+                  </div>
+                  <h3>Noch keine Maßnahmen übergeben</h3>
+                }
                 <p>
                   Klicken Sie im Katalog auf <strong>+</strong> oder ziehen Sie Pläne und Maßnahmen
                   hierher – sie erscheinen <strong>sofort</strong> beim Ersthelfer.
@@ -532,6 +604,7 @@
                     [class.current]="isCurrent(step)"
                     [class.expanded]="isStepExpanded(step)"
                     [class.in-plan]="!!step.planInstanceId"
+                    [class.just-confirmed]="justConfirmedUid() === step.uid"
                     cdkDrag
                     [cdkDragData]="step"
                   >
@@ -573,26 +646,34 @@
 
                       <div class="queue-item-actions">
                         @if (flow.pendingSteps().length > 1) {
-                          <button
-                            type="button"
-                            class="row-action-btn reorder-btn"
-                            [disabled]="i === 0"
-                            (click)="moveQueueStep(i, -1, $event)"
-                            matTooltip="Nach oben"
-                            [attr.aria-label]="step.name + ' nach oben verschieben'"
-                          >
-                            <mat-icon aria-hidden="true">arrow_upward</mat-icon>
-                          </button>
-                          <button
-                            type="button"
-                            class="row-action-btn reorder-btn"
-                            [disabled]="i === flow.pendingSteps().length - 1"
-                            (click)="moveQueueStep(i, 1, $event)"
-                            matTooltip="Nach unten"
-                            [attr.aria-label]="step.name + ' nach unten verschieben'"
-                          >
-                            <mat-icon aria-hidden="true">arrow_downward</mat-icon>
-                          </button>
+                          <div class="reorder-group">
+                            <button
+                              type="button"
+                              class="row-action-btn reorder-btn"
+                              [disabled]="i === 0"
+                              (click)="moveQueueStep(i, -1, $event)"
+                              [matTooltip]="
+                                i === 1 ? 'Sofort als aktiven Schritt vorziehen' : 'Nach oben'
+                              "
+                              [attr.aria-label]="
+                                i === 1
+                                  ? step.name + ' sofort als aktiven Schritt vorziehen'
+                                  : step.name + ' nach oben verschieben'
+                              "
+                            >
+                              <mat-icon aria-hidden="true">arrow_upward</mat-icon>
+                            </button>
+                            <button
+                              type="button"
+                              class="row-action-btn reorder-btn"
+                              [disabled]="i === flow.pendingSteps().length - 1"
+                              (click)="moveQueueStep(i, 1, $event)"
+                              matTooltip="Nach unten"
+                              [attr.aria-label]="step.name + ' nach unten verschieben'"
+                            >
+                              <mat-icon aria-hidden="true">arrow_downward</mat-icon>
+                            </button>
+                          </div>
                         }
 
                         @if (isCurrent(step)) {
@@ -614,9 +695,7 @@
                               isStepExpanded(step) ? 'expand_less' : 'expand_more'
                             }}</mat-icon>
                           </button>
-                        }
-
-                        @if (!isStepExpanded(step)) {
+                        } @else {
                           <button
                             type="button"
                             class="row-action-btn preview"
@@ -628,11 +707,10 @@
                           </button>
                         }
 
-                        <span class="action-divider" aria-hidden="true"></span>
-
                         <button
                           type="button"
                           class="btn-remove-queue"
+                          [class.is-active-remove]="isCurrent(step)"
                           (click)="removeFromQueue(step, $event)"
                           matTooltip="Entfernen"
                           [attr.aria-label]="step.name + ' aus dem Ablauf entfernen'"
@@ -664,7 +742,7 @@
                             [src]="step.imageUrl"
                             [alt]="step.name"
                             decoding="async"
-                            (load)="scheduleHistoryScroll('auto')"
+                            (load)="onActiveStepImageLoad()"
                             (error)="onStepImageError(step.uid)"
                           />
                         }
@@ -679,4 +757,63 @@
       </div>
     </section>
   </div>
+
+  <!-- Schwebende Feedback- & Undo-Toasts (ohne Layout-Shift) -->
+  @if (dispatchNotice || undoAction) {
+    <div class="floating-feedback-stack">
+      @if (dispatchNotice) {
+        <div
+          class="dispatch-notice-banner animate-slide-down"
+          [class.error]="dispatchError"
+          [attr.role]="dispatchError ? 'alert' : 'status'"
+          [attr.aria-live]="dispatchError ? 'assertive' : 'polite'"
+        >
+          <div class="notice-inner">
+            <mat-icon class="notice-icon" aria-hidden="true">{{
+              dispatchError ? 'error_outline' : 'check_circle'
+            }}</mat-icon>
+            <span class="notice-text">{{ dispatchNotice }}</span>
+          </div>
+          <button
+            type="button"
+            class="notice-close-btn"
+            (click)="dismissNotice()"
+            aria-label="Meldung schließen"
+          >
+            <mat-icon aria-hidden="true">close</mat-icon>
+          </button>
+        </div>
+      }
+
+      @if (undoAction) {
+        <div
+          class="undo-toast animate-slide-down"
+          role="status"
+          aria-live="polite"
+          (mouseenter)="pauseUndoTimer()"
+          (mouseleave)="resumeUndoTimer()"
+          (focusin)="pauseUndoTimer()"
+          (focusout)="resumeUndoTimer()"
+        >
+          <div class="undo-toast-row">
+            <mat-icon class="undo-icon" aria-hidden="true">delete_outline</mat-icon>
+            <span class="undo-text">{{ undoAction.label }}</span>
+            <button type="button" class="btn-undo-notice" (click)="undoLastRemoval()">
+              <span>Rückgängig</span>
+              <kbd aria-hidden="true">Strg+Z</kbd>
+            </button>
+            <button
+              type="button"
+              class="notice-close-btn undo-close"
+              (click)="dismissUndoToast()"
+              aria-label="Rückgängig-Hinweis schließen"
+            >
+              <mat-icon aria-hidden="true">close</mat-icon>
+            </button>
+          </div>
+          <div class="undo-progress-bar" aria-hidden="true"><span></span></div>
+        </div>
+      }
+    </div>
+  }
 </div>

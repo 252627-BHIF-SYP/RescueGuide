@@ -31,6 +31,7 @@ describe('InstructionFlowService', () => {
   }
 
   beforeEach(() => {
+    try { sessionStorage.clear(); } catch {}
     listeners = new Map();
     emittedEvents = [];
     connected = true;
@@ -65,6 +66,11 @@ describe('InstructionFlowService', () => {
     callContext = TestBed.inject(CallContextService);
     callContext.setActiveCallId('mobile-user-1');
     service = TestBed.inject(InstructionFlowService);
+  });
+
+  afterEach(() => {
+    service.reset();
+    try { sessionStorage.clear(); } catch {}
   });
 
   it('should not emit instruction-previous when no completed steps exist (#161)', () => {
@@ -162,5 +168,39 @@ describe('InstructionFlowService', () => {
 
     service.restorePendingSnapshot(snapshot);
     expect(service.pendingSteps().map((s) => s.uid)).toEqual([stepB.uid]);
+  });
+
+  it('should surgically reinsert removed steps without overwriting newly added steps (F3)', () => {
+    service.addMeasure(sampleMeasureA);
+    const [stepA] = service.pendingSteps();
+    service.removePending(stepA.uid);
+
+    service.addMeasure(sampleMeasureB);
+    const [stepB] = service.pendingSteps();
+
+    service.reinsertRemovedSteps([{ step: stepA, index: 0 }]);
+    expect(service.pendingSteps().map((s) => s.uid)).toEqual([stepA.uid, stepB.uid]);
+    expect(service.currentStep()?.uid).toBe(stepA.uid);
+  });
+
+  it('should optimistically promote index-0 step to currentStep on movePending (F10)', () => {
+    service.addMeasure(sampleMeasureA);
+    service.addMeasure(sampleMeasureB);
+    const [stepA, stepB] = service.pendingSteps();
+    expect(service.currentStep()?.uid).toBe(stepA.uid);
+
+    service.movePending(1, 0);
+    expect(service.pendingSteps().map((s) => s.uid)).toEqual([stepB.uid, stepA.uid]);
+    expect(service.currentStep()?.uid).toBe(stepB.uid);
+  });
+
+  it('should persist flow state in sessionStorage and clear it on reset (F19)', () => {
+    service.addMeasure(sampleMeasureA);
+    const storedRaw = sessionStorage.getItem('rg_flow_state_mobile-user-1');
+    expect(storedRaw).toBeTruthy();
+    expect(storedRaw).toContain('Herzdruckmassage');
+
+    service.reset();
+    expect(sessionStorage.getItem('rg_flow_state_mobile-user-1')).toBeNull();
   });
 });
