@@ -227,7 +227,7 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
 
       .measure-sub-meta {
         font-size: 0.72rem;
-        color: #94a3b8;
+        color: #475569;
       }
     }
 
@@ -270,13 +270,20 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
 
 // Dialog Actions
 .dialog-actions-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
   padding: 12px 24px !important;
   border-top: 1px solid $border;
   background-color: #fafbfc;
 
-  .close-btn {
+  .close-btn,
+  .dispatch-plan-btn {
     border-radius: 6px;
     font-weight: 600;
+  }
+
+  .primary-action {
     background: $accent !important;
     color: #fff !important;
   }

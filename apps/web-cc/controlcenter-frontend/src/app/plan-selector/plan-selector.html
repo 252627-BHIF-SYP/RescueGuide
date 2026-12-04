@@ -25,6 +25,10 @@
             (ngModelChange)="applyFilter()"
             placeholder="Einsatzplan oder Maßnahme suchen..."
             aria-label="Einsatzplan oder Maßnahme suchen"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls="catalogDropList"
+            [attr.aria-expanded]="visibleCatalogEntries.length > 0"
             [attr.aria-activedescendant]="
               activeCatalogIndex >= 0 ? 'catalog-opt-' + activeCatalogIndex : null
             "
@@ -107,9 +111,11 @@
       }
 
       <div
+        id="catalogDropList"
+        role="listbox"
+        aria-label="Suchergebnisse im Katalog"
         class="catalog-body"
         cdkDropList
-        id="catalogDropList"
         [cdkDropListConnectedTo]="['queueDropList']"
         [cdkDropListSortingDisabled]="true"
       >
@@ -126,13 +132,14 @@
               @for (plan of filteredPlans; track plan.id) {
                 <div
                   class="catalog-item-card plan-item"
+                  role="option"
+                  [attr.aria-selected]="isCatalogKeyboardActive('plan', plan.id)"
                   [class.is-kb-active]="isCatalogKeyboardActive('plan', plan.id)"
                   [id]="
                     isCatalogKeyboardActive('plan', plan.id)
                       ? 'catalog-opt-' + activeCatalogIndex
                       : null
                   "
-                  (click)="previewPlan(plan, $event)"
                   cdkDrag
                   [cdkDragData]="plan"
                 >
@@ -161,6 +168,13 @@
                           </span>
                         }
                       </div>
+                      @if ((showAllCatalog || isSearching) && plan.tags?.length) {
+                        <div class="item-tags-row">
+                          @for (tag of plan.tags!.slice(0, 2); track tag) {
+                            <span class="item-tag-chip">{{ tag }}</span>
+                          }
+                        </div>
+                      }
                     </div>
 
                     <div class="card-actions">
@@ -211,13 +225,14 @@
               @for (measure of filteredMeasures; track measure.id) {
                 <div
                   class="catalog-item-card measure-item"
+                  role="option"
+                  [attr.aria-selected]="isCatalogKeyboardActive('measure', measure.id)"
                   [class.is-kb-active]="isCatalogKeyboardActive('measure', measure.id)"
                   [id]="
                     isCatalogKeyboardActive('measure', measure.id)
                       ? 'catalog-opt-' + activeCatalogIndex
                       : null
                   "
-                  (click)="previewMeasure(measure, $event)"
                   cdkDrag
                   [cdkDragData]="measure"
                 >
@@ -242,6 +257,13 @@
                           </span>
                         }
                       </div>
+                      @if ((showAllCatalog || isSearching) && measure.tags?.length) {
+                        <div class="item-tags-row">
+                          @for (tag of measure.tags!.slice(0, 2); track tag) {
+                            <span class="item-tag-chip">{{ tag }}</span>
+                          }
+                        </div>
+                      }
                     </div>
 
                     <div class="card-actions">
@@ -309,8 +331,14 @@
           </div>
         } @else if (filteredPlans.length === 0 && filteredMeasures.length === 0) {
           <div class="catalog-empty-state">
-            <mat-icon aria-hidden="true">inventory_2</mat-icon>
-            <p>Keine Maßnahmen oder Pläne verfügbar.</p>
+            <mat-icon aria-hidden="true">{{ hasCatalogLoadError ? 'cloud_off' : 'inventory_2' }}</mat-icon>
+            <p>
+              {{
+                hasCatalogLoadError
+                  ? 'Katalog konnte nicht vom Server geladen werden.'
+                  : 'Keine Maßnahmen oder Pläne verfügbar.'
+              }}
+            </p>
             <button mat-stroked-button color="primary" type="button" (click)="reloadCatalog()">
               Erneut laden
             </button>
@@ -344,8 +372,14 @@
 
             <span
               class="sync-status"
+              tabindex="0"
               [class.live]="flow.canReachMobile"
               [class.offline]="!flow.canReachMobile"
+              [attr.aria-label]="
+                flow.canReachMobile
+                  ? 'Live: Änderungen werden live an das Ersthelfer-Handy übertragen'
+                  : 'Offline: Kein aktiver Videoanruf – Schritte werden nach Verbindungsaufbau übertragen'
+              "
               [matTooltip]="
                 flow.canReachMobile
                   ? 'Änderungen werden live an das Ersthelfer-Handy übertragen'
@@ -355,18 +389,6 @@
               <span class="live-dot" aria-hidden="true"></span>
               {{ flow.canReachMobile ? 'Live' : 'Offline' }}
             </span>
-
-            @if (flow.pendingSteps().length > 0) {
-              <button
-                type="button"
-                class="btn-clear-queue"
-                (click)="clearQueue()"
-                matTooltip="Alle offenen Schritte entfernen"
-              >
-                <mat-icon aria-hidden="true">delete_sweep</mat-icon>
-                <span>Offene leeren</span>
-              </button>
-            }
           </div>
         </div>
 
@@ -408,7 +430,11 @@
               <span class="sr-only" aria-live="polite">
                 {{ navigationAnnouncement() }}
                 @if (flow.currentStep(); as activeAnnouncement) {
-                  Aktiver Schritt beim Ersthelfer: {{ activeAnnouncement.name }}
+                  {{
+                    flow.canReachMobile && flow.synced()
+                      ? 'Live am Handy: ' + activeAnnouncement.name
+                      : 'Vorgemerkt (Offline): ' + activeAnnouncement.name
+                  }}
                 } @else {
                   Alle übergebenen Schritte wurden abgeschlossen.
                 }
@@ -416,7 +442,7 @@
 
               <div class="progress-current-copy">
                 @if (flow.currentStep(); as current) {
-                  <span>Beim Ersthelfer aktiv:</span>
+                  <span>{{ flow.canReachMobile && flow.synced() ? 'Live am Handy:' : 'Vorgemerkt (Offline):' }}</span>
                   <strong [title]="current.name">{{ current.name }}</strong>
                 } @else {
                   <span>Alle übergebenen Schritte abgeschlossen.</span>
@@ -459,6 +485,28 @@
                 </span>
               </div>
             </div>
+
+            @if (remoteNavTimeoutDirection) {
+              <div class="remote-timeout-bar" role="alert">
+                <mat-icon aria-hidden="true">warning_amber</mat-icon>
+                <span>Keine Rückmeldung vom Ersthelfer-Handy.</span>
+                <button
+                  type="button"
+                  class="btn-timeout-retry"
+                  (click)="retryRemoteNavigation()"
+                >
+                  Erneut senden
+                </button>
+                <button
+                  type="button"
+                  class="btn-timeout-close"
+                  (click)="dismissRemoteNavTimeout()"
+                  aria-label="Warnung schließen"
+                >
+                  <mat-icon aria-hidden="true">close</mat-icon>
+                </button>
+              </div>
+            }
           </div>
         }
       </div>
@@ -549,6 +597,17 @@
               }}</mat-icon>
               <span>Warteschlange – offen</span>
               <span class="flow-section-count">{{ flow.pendingSteps().length }}</span>
+              @if (flow.pendingSteps().length > 0) {
+                <button
+                  type="button"
+                  class="btn-clear-queue"
+                  (click)="clearQueue()"
+                  matTooltip="Alle offenen Schritte entfernen"
+                >
+                  <mat-icon aria-hidden="true">delete_sweep</mat-icon>
+                  <span>Offene leeren</span>
+                </button>
+              }
             </div>
           }
 
@@ -582,7 +641,7 @@
                 }
                 <p>
                   Klicken Sie im Katalog auf <strong>+</strong> oder ziehen Sie Pläne und Maßnahmen
-                  hierher – sie erscheinen <strong>sofort</strong> beim Ersthelfer.
+                  hierher – der erste Schritt startet direkt beim Ersthelfer.
                 </p>
               </div>
             } @else {
@@ -631,16 +690,10 @@
                           <span class="live-dot" aria-hidden="true"></span>
                           Aktuell
                         </span>
-                      } @else {
-                        <div
-                          class="queue-type-badge"
-                          [class.plan]="!!step.planInstanceId"
-                          [class.measure]="!step.planInstanceId"
-                        >
-                          <mat-icon aria-hidden="true">{{
-                            step.planInstanceId ? 'playlist_play' : 'healing'
-                          }}</mat-icon>
-                          <span>{{ step.planInstanceId ? 'Plan' : 'Maßnahme' }}</span>
+                      } @else if (!step.planInstanceId) {
+                        <div class="queue-type-badge measure">
+                          <mat-icon aria-hidden="true">healing</mat-icon>
+                          <span>Maßnahme</span>
                         </div>
                       }
 
@@ -651,6 +704,17 @@
                       <div class="queue-item-actions">
                         @if (flow.pendingSteps().length > 1) {
                           <div class="reorder-group">
+                            @if (i > 1) {
+                              <button
+                                type="button"
+                                class="row-action-btn promote-btn"
+                                (click)="promoteQueueStepToTop(step, $event)"
+                                matTooltip="Sofort als aktiven Schritt nach vorne"
+                                [attr.aria-label]="step.name + ' sofort als aktiven Schritt nach vorne'"
+                              >
+                                <mat-icon aria-hidden="true">vertical_align_top</mat-icon>
+                              </button>
+                            }
                             <button
                               type="button"
                               class="row-action-btn reorder-btn"
@@ -778,6 +842,15 @@
             }}</mat-icon>
             <span class="notice-text">{{ dispatchNotice }}</span>
           </div>
+          @if (dispatchNoticeAction) {
+            <button
+              type="button"
+              class="btn-notice-action"
+              (click)="runDispatchNoticeAction()"
+            >
+              {{ dispatchNoticeAction.label }}
+            </button>
+          }
           <button
             type="button"
             class="notice-close-btn"
@@ -802,6 +875,9 @@
           <div class="undo-toast-row">
             <mat-icon class="undo-icon" aria-hidden="true">delete_outline</mat-icon>
             <span class="undo-text">{{ undoAction.label }}</span>
+            @if (undoStackCount > 1) {
+              <span class="undo-stack-badge">+{{ undoStackCount - 1 }}</span>
+            }
             <button type="button" class="btn-undo-notice" (click)="undoLastRemoval()">
               <span>Rückgängig</span>
               <kbd aria-hidden="true">Strg+Z</kbd>

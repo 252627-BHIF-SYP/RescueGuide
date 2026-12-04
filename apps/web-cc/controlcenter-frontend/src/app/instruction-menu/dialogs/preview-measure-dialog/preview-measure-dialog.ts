@@ -27,8 +27,13 @@ export interface PreviewMeasureDialogData {
 })
 export class PreviewMeasureDialog {
   private readonly dialogRef = inject(MatDialogRef<PreviewMeasureDialog>, { optional: true });
+  imageFailed = false;
 
   constructor(@Inject(MAT_DIALOG_DATA) public data: PreviewMeasureDialogData) {}
+
+  onImageError(): void {
+    this.imageFailed = true;
+  }
 
   onToggle(): void {
     if (typeof this.data.toggleSelection === 'function') {

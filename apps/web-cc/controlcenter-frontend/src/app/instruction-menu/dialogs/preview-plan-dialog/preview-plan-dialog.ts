@@ -25,8 +25,13 @@ export interface PreviewPlanDialogData {
 })
 export class PreviewPlanDialog {
   private readonly dialogRef = inject(MatDialogRef<PreviewPlanDialog>, { optional: true });
+  readonly failedMeasureImageIds = new Set<number>();
 
   constructor(@Inject(MAT_DIALOG_DATA) public data: PreviewPlanDialogData) {}
+
+  onImageError(measureId: number): void {
+    this.failedMeasureImageIds.add(measureId);
+  }
 
   onDispatchAction(): void {
     if (typeof this.data.onDispatch === 'function') {

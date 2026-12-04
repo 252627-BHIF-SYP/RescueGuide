@@ -158,7 +158,8 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
 
 .dialog-actions-row {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
+  gap: 8px;
   align-items: center;
   padding: 12px 24px !important;
   border-top: 1px solid $border;
@@ -169,6 +170,7 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
     color: $accent;
     border-color: oklch(0.8670 0.0505 257.68);
     font-weight: 600;
+    margin-right: auto;
 
     &.selected {
       background: $accent-soft;
@@ -176,11 +178,14 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
     }
   }
 
-  .close-btn {
+  .close-btn,
+  .dispatch-measure-btn {
     border-radius: 6px;
     font-weight: 600;
+  }
+
+  .primary-action {
     background: $accent !important;
     color: #fff !important;
-    margin-left: auto;
   }
 }

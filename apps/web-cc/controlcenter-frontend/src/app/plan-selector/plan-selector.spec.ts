@@ -486,4 +486,114 @@ describe('PlanSelector', () => {
     expect(component.isViewingOlderHistory()).toBeFalse();
     expect(hostEl.querySelector('.btn-scroll-history')?.textContent).toContain('2 ältere');
   });
+
+  it('should offer instant promote on urgent tail dispatch and promote queued items to top (F1)', () => {
+    component.addToQueue('measure', catalogMeasures[0]);
+    component.addToQueue('measure', catalogMeasures[1]);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const promoteNoticeBtn = compiled.querySelector('.btn-notice-action') as HTMLButtonElement;
+    expect(promoteNoticeBtn).toBeTruthy();
+    expect(promoteNoticeBtn.textContent?.trim()).toBe('Sofort aktivieren');
+
+    promoteNoticeBtn.click();
+    fixture.detectChanges();
+    expect(flowService.currentStep()?.name).toBe('Herzdruckmassage (Erwachsene)');
+
+    // 3. offenen Schritt direkt nach vorne ziehen
+    component.addToQueue('measure', catalogMeasures[3]);
+    fixture.detectChanges();
+    const rows = compiled.querySelectorAll('.queue-item-row:not(.frozen)');
+    const rowPromoteBtn = rows[2].querySelector('.promote-btn') as HTMLButtonElement;
+    expect(rowPromoteBtn).toBeTruthy();
+    rowPromoteBtn.click();
+    fixture.detectChanges();
+    expect(flowService.currentStep()?.name).toBe('Defibrillator (AED) anwenden');
+  });
+
+  it('should gate active label on sync state (F2), locate Offene leeren in pending header (F9), and expose combobox ARIA (F5)', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    const inputEl = component.catalogSearchInput!.nativeElement;
+    expect(inputEl.getAttribute('role')).toBe('combobox');
+    expect(inputEl.getAttribute('aria-controls')).toBe('catalogDropList');
+    const listboxEl = compiled.querySelector('#catalogDropList') as HTMLElement;
+    expect(listboxEl.getAttribute('role')).toBe('listbox');
+    expect(listboxEl.querySelector('.catalog-item-card')?.getAttribute('role')).toBe('option');
+
+    signalingConnected.set(false);
+    component.addToQueue('measure', catalogMeasures[0]);
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.progress-current-copy')?.textContent).toContain('Vorgemerkt (Offline):');
+    expect(compiled.querySelector('.queue-header-badges .btn-clear-queue')).toBeNull();
+    expect(compiled.querySelector('.flow-section-label.pending .btn-clear-queue')).toBeTruthy();
+
+    signalingConnected.set(true);
+    flowService.sync();
+    fixture.detectChanges();
+    expect(compiled.querySelector('.progress-current-copy')?.textContent).toContain('Live am Handy:');
+  });
+
+  it('should support multi-step Undo stack and Ctrl+Z while search input has focus (F6)', () => {
+    component.addToQueue('measure', catalogMeasures[0]);
+    component.addToQueue('measure', catalogMeasures[1]);
+    fixture.detectChanges();
+
+    const [step1, step2] = flowService.pendingSteps();
+    component.removeFromQueue(step2);
+    component.removeFromQueue(step1);
+    fixture.detectChanges();
+
+    expect(flowService.pendingSteps().length).toBe(0);
+    expect(component.undoStackCount).toBe(2);
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.undo-stack-badge')?.textContent?.trim()).toBe('+1');
+
+    // Strg+Z direkt aus dem fokussierten Suchfeld heraus (sofern Suche danach nicht geändert wurde)
+    const inputEl = component.catalogSearchInput!.nativeElement;
+    const undoKey1 = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true });
+    Object.defineProperty(undoKey1, 'target', { value: inputEl });
+    component.handleKeyboardEvent(undoKey1);
+    fixture.detectChanges();
+
+    expect(flowService.pendingSteps().map((s) => s.name)).toEqual(['Eigenschutz & Notfallstelle sichern']);
+    expect(component.undoStackCount).toBe(1);
+
+    const undoKey2 = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true });
+    Object.defineProperty(undoKey2, 'target', { value: inputEl });
+    component.handleKeyboardEvent(undoKey2);
+    fixture.detectChanges();
+
+    expect(flowService.pendingSteps().map((s) => s.name)).toEqual([
+      'Eigenschutz & Notfallstelle sichern',
+      'Herzdruckmassage (Erwachsene)',
+    ]);
+    expect(component.undoAction).toBeNull();
+  });
+
+  it('should render inline remote-timeout alert with retry button inside queue progress strip (F10)', async () => {
+    component.addToQueue('measure', catalogMeasures[0]);
+    component.addToQueue('measure', catalogMeasures[1]);
+    fixture.detectChanges();
+
+    emittedEvents = [];
+    component.advanceMobileInstruction();
+    fixture.detectChanges();
+    expect(emittedEvents.filter((e) => e.event === 'instruction-next').length).toBe(1);
+
+    await new Promise((resolve) => setTimeout(resolve, 2280));
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const timeoutBar = compiled.querySelector('.queue-progress-strip .remote-timeout-bar') as HTMLElement;
+    expect(timeoutBar).toBeTruthy();
+
+    (timeoutBar.querySelector('.btn-timeout-retry') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(emittedEvents.filter((e) => e.event === 'instruction-next').length).toBe(2);
+    expect(component.remoteNavTimeoutDirection).toBeNull();
+  });
 });

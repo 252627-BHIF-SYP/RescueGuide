@@ -132,11 +132,11 @@ export class InstructionFlowService {
   }
 
   // ── Hinzufügen ───────────────────────────────────────────────────────
-  addMeasure(measure: Measure, index?: number): void {
-    this.insert([this.createStep(measure)], index);
+  addMeasure(measure: Measure, index?: number): FlowStep[] {
+    return this.insert([this.createStep(measure)], index);
   }
 
-  addPlan(plan: Plan, index?: number): void {
+  addPlan(plan: Plan, index?: number): FlowStep[] {
     const planInstanceId = this.newUid('planrun');
     const steps = (plan.measures ?? []).map((m) =>
       this.createStep(m, {
@@ -146,7 +146,7 @@ export class InstructionFlowService {
         fallbackTags: plan.tags,
       }),
     );
-    this.insert(steps, index);
+    return this.insert(steps, index);
   }
 
   // ── Bearbeiten offener Schritte (erledigte bleiben unangetastet) ─────
@@ -172,6 +172,21 @@ export class InstructionFlowService {
       if (!moved) return list;
       next.splice(Math.max(0, Math.min(currentIndex, next.length)), 0, moved);
       return next;
+    });
+    this.syncOptimisticCurrentUid();
+    this.persistState();
+    this.sync();
+  }
+
+  /** Zieht einen oder mehrere offene Schritte sofort an Position 0 (aktuell beim Ersthelfer). */
+  promoteStepsToFront(uids: string[]): void {
+    if (!uids.length) return;
+    const targetSet = new Set(uids);
+    this.pendingSteps.update((list) => {
+      const promoted = list.filter((s) => targetSet.has(s.uid));
+      if (!promoted.length) return list;
+      const rest = list.filter((s) => !targetSet.has(s.uid));
+      return [...promoted, ...rest];
     });
     this.syncOptimisticCurrentUid();
     this.persistState();
@@ -331,8 +346,8 @@ export class InstructionFlowService {
   }
 
   // ── Helpers ──────────────────────────────────────────────────────────
-  private insert(steps: FlowStep[], index?: number): void {
-    if (steps.length === 0) return;
+  private insert(steps: FlowStep[], index?: number): FlowStep[] {
+    if (steps.length === 0) return [];
     this.pendingSteps.update((list) => {
       const next = [...list];
       const at = index === undefined ? next.length : Math.max(0, Math.min(index, next.length));
@@ -342,6 +357,7 @@ export class InstructionFlowService {
     this.syncOptimisticCurrentUid();
     this.persistState();
     this.sync();
+    return steps;
   }
 
   private syncOptimisticCurrentUid(): void {

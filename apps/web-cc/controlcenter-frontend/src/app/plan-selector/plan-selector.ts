@@ -126,11 +126,22 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   readonly justConfirmedUid = signal<string | null>(null);
   readonly navigationAnnouncement = signal<string>('');
 
-  // Feedback banner & independent surgical Undo toast
+  // Feedback banner & independent surgical Undo stack
   dispatchNotice: string | null = null;
   dispatchError = false;
-  undoAction: { label: string; entries: RemovedStepEntry[] } | null = null;
+  dispatchNoticeAction: { label: string; callback: () => void } | null = null;
+  remoteNavTimeoutDirection: 'prev' | 'next' | null = null;
+  private undoStack: { label: string; entries: RemovedStepEntry[] }[] = [];
+  private searchModifiedSinceUndo = false;
   navigationPendingDirection: 'prev' | 'next' | null = null;
+
+  get undoAction(): { label: string; entries: RemovedStepEntry[] } | null {
+    return this.undoStack.length ? this.undoStack[this.undoStack.length - 1] : null;
+  }
+
+  get undoStackCount(): number {
+    return this.undoStack.length;
+  }
 
   get navigationPending(): boolean {
     return this.navigationPendingDirection !== null;
@@ -138,6 +149,10 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
 
   get isCatalogLoading(): boolean {
     return typeof this.service.loading === 'function' ? this.service.loading() : false;
+  }
+
+  get hasCatalogLoadError(): boolean {
+    return typeof this.service.loadError === 'function' ? this.service.loadError() : false;
   }
 
   get isUsingFallbackCatalog(): boolean {
@@ -159,6 +174,10 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
       if (activeUid !== this.lastActiveUid) {
         this.lastActiveUid = activeUid;
         this.manuallyCollapsedUid.set(null);
+      }
+
+      if (didStepAdvanceOrChange) {
+        this.remoteNavTimeoutDirection = null;
       }
 
       if (didStepAdvanceOrChange && this.navigationPendingDirection !== null) {
@@ -260,6 +279,7 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
           this.activeCatalogIndex =
             this.activeCatalogIndex < entries.length - 1 ? this.activeCatalogIndex + 1 : 0;
           this.cdr.markForCheck();
+          this.scrollActiveCatalogOptionIntoView();
         }
         return;
       }
@@ -269,6 +289,7 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
           this.activeCatalogIndex =
             this.activeCatalogIndex > 0 ? this.activeCatalogIndex - 1 : entries.length - 1;
           this.cdr.markForCheck();
+          this.scrollActiveCatalogOptionIntoView();
         }
         return;
       }
@@ -323,7 +344,7 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     }
 
     if (
-      !isEditable &&
+      (!isEditable || (isSearchFocused && !this.searchModifiedSinceUndo)) &&
       this.undoAction &&
       (event.ctrlKey || event.metaKey) &&
       !event.shiftKey &&
@@ -346,6 +367,20 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
+  private scrollActiveCatalogOptionIntoView(): void {
+    if (this.activeCatalogIndex < 0 || typeof document === 'undefined') return;
+    const run = () => {
+      document
+        .getElementById(`catalog-opt-${this.activeCatalogIndex}`)
+        ?.scrollIntoView?.({ block: 'nearest' });
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(run);
+    } else {
+      run();
+    }
+  }
+
   private syncSavedState(): void {
     PlanSelector.savedSearchTerm = this.searchTerm;
     PlanSelector.savedFilterCategory = this.filterCategory;
@@ -354,6 +389,9 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
 
   // ── Filtering (Search indexes name, description and assigned tags) ──
   applyFilter(): void {
+    if (this.searchTerm !== PlanSelector.savedSearchTerm) {
+      this.searchModifiedSinceUndo = true;
+    }
     this.syncSavedState();
     const term = this.searchTerm.toLowerCase().trim();
 
@@ -579,6 +617,8 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     index?: number,
   ): void {
     event?.stopPropagation();
+    const hadPendingBefore = this.flow.pendingSteps().length > 0;
+    let added: FlowStep[] = [];
 
     if (type === 'plan') {
       const plan = rawItem as Plan;
@@ -586,10 +626,26 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
         this.showDispatchNotice(`Der Plan „${plan.name}“ enthält keine Maßnahmen.`, true);
         return;
       }
-      this.flow.addPlan(plan, index);
+      added = this.flow.addPlan(plan, index);
     } else {
-      this.flow.addMeasure(rawItem as Measure, index);
+      added = this.flow.addMeasure(rawItem as Measure, index);
     }
+
+    if (index === undefined && hadPendingBefore && added.length > 0) {
+      const startPos =
+        this.flow.completedSteps().length + this.flow.pendingSteps().length - added.length + 1;
+      const uids = added.map((s) => s.uid);
+      this.showDispatchNotice(`„${rawItem.name}“ auf Platz ${startPos} eingereiht.`, false, {
+        label: 'Sofort aktivieren',
+        callback: () => this.flow.promoteStepsToFront(uids),
+      });
+    }
+  }
+
+  promoteQueueStepToTop(step: FlowStep, event?: Event): void {
+    event?.stopPropagation();
+    this.flow.promoteStepsToFront([step.uid]);
+    this.dismissNotice();
   }
 
   removeFromQueue(step: FlowStep, event?: Event): void {
@@ -629,10 +685,16 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   }
 
   undoLastRemoval(): void {
-    if (!this.undoAction) return;
-    const { entries } = this.undoAction;
-    this.dismissUndoToast();
-    this.flow.reinsertRemovedSteps(entries);
+    const current = this.undoStack.pop();
+    if (!current) return;
+    if (this.undoStack.length > 0) {
+      this.undoPaused = false;
+      this.startUndoTimer();
+    } else {
+      this.dismissUndoToast();
+    }
+    this.flow.reinsertRemovedSteps(current.entries);
+    this.cdr.markForCheck();
   }
 
   pauseUndoTimer(): void {
@@ -653,7 +715,7 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   }
 
   dismissUndoToast(): void {
-    this.undoAction = null;
+    this.undoStack = [];
     this.undoPaused = false;
     if (this.undoTimer) {
       clearTimeout(this.undoTimer);
@@ -663,7 +725,11 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private showUndoToast(label: string, entries: RemovedStepEntry[]): void {
-    this.undoAction = { label, entries };
+    this.undoStack.push({ label, entries });
+    if (this.undoStack.length > 10) {
+      this.undoStack.shift();
+    }
+    this.searchModifiedSinceUndo = false;
     this.undoPaused = false;
     this.startUndoTimer();
     this.cdr.markForCheck();
@@ -672,7 +738,7 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   private startUndoTimer(): void {
     if (this.undoTimer) clearTimeout(this.undoTimer);
     this.undoTimer = setTimeout(() => {
-      this.undoAction = null;
+      this.undoStack = [];
       this.undoPaused = false;
       this.undoTimer = null;
       this.cdr.markForCheck();
@@ -842,6 +908,21 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     this.flow.requestAdvance();
   }
 
+  retryRemoteNavigation(): void {
+    const dir = this.remoteNavTimeoutDirection;
+    this.remoteNavTimeoutDirection = null;
+    if (dir === 'prev') {
+      this.previousMobileInstruction();
+    } else if (dir === 'next') {
+      this.advanceMobileInstruction();
+    }
+  }
+
+  dismissRemoteNavTimeout(): void {
+    this.remoteNavTimeoutDirection = null;
+    this.cdr.markForCheck();
+  }
+
   private triggerConfirmationFeedback(activeUid: string | null, dir: 'prev' | 'next'): void {
     const activeName = this.flow.currentStep()?.name;
     this.navigationAnnouncement.set(
@@ -859,17 +940,16 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private startNavigationPending(dir: 'prev' | 'next'): void {
+    this.remoteNavTimeoutDirection = null;
     this.navigationPendingDirection = dir;
     this.cdr.markForCheck();
     if (this.navigationTimer) clearTimeout(this.navigationTimer);
     this.navigationTimer = setTimeout(() => {
       if (this.navigationPendingDirection !== null) {
+        this.remoteNavTimeoutDirection = this.navigationPendingDirection;
         this.navigationPendingDirection = null;
         this.navigationTimer = null;
-        this.showDispatchNotice(
-          'Keine Rückmeldung vom Ersthelfer-Handy – Schrittwechsel ggf. erneut senden.',
-          true,
-        );
+        this.cdr.markForCheck();
       }
     }, 2200);
   }
@@ -989,8 +1069,16 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     body.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
   }
 
+  runDispatchNoticeAction(): void {
+    const action = this.dispatchNoticeAction;
+    if (!action) return;
+    this.dismissNotice();
+    action.callback();
+  }
+
   dismissNotice(): void {
     this.dispatchNotice = null;
+    this.dispatchNoticeAction = null;
     if (this.dispatchTimer) {
       clearTimeout(this.dispatchTimer);
       this.dispatchTimer = null;
@@ -998,9 +1086,14 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     this.cdr.markForCheck();
   }
 
-  private showDispatchNotice(msg: string, isError = false): void {
+  private showDispatchNotice(
+    msg: string,
+    isError = false,
+    action: { label: string; callback: () => void } | null = null,
+  ): void {
     this.dispatchNotice = msg;
     this.dispatchError = isError;
+    this.dispatchNoticeAction = action;
 
     if (this.dispatchTimer) clearTimeout(this.dispatchTimer);
     this.dispatchTimer = setTimeout(() => {

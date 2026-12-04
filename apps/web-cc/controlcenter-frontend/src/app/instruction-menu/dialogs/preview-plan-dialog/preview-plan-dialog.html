@@ -4,6 +4,7 @@
 </h2>
 
 <mat-dialog-content class="custom-dialog-content">
+  <div class="preview-dialog-body">
   <div class="plan-meta-banner">
     @if (data.plan.author) {
       <div class="meta-item">
@@ -23,6 +24,17 @@
     </div>
   </div>
 
+  @if (data.plan.tags?.length) {
+    <div class="plan-tags-banner">
+      <mat-icon class="tags-icon" aria-hidden="true">sell</mat-icon>
+      <div class="tags-row">
+        @for (tag of data.plan.tags; track tag) {
+          <span class="preview-tag-pill">{{ tag }}</span>
+        }
+      </div>
+    </div>
+  }
+
   <div class="plan-detail-card">
     <div class="section-heading">
       <mat-icon>format_list_numbered</mat-icon>
@@ -41,7 +53,7 @@
                   <div class="step-header-row">
                     <h4>{{ measure.name }}</h4>
                   </div>
-                  <p class="measure-description">{{ measure.description }}</p>
+                  <p class="measure-description">{{ measure.description || 'Keine Detailanweisung hinterlegt.' }}</p>
 
                   @if (measure.author && measure.createdAt) {
                     <span class="measure-sub-meta">
@@ -50,9 +62,9 @@
                   }
                 </div>
 
-                @if (measure.imageUrl) {
+                @if (measure.imageUrl && !failedMeasureImageIds.has(measure.id)) {
                   <div class="step-media">
-                    <img class="measure-image" [src]="measure.imageUrl" alt="{{ measure.name }}">
+                    <img class="measure-image" [src]="measure.imageUrl" [alt]="measure.name" (error)="onImageError(measure.id)">
                   </div>
                 }
               </div>
@@ -67,17 +79,23 @@
       </div>
     }
   </div>
+  </div>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end" class="dialog-actions-row">
   @if (data.onDispatch && data.plan?.measures?.length) {
-    <button mat-stroked-button color="primary" type="button" class="dispatch-plan-btn" (click)="onDispatchAction()">
+    <button mat-stroked-button mat-dialog-close class="close-btn" type="button">
+      <mat-icon aria-hidden="true">close</mat-icon>
+      <span>Schließen</span>
+    </button>
+    <button mat-flat-button color="primary" type="button" class="dispatch-plan-btn primary-action" (click)="onDispatchAction()">
       <mat-icon aria-hidden="true">send</mat-icon>
       <span>{{ data.actionLabel || 'Einsatzplan übergeben' }}</span>
     </button>
+  } @else {
+    <button mat-flat-button color="primary" mat-dialog-close class="close-btn primary-action" type="button">
+      <mat-icon aria-hidden="true">close</mat-icon>
+      <span>Schließen</span>
+    </button>
   }
-  <button mat-flat-button color="primary" mat-dialog-close class="close-btn" type="button">
-    <mat-icon aria-hidden="true">close</mat-icon>
-    <span>Schließen</span>
-  </button>
 </mat-dialog-actions>
