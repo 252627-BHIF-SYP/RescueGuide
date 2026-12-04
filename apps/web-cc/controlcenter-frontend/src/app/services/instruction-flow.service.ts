@@ -74,6 +74,7 @@ export class InstructionFlowService {
   });
   readonly totalSteps = computed(() => this.completedSteps().length + this.pendingSteps().length);
   readonly hasSteps = computed(() => this.totalSteps() > 0);
+  readonly canGoPrevious = computed(() => this.completedSteps().length > 0);
 
   constructor() {
     this.signaling.on('instruction-progress', (payload: any) => {
@@ -145,6 +146,13 @@ export class InstructionFlowService {
     this.signaling.emit('instruction-next', { from: 'controlcenter', to: targetId });
   }
 
+  /** Disponent schaltet am Handy zum vorherigen erledigten Schritt zurück (#161). */
+  requestPrevious(): void {
+    const targetId = this.callContext.getActiveCallId();
+    if (!targetId || !this.signaling.isConnected || this.completedSteps().length === 0) return;
+    this.signaling.emit('instruction-previous', { from: 'controlcenter', to: targetId });
+  }
+
   // ── Synchronisation ──────────────────────────────────────────────────
   /** Überträgt die offenen Schritte (in Reihenfolge) an die Mobile App. */
   sync(): void {
@@ -173,11 +181,28 @@ export class InstructionFlowService {
   private applyProgress(progress?: MobileProgress): void {
     if (!progress) return;
 
+    const hasCompletedArray = Array.isArray(progress.completed);
     const completions = new Map<string, string>();
     for (const c of progress.completed ?? []) {
       if (c?.uid) completions.set(c.uid, c.completedAt || new Date().toISOString());
     }
 
+    // 1. Rückwärts-Navigation (#161): Schritte, die am Handy nicht mehr erledigt sind,
+    //    werden aus completedSteps zurück an den Anfang von pendingSteps geholt.
+    if (hasCompletedArray) {
+      const reopened = this.completedSteps().filter((s) => !completions.has(s.uid));
+      if (reopened.length > 0) {
+        const reopenedUids = new Set(reopened.map((s) => s.uid));
+        const restoredSteps = reopened.map((s) => ({ ...s, completedAt: undefined }));
+        this.completedSteps.update((list) => list.filter((s) => !reopenedUids.has(s.uid)));
+        this.pendingSteps.update((list) => [
+          ...restoredSteps,
+          ...list.filter((s) => !reopenedUids.has(s.uid)),
+        ]);
+      }
+    }
+
+    // 2. Vorwärts-Abschluss: offene Schritte, die am Handy abgeschlossen wurden, einfrieren.
     const newlyCompleted = this.pendingSteps()
       .filter((s) => completions.has(s.uid))
       .map((s) => ({ ...s, completedAt: completions.get(s.uid)! }))

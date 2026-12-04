@@ -26,6 +26,7 @@ class WebRTCService {
   Function()? onCallAccepted;
   Function(List<Map<String, dynamic>>)? onInstructionQueueReceived;
   Function()? onInstructionNextRequested;
+  Function()? onInstructionPreviousRequested;
 
   Map<String, dynamic>? _currentLocation;
   late String _serverUrl;
@@ -139,6 +140,9 @@ class WebRTCService {
     });
     socket!.on('instruction-next', (_) {
       onInstructionNextRequested?.call();
+    });
+    socket!.on('instruction-previous', (_) {
+      onInstructionPreviousRequested?.call();
     });
 
     socket!.connect();

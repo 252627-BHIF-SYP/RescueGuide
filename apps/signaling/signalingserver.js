@@ -67,6 +67,23 @@ io.on("connection", (socket) => {
         }
     });
 
+    socket.on("instruction-queue", (payload) => {
+        const target = registry.get(payload.to);
+        if (target) {
+            io.to(target).emit("instruction-queue", {
+                from: payload.from,
+                items: payload.items,
+            });
+        }
+    });
+
+    socket.on("instruction-sync-request", (payload) => {
+        const target = registry.get(payload.to);
+        if (target) {
+            io.to(target).emit("instruction-sync-request", { from: payload.from });
+        }
+    });
+
     socket.on("instruction-progress", (payload) => {
         const target = registry.get(payload.to);
         if (target) {
@@ -81,6 +98,13 @@ io.on("connection", (socket) => {
         const target = registry.get(payload.to);
         if (target) {
             io.to(target).emit("instruction-next", { from: payload.from });
+        }
+    });
+
+    socket.on("instruction-previous", (payload) => {
+        const target = registry.get(payload.to);
+        if (target) {
+            io.to(target).emit("instruction-previous", { from: payload.from });
         }
     });
 
