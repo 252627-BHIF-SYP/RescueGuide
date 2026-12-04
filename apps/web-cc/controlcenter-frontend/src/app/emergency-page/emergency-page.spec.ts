@@ -41,14 +41,17 @@ describe('EmergencyPage', () => {
     fixture.destroy();
   });
 
-  it('should render clean header with brand logo, location pill, timer, and end button (#157)', () => {
+  it('should render symmetric 3-zone header with logo, integrated location pill, mode switcher, timer, and end button (#157)', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const header = compiled.querySelector('.page-header-bar');
     expect(header).toBeTruthy();
-    expect(header?.querySelector('.header-brand-logo')).toBeTruthy();
-    expect(header?.querySelector('.compact-loc-pill')).toBeTruthy();
-    expect(header?.querySelector('.timer-box')).toBeTruthy();
-    expect(header?.querySelector('.btn-end-call')).toBeTruthy();
+    expect(header?.querySelector('.header-left .header-brand-logo')).toBeTruthy();
+    expect(header?.querySelector('.header-left .compact-loc-pill')).toBeTruthy();
+    expect(header?.querySelector('.header-text-group')).toBeNull();
+    expect(header?.querySelector('.header-location-center')).toBeNull();
+    expect(header?.querySelector('.header-mode-switcher')).toBeTruthy();
+    expect(header?.querySelector('.header-right .timer-box')).toBeTruthy();
+    expect(header?.querySelector('.header-right .btn-end-call')).toBeTruthy();
   });
 
   it('should place the mode switcher in the main header bar instead of workspace-nav-header (#158)', () => {
