@@ -168,6 +168,13 @@
       min-height: 38px;
     }
 
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
     button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
@@ -184,7 +191,7 @@
     }
 
     .phone-frame {
-      background: #f3f7f4;
+      background: #ffffff;
       border: 2px solid #cfe0d5;
       border-radius: 16px;
       padding: 16px;
@@ -195,7 +202,7 @@
       background: #dce7df;
       border-radius: 999px;
       overflow: hidden;
-      margin: 8px 0 10px;
+      margin: 8px 0 12px;
     }
 
     .progress-bar > span {
@@ -206,11 +213,17 @@
       transition: width 200ms ease-out;
     }
 
-    .active-card {
-      background: #fff;
-      border: 1px solid #cfe0d5;
-      border-radius: 12px;
-      padding: 14px;
+    .active-step-section {
+      padding: 12px 0 14px;
+      border-top: 1px solid #dce7df;
+      border-bottom: 1px solid #dce7df;
+    }
+
+    .list-heading {
+      margin: 0 0 6px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
     }
 
     .active-plan {
@@ -366,15 +379,23 @@
           <span id="remainingPill" class="pill ok">Keine Schritte</span>
         </h2>
 
-        <div class="progress-bar"><span id="progressFill"></span></div>
+        <div
+          id="progressBar"
+          class="progress-bar"
+          role="progressbar"
+          aria-label="Fortschritt der Maßnahmen"
+          aria-valuenow="0"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        ><span id="progressFill"></span></div>
 
-        <div id="activeStepBox" class="active-card">
+        <div id="activeStepBox" class="active-step-section" aria-live="polite">
           <div id="activePlan" class="active-plan">Warte auf Ma&szlig;nahmen der Leitstelle</div>
           <div id="activeTitle" class="active-title">Noch kein Schritt aktiv</div>
           <div id="activeDesc" class="active-desc">
             Starte links den Notruf, nimm im Control Center an und &uuml;bergib einen Plan oder eine Ma&szlig;nahme.
           </div>
-          <img id="activeImg" class="active-img" alt="" hidden />
+          <div id="activeImgWrap"></div>
 
           <div class="btn-row" style="margin-top: 14px;">
             <button id="mobileNextBtn" class="success" type="button" disabled>
@@ -391,11 +412,11 @@
 
         <div class="row2" style="margin-top: 14px;">
           <div>
-            <label>Offene Schritte (<span id="pendingCount">0</span>)</label>
+            <h3 class="list-heading">Offene Schritte (<span id="pendingCount">0</span>)</h3>
             <ul id="pendingList" class="list"></ul>
           </div>
           <div>
-            <label>Erledigt (<span id="completedCount">0</span>)</label>
+            <h3 class="list-heading">Erledigt (<span id="completedCount">0</span>)</h3>
             <ul id="completedList" class="list"></ul>
           </div>
         </div>
@@ -435,11 +456,12 @@
       const callStatusEl = document.getElementById('callStatus');
       const callerIdPill = document.getElementById('callerIdPill');
       const remainingPill = document.getElementById('remainingPill');
+      const progressBar = document.getElementById('progressBar');
       const progressFill = document.getElementById('progressFill');
       const activePlanEl = document.getElementById('activePlan');
       const activeTitleEl = document.getElementById('activeTitle');
       const activeDescEl = document.getElementById('activeDesc');
-      const activeImgEl = document.getElementById('activeImg');
+      const activeImgWrapEl = document.getElementById('activeImgWrap');
       const pendingListEl = document.getElementById('pendingList');
       const completedListEl = document.getElementById('completedList');
       const pendingCountEl = document.getElementById('pendingCount');
@@ -722,6 +744,7 @@
         const total = completedItems.length + pendingItems.length;
         const pct = total === 0 ? 0 : Math.round((completedItems.length / total) * 100);
         progressFill.style.width = pct + '%';
+        progressBar.setAttribute('aria-valuenow', String(pct));
 
         if (total === 0) {
           remainingPill.textContent = 'Keine Schritte';
@@ -738,10 +761,14 @@
           activeTitleEl.textContent = current.name || 'Maßnahme';
           activeDescEl.textContent = current.description || 'Keine Beschreibung hinterlegt.';
           if (current.imageUrl) {
-            activeImgEl.src = current.imageUrl;
-            activeImgEl.hidden = false;
+            const img = document.createElement('img');
+            img.className = 'active-img';
+            img.src = current.imageUrl;
+            img.alt = current.name || 'Maßnahme';
+            img.onerror = () => img.remove();
+            activeImgWrapEl.replaceChildren(img);
           } else {
-            activeImgEl.hidden = true;
+            activeImgWrapEl.replaceChildren();
           }
         } else {
           activePlanEl.textContent = total > 0 ? 'Abgeschlossen' : 'Warte auf Maßnahmen der Leitstelle';
@@ -750,7 +777,7 @@
             total > 0
               ? 'Alle übertragenen Schritte wurden abgeschlossen. Im Control Center kannst du mit „Zurück“ wieder auf den letzten Schritt springen.'
               : 'Starte links den Notruf, nimm im Control Center an und übergib einen Plan oder eine Maßnahme.';
-          activeImgEl.hidden = true;
+          activeImgWrapEl.replaceChildren();
         }
 
         mobileNextBtn.disabled = pendingItems.length === 0;
@@ -783,6 +810,7 @@
         startCallBtn.disabled = false;
         sendLocationBtn.disabled = true;
         endCallBtn.disabled = true;
+        syncBtn.disabled = true;
         if (canvasTimer) { clearInterval(canvasTimer); canvasTimer = null; }
         if (localStream) {
           localStream.getTracks().forEach((t) => t.stop());
