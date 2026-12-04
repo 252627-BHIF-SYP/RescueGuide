@@ -1,19 +1,18 @@
 <div class="container">
-  <!-- Top Unified Header Bar with integrated Location & Controls -->
-  <header class="page-header-bar">
+  <!-- Top Unified Header Bar with workspace-centered mode switcher -->
+  <header
+    class="page-header-bar"
+    [class.video-landscape]="videoOrientation() === 'landscape'"
+    [class.video-popped-out]="isVideoPoppedOut()"
+  >
+    <!-- Zone 1 (Left): Logo + Location & Map -->
     <div class="header-left">
       <img src="assets/logo.png" alt="RescueGuide+" class="header-brand-logo" />
-      <div class="header-left-divider"></div>
-      <div class="header-text-group">
-        <h2 class="header-title">Notfalleinsatz</h2>
-      </div>
-    </div>
+      <div class="header-left-divider" aria-hidden="true"></div>
 
-    <!-- Center: Prominent Location & Coordinates Bar -->
-    <div class="header-location-center">
       <div class="compact-loc-pill">
-        <div class="loc-icon-bubble">
-          <mat-icon>location_on</mat-icon>
+        <div class="loc-icon-bubble" aria-hidden="true">
+          <mat-icon aria-hidden="true">location_on</mat-icon>
         </div>
 
         <div class="loc-content">
@@ -29,42 +28,61 @@
 
         @if (latitude() !== null && longitude() !== null) {
         <button type="button" class="loc-copy-btn" (click)="copyCoordinates()" [class.copied]="copiedCoords()"
-          title="GPS-Koordinaten in Zwischenablage kopieren">
+          [attr.aria-label]="copiedCoords() ? 'GPS-Koordinaten kopiert' : 'GPS-Koordinaten kopieren'"
+          [title]="copiedCoords() ? 'GPS-Koordinaten kopiert' : 'GPS-Koordinaten in Zwischenablage kopieren'">
           @if (copiedCoords()) {
-          <mat-icon class="rg-icon-swap">check</mat-icon>
+          <mat-icon class="rg-icon-swap" aria-hidden="true">check</mat-icon>
           } @else {
-          <mat-icon class="rg-icon-swap">content_copy</mat-icon>
+          <mat-icon class="rg-icon-swap" aria-hidden="true">content_copy</mat-icon>
           }
-          <span>{{ copiedCoords() ? 'Kopiert' : 'Kopieren' }}</span>
         </button>
         }
 
-        <div class="loc-pill-divider"></div>
+        <div class="loc-pill-divider" aria-hidden="true"></div>
 
         <button #mapToggleBtn type="button" class="loc-map-toggle" [class.active]="showMap()"
           (click)="toggleMap($event)" [disabled]="mapUrl === null" title="Einsatzort-Karte umschalten (Taste M)">
           @if (showMap()) {
-          <mat-icon class="rg-icon-swap">layers_clear</mat-icon>
+          <mat-icon class="rg-icon-swap" aria-hidden="true">layers_clear</mat-icon>
           } @else {
-          <mat-icon class="rg-icon-swap">map</mat-icon>
+          <mat-icon class="rg-icon-swap" aria-hidden="true">map</mat-icon>
           }
           <span>{{ showMap() ? 'Karte schließen' : 'Karte' }}</span>
         </button>
       </div>
     </div>
 
-    <!-- Header Right: Timer & Ende -->
+    <!-- Zone 2 (Center): Header Mode Switcher (#158) -->
+    <nav class="header-mode-switcher" aria-label="Arbeitsbereich wechseln">
+      <div class="workspace-switcher-capsule" role="tablist" aria-label="Arbeitsbereich Modus">
+        <button id="tab-checklist" type="button" class="capsule-tab-btn" role="tab"
+          [attr.aria-selected]="activeTab === 'checklist'" aria-controls="tab-panel-checklist"
+          [class.active]="activeTab === 'checklist'" (click)="activeTab = 'checklist'"
+          title="Zwischen Tabs wechseln (Tab)">
+          <mat-icon class="tab-icon" aria-hidden="true">fact_check</mat-icon>
+          <span class="tab-label">Protokoll</span>
+        </button>
+
+        <button id="tab-plans" type="button" class="capsule-tab-btn" role="tab"
+          [attr.aria-selected]="activeTab === 'plans'" aria-controls="tab-panel-plans"
+          [class.active]="activeTab === 'plans'" (click)="activeTab = 'plans'" title="Zwischen Tabs wechseln (Tab)">
+          <mat-icon class="tab-icon" aria-hidden="true">send</mat-icon>
+          <span class="tab-label">Maßnahmen senden</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Header Right: ruhiger einzeiliger Timer & Ende -->
     <div class="header-right">
-      <div class="timer-box">
-        <mat-icon class="timer-icon">schedule</mat-icon>
-        <div class="timer-details">
-          <span class="timer-label">Einsatzdauer</span>
-          <span class="timer-value">{{ formatTime(durationSeconds()) }}</span>
-        </div>
+      <div class="timer-box" title="Einsatzdauer" [attr.aria-label]="'Einsatzdauer: ' + formatTime(durationSeconds())">
+        <mat-icon class="timer-icon" aria-hidden="true">schedule</mat-icon>
+        <span class="timer-value">{{ formatTime(durationSeconds()) }}</span>
       </div>
 
-      <button #endCallBtn mat-flat-button color="warn" class="btn-end-call" (click)="requestEndCall($event)">
-        <mat-icon>close</mat-icon>
+      <div class="header-right-divider" aria-hidden="true"></div>
+
+      <button #endCallBtn type="button" class="btn-end-call" (click)="requestEndCall($event)">
+        <mat-icon aria-hidden="true">call_end</mat-icon>
         <span>Ende</span>
       </button>
     </div>
@@ -73,70 +91,38 @@
   <!-- 2-COLUMN MAIN LAYOUT: Live-Video (~28%) + Workspace (~72%) -->
   <main class="content-2col" [class.video-popped-out]="isVideoPoppedOut()">
     <!-- LINKER BEREICH: Konstantes Live-Video -->
-    <aside
-      class="video-column"
-      [class.is-landscape]="videoOrientation() === 'landscape'"
-      [class.is-collapsed]="isVideoPoppedOut()"
-      [attr.inert]="isVideoPoppedOut() ? '' : null"
-    >
+    <aside class="video-column" [class.is-landscape]="videoOrientation() === 'landscape'"
+      [class.is-collapsed]="isVideoPoppedOut()" [attr.inert]="isVideoPoppedOut() ? '' : null">
       <div class="video-container">
-        <app-video-call
-          (orientationChange)="onVideoOrientationChange($event)"
-          (popoutChange)="onVideoPopoutChange($event)"
-        ></app-video-call>
+        <app-video-call (orientationChange)="onVideoOrientationChange($event)"
+          (popoutChange)="onVideoPopoutChange($event)"></app-video-call>
       </div>
     </aside>
 
     @if (isVideoPoppedOut()) {
-      <aside class="video-dock-strip" aria-label="Ausgelagertes Live-Video">
-        <button
-          type="button"
-          class="dock-return-btn"
-          (click)="returnExternalVideo()"
-          aria-label="Live-Video zurück ins Hauptfenster holen"
-          title="Live-Video zurückholen"
-        >
-          <mat-icon aria-hidden="true">close_fullscreen</mat-icon>
-        </button>
-        <button
-          type="button"
-          class="dock-focus-btn"
-          (click)="focusExternalVideo()"
-          aria-label="Separates Live-Video-Fenster fokussieren"
-          title="Video-Fenster in den Vordergrund holen"
-        >
-          <mat-icon class="dock-video-icon" aria-hidden="true">videocam</mat-icon>
-          <span class="dock-label">Live-Video extern</span>
-        </button>
-      </aside>
+    <aside class="video-dock-strip" aria-label="Ausgelagertes Live-Video">
+      <button type="button" class="dock-return-btn" (click)="returnExternalVideo()"
+        aria-label="Live-Video zurück ins Hauptfenster holen" title="Live-Video zurückholen">
+        <mat-icon aria-hidden="true">close_fullscreen</mat-icon>
+      </button>
+      <button type="button" class="dock-focus-btn" (click)="focusExternalVideo()"
+        aria-label="Separates Live-Video-Fenster fokussieren" title="Video-Fenster in den Vordergrund holen">
+        <mat-icon class="dock-video-icon" aria-hidden="true">videocam</mat-icon>
+        <span class="dock-label">Live-Video extern</span>
+      </button>
+    </aside>
     }
 
-    <!-- RECHTER BEREICH: Workspace mit Tabs (Protokoll / Maßnahmen & Pläne) (~72% Breite) -->
+    <!-- RECHTER BEREICH: Workspace (Protokoll / Maßnahmen & Pläne) -->
     <section class="workspace-column">
-      <!-- Workspace Mode Navigation Switcher -->
-      <header class="workspace-nav-header">
-        <div class="workspace-switcher-capsule" role="tablist" aria-label="Arbeitsbereich Modus">
-          <button type="button" class="capsule-tab-btn" role="tab" [attr.aria-selected]="activeTab === 'checklist'"
-            [class.active]="activeTab === 'checklist'" (click)="activeTab = 'checklist'"
-            title="Zwischen Tabs wechseln (Tab)">
-            <mat-icon class="tab-icon">fact_check</mat-icon>
-            <span class="tab-label">Protokoll</span>
-          </button>
-
-          <button type="button" class="capsule-tab-btn" role="tab" [attr.aria-selected]="activeTab === 'plans'"
-            [class.active]="activeTab === 'plans'" (click)="activeTab = 'plans'" title="Zwischen Tabs wechseln (Tab)">
-            <mat-icon class="tab-icon">send</mat-icon>
-            <span class="tab-label">Maßnahmen senden</span>
-          </button>
-        </div>
-      </header>
-
       <!-- Tab Content Area -->
       <div class="workspace-tab-content">
-        <div class="tab-pane" [class.tab-hidden]="activeTab !== 'checklist'">
+        <div id="tab-panel-checklist" class="tab-pane" role="tabpanel" aria-labelledby="tab-checklist"
+          [class.tab-hidden]="activeTab !== 'checklist'">
           <app-emergency-checklist [emergencyData]="emergencyData()" [meta]="reviewMeta()"></app-emergency-checklist>
         </div>
-        <div class="tab-pane" [class.tab-hidden]="activeTab !== 'plans'">
+        <div id="tab-panel-plans" class="tab-pane" role="tabpanel" aria-labelledby="tab-plans"
+          [class.tab-hidden]="activeTab !== 'plans'">
           <app-plan-selector></app-plan-selector>
         </div>
       </div>
