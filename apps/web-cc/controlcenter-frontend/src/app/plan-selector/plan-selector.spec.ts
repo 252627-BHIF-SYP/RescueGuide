@@ -293,4 +293,44 @@ describe('PlanSelector', () => {
     expect(lastScrollArg.top).toBe(0);
     expect(compiled.querySelector('.btn-scroll-history')?.textContent).toContain('Aktuell');
   });
+
+  it('should align .history-sticky flush with .queue-body top and anchor last completed below it in real layout', async () => {
+    const hostEl = fixture.nativeElement as HTMLElement;
+    hostEl.style.display = 'block';
+    hostEl.style.height = '520px';
+    hostEl.style.width = '980px';
+
+    component.addToQueue('measure', catalogMeasures[0]);
+    component.addToQueue('measure', catalogMeasures[1]);
+    component.addToQueue('measure', catalogMeasures[2]);
+    component.addToQueue('measure', catalogMeasures[3]);
+    fixture.detectChanges();
+
+    const [step1, step2, step3, step4] = flowService.pendingSteps();
+    triggerProgress(step4.uid, [step1.uid, step2.uid, step3.uid]);
+    component.alignHistoryScroll('auto');
+    fixture.detectChanges();
+
+    const bodyEl = component.queueBody!.nativeElement;
+    const stickyEl = hostEl.querySelector('.history-sticky') as HTMLElement;
+    const lastCompletedEl = hostEl.querySelector('[data-last-completed="true"]') as HTMLElement;
+    expect(stickyEl).toBeTruthy();
+    expect(lastCompletedEl).toBeTruthy();
+
+    const bodyRect = bodyEl.getBoundingClientRect();
+    const stickyRect = stickyEl.getBoundingClientRect();
+    const lastRect = lastCompletedEl.getBoundingClientRect();
+
+    expect(Math.abs(stickyRect.top - bodyRect.top)).toBeLessThanOrEqual(1);
+    expect(lastRect.top).toBeGreaterThanOrEqual(stickyRect.bottom - 1);
+    expect(lastRect.top).toBeLessThanOrEqual(stickyRect.bottom + 14);
+
+    // Nach Ablauf der programmatischen Scroll-Sperre darf der Anchor-Status nicht auf "Aktuell" kippen
+    await new Promise((resolve) => setTimeout(resolve, 480));
+    component.onQueueScroll();
+    fixture.detectChanges();
+
+    expect(component.isViewingOlderHistory()).toBeFalse();
+    expect(hostEl.querySelector('.btn-scroll-history')?.textContent).toContain('2 ältere');
+  });
 });

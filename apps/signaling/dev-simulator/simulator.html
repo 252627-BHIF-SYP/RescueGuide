@@ -197,6 +197,12 @@
       padding: 16px;
     }
 
+    .phone-frame .pill.ok {
+      background: var(--success-soft);
+      color: #065f46;
+      border-color: #a7f3d0;
+    }
+
     .progress-bar {
       height: 6px;
       background: #dce7df;
@@ -249,6 +255,9 @@
     .active-img {
       margin-top: 10px;
       max-height: 160px;
+      max-width: 100%;
+      display: block;
+      object-fit: contain;
       border-radius: 8px;
       border: 1px solid var(--border);
     }
@@ -271,6 +280,7 @@
       display: flex;
       justify-content: space-between;
       gap: 8px;
+      word-break: break-word;
     }
 
     .list li.current {

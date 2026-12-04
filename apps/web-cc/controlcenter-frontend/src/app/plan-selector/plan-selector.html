@@ -20,7 +20,6 @@
           </button>
         }
         <button
-          mat-icon-button
           type="button"
           class="notice-close-btn"
           (click)="dismissNotice()"
@@ -65,7 +64,6 @@
           />
           @if (searchTerm) {
             <button
-              mat-icon-button
               type="button"
               class="clear-btn"
               (click)="clearSearch()"
@@ -242,8 +240,10 @@
 
         @if (!isSearching && !showAllCatalog && hiddenCatalogCount > 0) {
           <div class="catalog-featured-hint">
-            <mat-icon aria-hidden="true">manage_search</mat-icon>
-            <span>Weitere {{ hiddenCatalogCount }} Einträge über Suche (/)</span>
+            <div class="hint-copy">
+              <mat-icon aria-hidden="true">manage_search</mat-icon>
+              <span>Weitere {{ hiddenCatalogCount }} Einträge über Suche (/)</span>
+            </div>
             <div class="hint-actions">
               <button type="button" class="btn-focus-search" (click)="focusSearch()">Suchen</button>
               <button type="button" class="btn-toggle-catalog" (click)="toggleShowAllCatalog()">
@@ -253,8 +253,10 @@
           </div>
         } @else if (canCollapseCatalog) {
           <div class="catalog-featured-hint">
-            <mat-icon aria-hidden="true">tune</mat-icon>
-            <span>Alle {{ totalCatalogCount }} Einträge sichtbar</span>
+            <div class="hint-copy">
+              <mat-icon aria-hidden="true">tune</mat-icon>
+              <span>Alle {{ totalCatalogCount }} Einträge sichtbar</span>
+            </div>
             <button type="button" class="btn-toggle-catalog" (click)="toggleShowAllCatalog()">
               Nur Wichtigste
             </button>
@@ -316,7 +318,7 @@
                 type="button"
                 class="btn-clear-queue"
                 (click)="clearQueue()"
-                matTooltip="Alle offenen Schritte sofort entfernen (mit Rückgängig)"
+                matTooltip="Alle offenen Schritte entfernen"
               >
                 <mat-icon aria-hidden="true">delete_sweep</mat-icon>
                 <span>Offene leeren</span>
@@ -355,7 +357,7 @@
               <div class="progress-current-copy">
                 @if (flow.currentStep(); as current) {
                   <span>Aktiv am Handy:</span>
-                  <strong>{{ current.name }}</strong>
+                  <strong [title]="current.name">{{ current.name }}</strong>
                 } @else {
                   <span>Alle übergebenen Schritte abgeschlossen.</span>
                 }
@@ -404,65 +406,67 @@
       <div #queueBody class="queue-body" (scroll)="onQueueScroll()">
         <!-- ── VERLAUF: erledigte Schritte (#162) ────────────────────── -->
         @if (flow.completedSteps().length > 0) {
-          <div class="flow-section-label history-sticky">
-            <mat-icon aria-hidden="true">history</mat-icon>
-            <span>Verlauf – erledigt</span>
-            @if (flow.completedSteps().length > 1) {
-              <button
-                type="button"
-                class="btn-scroll-history"
-                (click)="toggleHistoryScrollPosition()"
-                [matTooltip]="
-                  isViewingOlderHistory()
-                    ? 'Zurück zum zuletzt erledigten Schritt'
-                    : 'Alle früheren erledigten Schritte anzeigen'
-                "
-              >
-                <mat-icon aria-hidden="true">{{
-                  isViewingOlderHistory() ? 'south' : 'north'
-                }}</mat-icon>
-                <span>{{
-                  isViewingOlderHistory()
-                    ? 'Aktuell'
-                    : flow.completedSteps().length - 1 + ' ältere'
-                }}</span>
-              </button>
-            }
-            <span class="flow-section-count">{{ flow.completedSteps().length }}</span>
-          </div>
-
-          <div class="queue-items-container history-list">
-            @for (step of flow.completedSteps(); track step.uid; let i = $index) {
-              <div
-                class="queue-item-row frozen"
-                [class.last-completed]="i === flow.completedSteps().length - 1"
-                [attr.data-last-completed]="i === flow.completedSteps().length - 1 ? 'true' : null"
-                matTooltip="Erledigt – über „Zurück“ erneut aktivierbar"
-              >
-                <div class="frozen-icon">
-                  <mat-icon aria-hidden="true">check_circle</mat-icon>
-                </div>
-                <div class="queue-pos-badge">
-                  <span>{{ i + 1 }}.</span>
-                </div>
-                <div class="queue-item-info">
-                  <span class="queue-item-title">{{ step.name }}</span>
-                  @if (step.planName) {
-                    <span class="queue-item-sub">{{ step.planName }}</span>
-                  }
-                </div>
-                @if (i === flow.completedSteps().length - 1) {
-                  <span class="last-completed-badge">Zuletzt</span>
-                }
-                <span
-                  class="completed-time"
-                  [attr.aria-label]="'Erledigt um ' + formatTime(step.completedAt)"
+          <div class="history-section">
+            <div class="flow-section-label history-sticky">
+              <mat-icon aria-hidden="true">history</mat-icon>
+              <span>Verlauf – erledigt</span>
+              @if (flow.completedSteps().length > 1) {
+                <button
+                  type="button"
+                  class="btn-scroll-history"
+                  (click)="toggleHistoryScrollPosition()"
+                  [matTooltip]="
+                    isViewingOlderHistory()
+                      ? 'Zurück zum zuletzt erledigten Schritt'
+                      : 'Alle früheren erledigten Schritte anzeigen'
+                  "
                 >
-                  <mat-icon aria-hidden="true">schedule</mat-icon>
-                  {{ formatTime(step.completedAt) }}
-                </span>
-              </div>
-            }
+                  <mat-icon aria-hidden="true">{{
+                    isViewingOlderHistory() ? 'south' : 'north'
+                  }}</mat-icon>
+                  <span>{{
+                    isViewingOlderHistory()
+                      ? 'Aktuell'
+                      : flow.completedSteps().length - 1 + ' ältere'
+                  }}</span>
+                </button>
+              }
+              <span class="flow-section-count">{{ flow.completedSteps().length }}</span>
+            </div>
+
+            <div class="queue-items-container history-list">
+              @for (step of flow.completedSteps(); track step.uid; let i = $index) {
+                <div
+                  class="queue-item-row frozen"
+                  [class.last-completed]="i === flow.completedSteps().length - 1"
+                  [attr.data-last-completed]="i === flow.completedSteps().length - 1 ? 'true' : null"
+                  matTooltip="Erledigt – über „Zurück“ erneut aktivierbar"
+                >
+                  <div class="frozen-icon">
+                    <mat-icon aria-hidden="true">check_circle</mat-icon>
+                  </div>
+                  <div class="queue-pos-badge">
+                    <span>{{ i + 1 }}.</span>
+                  </div>
+                  <div class="queue-item-info">
+                    <span class="queue-item-title">{{ step.name }}</span>
+                    @if (step.planName) {
+                      <span class="queue-item-sub">{{ step.planName }}</span>
+                    }
+                  </div>
+                  @if (i === flow.completedSteps().length - 1) {
+                    <span class="last-completed-badge">Zuletzt</span>
+                  }
+                  <span
+                    class="completed-time"
+                    [attr.aria-label]="'Erledigt um ' + formatTime(step.completedAt)"
+                  >
+                    <mat-icon aria-hidden="true">schedule</mat-icon>
+                    {{ formatTime(step.completedAt) }}
+                  </span>
+                </div>
+              }
+            </div>
           </div>
         }
 
@@ -630,7 +634,7 @@
                           type="button"
                           class="btn-remove-queue"
                           (click)="removeFromQueue(step, $event)"
-                          matTooltip="Sofort entfernen (ohne Bestätigung, mit Rückgängig)"
+                          matTooltip="Entfernen"
                           [attr.aria-label]="step.name + ' aus dem Ablauf entfernen'"
                         >
                           <mat-icon aria-hidden="true">close</mat-icon>

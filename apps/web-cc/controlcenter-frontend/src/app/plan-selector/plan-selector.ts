@@ -16,7 +16,7 @@ import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { DragDropModule, CdkDragDrop } from '@angular/cdk/drag-drop';
 import { MatIcon } from '@angular/material/icon';
-import { MatButton, MatIconButton } from '@angular/material/button';
+import { MatButton } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { InstructionMenuService, Measure, Plan } from '../services/instruction-menu.service';
@@ -56,7 +56,6 @@ const FEATURED_MEASURE_PATTERNS: readonly RegExp[] = [
     DragDropModule,
     MatIcon,
     MatButton,
-    MatIconButton,
     MatTooltipModule,
     MatDialogModule,
   ],
@@ -80,7 +79,9 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   private dispatchTimer: ReturnType<typeof setTimeout> | null = null;
   private navigationTimer: ReturnType<typeof setTimeout> | null = null;
   private catalogLoadTimer: ReturnType<typeof setTimeout> | null = null;
+  private programmaticScrollTimer: ReturnType<typeof setTimeout> | null = null;
   private scrollRafId: number | null = null;
+  private suppressScrollDetection = false;
   private viewReady = false;
   private lastActiveUid: string | null = null;
   private lastCompletedCount = 0;
@@ -179,6 +180,7 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     if (this.dispatchTimer) clearTimeout(this.dispatchTimer);
     if (this.navigationTimer) clearTimeout(this.navigationTimer);
     if (this.catalogLoadTimer) clearTimeout(this.catalogLoadTimer);
+    if (this.programmaticScrollTimer) clearTimeout(this.programmaticScrollTimer);
     if (this.scrollRafId !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(this.scrollRafId);
     }
@@ -605,18 +607,30 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  private beginProgrammaticScroll(): void {
+    this.suppressScrollDetection = true;
+    if (this.programmaticScrollTimer) clearTimeout(this.programmaticScrollTimer);
+    this.programmaticScrollTimer = setTimeout(() => {
+      this.suppressScrollDetection = false;
+      this.programmaticScrollTimer = null;
+    }, 450);
+  }
+
   private computeLastCompletedScrollTop(body: HTMLElement): number {
     const lastCompleted = body.querySelector<HTMLElement>('[data-last-completed="true"]');
     if (!lastCompleted) return 0;
 
     const stickyHeader = body.querySelector<HTMLElement>('.history-sticky');
-    const stickyOffset = stickyHeader ? stickyHeader.offsetHeight + 6 : 8;
-    const anchorHeight = Math.ceil(stickyOffset + lastCompleted.offsetHeight + 16);
+    const stickyHeight = stickyHeader ? stickyHeader.offsetHeight : 0;
+    const stickyGap = 8;
+    const stickyOffset = stickyHeight + stickyGap;
+    const historyBottomPad = 6;
+    const anchorHeight = Math.ceil(stickyOffset + lastCompleted.offsetHeight + historyBottomPad);
     body.style.setProperty('--history-anchor-height', `${anchorHeight}px`);
 
     const bodyRect = body.getBoundingClientRect();
     const itemRect = lastCompleted.getBoundingClientRect();
-    return Math.max(0, body.scrollTop + (itemRect.top - bodyRect.top) - stickyOffset);
+    return Math.max(0, Math.round(body.scrollTop + (itemRect.top - bodyRect.top) - stickyOffset));
   }
 
   alignHistoryScroll(forceBehavior?: ScrollBehavior): void {
@@ -631,22 +645,27 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     const behavior: ScrollBehavior = forceBehavior ?? (reducedMotion ? 'auto' : 'smooth');
 
     if (this.flow.completedSteps().length <= 1) {
+      this.beginProgrammaticScroll();
       body.scrollTo({ top: 0, behavior });
       return;
     }
 
     const targetTop = this.computeLastCompletedScrollTop(body);
+    this.beginProgrammaticScroll();
     body.scrollTo({ top: targetTop, behavior });
   }
 
   onQueueScroll(): void {
+    if (this.suppressScrollDetection) return;
     const body = this.queueBody?.nativeElement;
     if (!body || this.flow.completedSteps().length <= 1) {
       if (this.isViewingOlderHistory()) this.isViewingOlderHistory.set(false);
       return;
     }
     const anchorTop = this.computeLastCompletedScrollTop(body);
-    const viewingOlder = anchorTop > 16 && body.scrollTop < anchorTop - 16;
+    const maxScrollTop = Math.max(0, body.scrollHeight - body.clientHeight);
+    const effectiveAnchor = Math.min(anchorTop, maxScrollTop);
+    const viewingOlder = effectiveAnchor > 12 && body.scrollTop < effectiveAnchor - 12;
     if (viewingOlder !== this.isViewingOlderHistory()) {
       this.isViewingOlderHistory.set(viewingOlder);
     }
@@ -667,6 +686,7 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     const reducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.beginProgrammaticScroll();
     body.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
   }
 
