@@ -36,27 +36,26 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
 // ── Top Page Header Bar ───────────────────────────────────────────────
 .page-header-bar {
   flex-shrink: 0;
-  min-height: 74px;
-  padding: 10px 22px;
+  min-height: 68px;
+  padding: 0 22px;
   background: $surface;
-  border-top: 3px solid $accent;
-  border-bottom: 1px solid oklch(0.2077 0.0398 265.75 / 0.14);
+  border-bottom: 1px solid oklch(0.2077 0.0398 265.75 / 0.10);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
-  box-shadow: 0 2px 10px rgba(35, 83, 161, 0.07);
+  gap: 18px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   z-index: 20;
 
-  // 1. Header Left (Logo, Eyebrow & Titel)
+  // 1. Header Left (Brand Logo & Divider)
   .header-left {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 14px;
     flex-shrink: 0;
 
     .header-brand-logo {
-      height: 24px;
+      height: 22px;
       width: auto;
       object-fit: contain;
       flex-shrink: 0;
@@ -65,36 +64,12 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
     .header-left-divider {
       width: 1px;
       height: 24px;
-      background: $border;
+      background: oklch(0.2077 0.0398 265.75 / 0.12);
       flex-shrink: 0;
-    }
-
-    .header-text-group {
-      display: flex;
-      flex-direction: column;
-      gap: 1px;
-
-      .header-eyebrow {
-        font-size: 0.68rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: $text-muted;
-        line-height: 1.1;
-      }
-
-      .header-title {
-        margin: 0;
-        font-size: 1.12rem;
-        font-weight: 800;
-        color: $text;
-        line-height: 1.15;
-        letter-spacing: -0.015em;
-      }
     }
   }
 
-  // 2. Standort & Karte
+  // 2. Standort & Karte (flach, ohne Box-in-Box)
   .header-location-center {
     display: flex;
     align-items: center;
@@ -105,15 +80,11 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
     .compact-loc-pill {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      height: 44px;
-      min-height: 44px;
-      box-sizing: border-box;
-      background: oklch(0.988 0.004 256);
-      border: 1px solid oklch(0.2077 0.0398 265.75 / 0.12);
-      border-radius: 8px;
-      padding: 4px 8px;
-      box-shadow: 0 1px 3px rgba(35, 83, 161, 0.04);
+      gap: 10px;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      padding: 0;
       max-width: 560px;
       min-width: 0;
 
@@ -122,10 +93,6 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
       }
 
       .loc-icon-bubble {
-        width: 30px;
-        height: 30px;
-        border-radius: 6px;
-        background: $danger-soft;
         color: $danger;
         display: flex;
         align-items: center;
@@ -133,9 +100,9 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         flex-shrink: 0;
 
         mat-icon {
-          font-size: 19px;
-          width: 19px;
-          height: 19px;
+          font-size: 18px;
+          width: 18px;
+          height: 18px;
         }
       }
 
@@ -146,13 +113,13 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         line-height: 1.2;
 
         .loc-address-line {
-          font-size: 0.86rem;
+          font-size: 0.88rem;
           font-weight: 700;
           color: $text;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
-          max-width: clamp(160px, 19vw, 340px);
+          max-width: clamp(180px, 22vw, 340px);
 
           @media (max-width: 1280px) {
             max-width: clamp(130px, 15vw, 240px);
@@ -163,12 +130,12 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
           display: flex;
           align-items: center;
           gap: 6px;
-          font-size: 0.77rem;
+          font-size: 0.75rem;
           color: $text-muted;
 
           .coords-text {
-            font-weight: 600;
-            color: $accent;
+            font-weight: 500;
+            color: $text-muted;
             font-variant-numeric: tabular-nums;
           }
         }
@@ -181,8 +148,8 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         border: 1px solid transparent;
         background: transparent;
         color: $text-muted;
-        width: 32px;
-        height: 32px;
+        width: 30px;
+        height: 30px;
         padding: 0;
         border-radius: 6px;
         font-family: inherit;
@@ -196,7 +163,7 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         &::after {
           content: '';
           position: absolute;
-          inset: -6px;
+          inset: -7px;
         }
 
         mat-icon {
@@ -223,26 +190,19 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         }
       }
 
-      .loc-pill-divider {
-        width: 1px;
-        height: 20px;
-        background: $border;
-        flex-shrink: 0;
-      }
-
       .loc-map-toggle {
         position: relative;
         appearance: none;
         -webkit-appearance: none;
-        border: 1px solid $accent-border;
-        background: $accent-soft;
-        color: $accent;
+        border: 1px solid oklch(0.2077 0.0398 265.75 / 0.14);
+        background: $surface;
+        color: $text;
         font-family: inherit;
         font-size: 0.8rem;
-        font-weight: 700;
-        height: 32px;
-        padding: 0 11px;
-        border-radius: 6px;
+        font-weight: 600;
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 7px;
         display: inline-flex;
         align-items: center;
         gap: 5px;
@@ -253,17 +213,19 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
         &::after {
           content: '';
           position: absolute;
-          inset: -6px -4px;
+          inset: -5px -4px;
         }
 
         mat-icon {
-          font-size: 17px;
-          width: 17px;
-          height: 17px;
+          font-size: 16px;
+          width: 16px;
+          height: 16px;
         }
 
         &:hover {
-          background: oklch(0.93 0.025 256);
+          background: $accent-soft;
+          border-color: $accent-border;
+          color: $accent;
         }
 
         &:focus-visible {
@@ -295,29 +257,29 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
     .timer-box {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       padding: 0 4px;
       color: $text-muted;
 
       .timer-icon {
         color: $text-muted;
-        font-size: 17px;
-        width: 17px;
-        height: 17px;
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
       }
 
       .timer-value {
-        font-size: 0.94rem;
-        font-weight: 700;
-        color: $text;
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: $text-muted;
         font-variant-numeric: tabular-nums;
       }
     }
 
     .header-right-divider {
       width: 1px;
-      height: 22px;
-      background: $border;
+      height: 20px;
+      background: oklch(0.2077 0.0398 265.75 / 0.12);
       flex-shrink: 0;
     }
 
@@ -330,10 +292,10 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
       color: #ffffff;
       font-family: inherit;
       font-weight: 700;
-      font-size: 0.88rem;
-      border-radius: 8px;
-      padding: 0 18px;
-      height: 44px;
+      font-size: 0.85rem;
+      border-radius: 7px;
+      padding: 0 16px;
+      height: 38px;
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -341,11 +303,17 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
       cursor: pointer;
       transition: background-color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out, filter 150ms ease-out;
 
+      &::after {
+        content: '';
+        position: absolute;
+        inset: -3px -2px;
+      }
+
       mat-icon {
-        font-size: 17px;
-        width: 17px;
-        height: 17px;
-        line-height: 17px;
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
+        line-height: 16px;
       }
 
       &:hover {
@@ -451,13 +419,13 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
 .workspace-switcher-capsule {
   display: inline-flex;
   align-items: center;
-  height: 44px;
+  height: 40px;
   box-sizing: border-box;
-  background: oklch(0.948 0.016 256);
-  border: 1px solid $accent-border;
+  background: oklch(0.955 0.006 256);
+  border: 1px solid oklch(0.2077 0.0398 265.75 / 0.08);
   border-radius: 8px;
   padding: 3px;
-  gap: 4px;
+  gap: 3px;
 }
 
 .capsule-tab-btn {
@@ -466,17 +434,17 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
   -webkit-appearance: none;
   border: 1px solid transparent;
   background: transparent;
-  height: 36px;
-  min-height: 36px;
-  padding: 0 16px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 15px;
   border-radius: 6px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   cursor: pointer;
-  color: #334155;
+  color: $text-muted;
   font-family: inherit;
-  font-size: 0.87rem;
+  font-size: 0.84rem;
   font-weight: 700;
   white-space: nowrap;
   transition: var(--rg-transition-ui);
@@ -484,14 +452,14 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
   &::after {
     content: '';
     position: absolute;
-    inset: -4px -2px;
+    inset: -6px -2px;
   }
 
   .tab-icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-    color: #556987;
+    font-size: 17px;
+    width: 17px;
+    height: 17px;
+    color: $text-muted;
     transition: color 150ms ease-out;
   }
 
@@ -500,7 +468,7 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
   }
 
   &:hover:not(.active) {
-    background: #f0f5fc;
+    background: $surface;
     color: $accent;
 
     .tab-icon {
@@ -517,7 +485,7 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
     background: $accent;
     color: #ffffff;
     border-color: $accent;
-    box-shadow: 0 2px 6px rgba(35, 83, 161, 0.28);
+    box-shadow: 0 1px 3px rgba(35, 83, 161, 0.22);
 
     .tab-icon {
       color: #ffffff;

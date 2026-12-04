@@ -3,11 +3,7 @@
   <header class="page-header-bar">
     <div class="header-left">
       <img src="assets/logo.png" alt="RescueGuide+" class="header-brand-logo" />
-      <div class="header-left-divider"></div>
-      <div class="header-text-group">
-        <span class="header-eyebrow">Leitstelle</span>
-        <h2 class="header-title">Notfalleinsatz</h2>
-      </div>
+      <div class="header-left-divider" aria-hidden="true"></div>
     </div>
 
     <!-- Standort & Karte (links neben dem Arbeitsbereich-Umschalter) -->
@@ -44,8 +40,6 @@
           }
         </button>
         }
-
-        <div class="loc-pill-divider" aria-hidden="true"></div>
 
         <button #mapToggleBtn type="button" class="loc-map-toggle" [class.active]="showMap()"
           (click)="toggleMap($event)" [disabled]="mapUrl === null" title="Einsatzort-Karte umschalten (Taste M)">

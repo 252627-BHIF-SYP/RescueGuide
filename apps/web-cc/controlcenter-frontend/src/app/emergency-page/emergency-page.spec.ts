@@ -41,12 +41,11 @@ describe('EmergencyPage', () => {
     fixture.destroy();
   });
 
-  it('should render enlarged header with brand title, location pill, timer, and end button (#157)', () => {
+  it('should render clean header with brand logo, location pill, timer, and end button (#157)', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const header = compiled.querySelector('.page-header-bar');
     expect(header).toBeTruthy();
-    expect(header?.querySelector('.header-eyebrow')?.textContent?.trim()).toBe('Leitstelle');
-    expect(header?.querySelector('.header-title')?.textContent?.trim()).toBe('Notfalleinsatz');
+    expect(header?.querySelector('.header-brand-logo')).toBeTruthy();
     expect(header?.querySelector('.compact-loc-pill')).toBeTruthy();
     expect(header?.querySelector('.timer-box')).toBeTruthy();
     expect(header?.querySelector('.btn-end-call')).toBeTruthy();
