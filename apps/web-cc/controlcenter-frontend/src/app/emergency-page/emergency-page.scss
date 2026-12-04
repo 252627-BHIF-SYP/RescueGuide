@@ -441,88 +441,93 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
   }
 }
 
-// ── SPALTE 2: Workspace (~72% Breite, Tabs für Protokoll & Pläne) ──────
+// ── Workspace Column (ohne eigene Nav-Header-Leiste) ──────────────────
 .workspace-column {
   flex: 1;
   min-width: 0;
   height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 8px;
   overflow: hidden;
 }
 
-// ── Workspace Mode Navigation Switcher ────────────────────────────────
-.workspace-nav-header {
+// ── Header Mode Navigation Switcher (#158) ────────────────────────────
+.header-mode-switcher {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 0 0 6px;
   flex-shrink: 0;
+}
 
-  .workspace-switcher-capsule {
-    display: inline-flex;
-    align-items: center;
-    background: #e2ebf7;
-    border: 1px solid var(--rg-primary-border);
-    border-radius: var(--rg-radius-md);
-    padding: 3px;
-    gap: 4px;
+.workspace-switcher-capsule {
+  display: inline-flex;
+  align-items: center;
+  background: oklch(0.948 0.016 256);
+  border: 1px solid $accent-border;
+  border-radius: 9px;
+  padding: 4px;
+  gap: 4px;
+}
 
-    .capsule-tab-btn {
-      position: relative;
-      appearance: none;
-      -webkit-appearance: none;
-      border: 1px solid transparent;
-      background: transparent;
-      padding: 6px 20px;
-      border-radius: 4px;
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      cursor: pointer;
-      color: #334155;
-      font-size: 0.86rem;
-      font-weight: 700;
-      transition: var(--rg-transition-ui);
+.capsule-tab-btn {
+  position: relative;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.87rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: var(--rg-transition-ui);
 
-      &::after {
-        content: '';
-        position: absolute;
-        inset: -6px -2px;
-      }
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -4px -2px;
+  }
 
-      .tab-icon {
-        font-size: 18px;
-        width: 18px;
-        height: 18px;
-        color: #556987;
-        transition: color 150ms ease-out;
-      }
+  .tab-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    color: #556987;
+    transition: color 150ms ease-out;
+  }
 
-      .tab-label {
-        letter-spacing: 0.01em;
-      }
+  .tab-label {
+    letter-spacing: 0.01em;
+  }
 
-      &:hover:not(.active) {
-        background: #f0f5fc;
-        color: $accent;
+  &:hover:not(.active) {
+    background: #f0f5fc;
+    color: $accent;
 
-        .tab-icon {
-          color: $accent;
-        }
-      }
+    .tab-icon {
+      color: $accent;
+    }
+  }
 
-      &.active {
-        background: $accent;
-        color: #ffffff;
-        border-color: $accent;
-        box-shadow: 0 2px 6px rgba(35, 83, 161, 0.3);
+  &:focus-visible {
+    outline: 2px solid $accent;
+    outline-offset: 1px;
+  }
 
-        .tab-icon {
-          color: #ffffff;
-        }
-      }
+  &.active {
+    background: $accent;
+    color: #ffffff;
+    border-color: $accent;
+    box-shadow: 0 2px 6px rgba(35, 83, 161, 0.28);
+
+    .tab-icon {
+      color: #ffffff;
     }
   }
 }
@@ -1277,7 +1282,7 @@ $shadow-md:     0 4px 16px rgba(35, 83, 161, 0.12);
   }
 }
 
-@media (max-width: 1040px) {
+@media (max-width: 1180px) {
   .page-header-bar {
     flex-wrap: wrap;
     min-height: auto;

@@ -10,6 +10,41 @@
       </div>
     </div>
 
+    <!-- Header Mode Switcher: Protokoll / Maßnahmen senden (#158) -->
+    <nav class="header-mode-switcher" aria-label="Arbeitsbereich wechseln">
+      <div class="workspace-switcher-capsule" role="tablist" aria-label="Arbeitsbereich Modus">
+        <button
+          id="tab-checklist"
+          type="button"
+          class="capsule-tab-btn"
+          role="tab"
+          [attr.aria-selected]="activeTab === 'checklist'"
+          aria-controls="tab-panel-checklist"
+          [class.active]="activeTab === 'checklist'"
+          (click)="activeTab = 'checklist'"
+          title="Zwischen Tabs wechseln (Tab)"
+        >
+          <mat-icon class="tab-icon" aria-hidden="true">fact_check</mat-icon>
+          <span class="tab-label">Protokoll</span>
+        </button>
+
+        <button
+          id="tab-plans"
+          type="button"
+          class="capsule-tab-btn"
+          role="tab"
+          [attr.aria-selected]="activeTab === 'plans'"
+          aria-controls="tab-panel-plans"
+          [class.active]="activeTab === 'plans'"
+          (click)="activeTab = 'plans'"
+          title="Zwischen Tabs wechseln (Tab)"
+        >
+          <mat-icon class="tab-icon" aria-hidden="true">send</mat-icon>
+          <span class="tab-label">Maßnahmen senden</span>
+        </button>
+      </div>
+    </nav>
+
     <!-- Center: Prominent Location & Coordinates Bar -->
     <div class="header-location-center">
       <div class="compact-loc-pill">
@@ -112,32 +147,26 @@
       </aside>
     }
 
-    <!-- RECHTER BEREICH: Workspace mit Tabs (Protokoll / Maßnahmen & Pläne) (~72% Breite) -->
+    <!-- RECHTER BEREICH: Workspace (Protokoll / Maßnahmen & Pläne) -->
     <section class="workspace-column">
-      <!-- Workspace Mode Navigation Switcher -->
-      <header class="workspace-nav-header">
-        <div class="workspace-switcher-capsule" role="tablist" aria-label="Arbeitsbereich Modus">
-          <button type="button" class="capsule-tab-btn" role="tab" [attr.aria-selected]="activeTab === 'checklist'"
-            [class.active]="activeTab === 'checklist'" (click)="activeTab = 'checklist'"
-            title="Zwischen Tabs wechseln (Tab)">
-            <mat-icon class="tab-icon">fact_check</mat-icon>
-            <span class="tab-label">Protokoll</span>
-          </button>
-
-          <button type="button" class="capsule-tab-btn" role="tab" [attr.aria-selected]="activeTab === 'plans'"
-            [class.active]="activeTab === 'plans'" (click)="activeTab = 'plans'" title="Zwischen Tabs wechseln (Tab)">
-            <mat-icon class="tab-icon">send</mat-icon>
-            <span class="tab-label">Maßnahmen senden</span>
-          </button>
-        </div>
-      </header>
-
       <!-- Tab Content Area -->
       <div class="workspace-tab-content">
-        <div class="tab-pane" [class.tab-hidden]="activeTab !== 'checklist'">
+        <div
+          id="tab-panel-checklist"
+          class="tab-pane"
+          role="tabpanel"
+          aria-labelledby="tab-checklist"
+          [class.tab-hidden]="activeTab !== 'checklist'"
+        >
           <app-emergency-checklist [emergencyData]="emergencyData()" [meta]="reviewMeta()"></app-emergency-checklist>
         </div>
-        <div class="tab-pane" [class.tab-hidden]="activeTab !== 'plans'">
+        <div
+          id="tab-panel-plans"
+          class="tab-pane"
+          role="tabpanel"
+          aria-labelledby="tab-plans"
+          [class.tab-hidden]="activeTab !== 'plans'"
+        >
           <app-plan-selector></app-plan-selector>
         </div>
       </div>

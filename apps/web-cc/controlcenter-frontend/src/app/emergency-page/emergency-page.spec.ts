@@ -1,0 +1,91 @@
+import { TestBed, ComponentFixture } from '@angular/core/testing';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { EmergencyPage } from './emergency-page';
+import { SignalingService } from '../services/signaling.service';
+
+describe('EmergencyPage', () => {
+  let component: EmergencyPage;
+  let fixture: ComponentFixture<EmergencyPage>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [EmergencyPage],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: SignalingService,
+          useValue: {
+            connect: () => {},
+            on: () => {},
+            off: () => {},
+            emit: () => {},
+            disconnect: () => {},
+            isConnected: false,
+          },
+        },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(EmergencyPage);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+  });
+
+  it('should render enlarged header with brand title, location pill, timer, and end button (#157)', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const header = compiled.querySelector('.page-header-bar');
+    expect(header).toBeTruthy();
+    expect(header?.querySelector('.header-eyebrow')?.textContent?.trim()).toBe('Leitstelle');
+    expect(header?.querySelector('.header-title')?.textContent?.trim()).toBe('Notfalleinsatz');
+    expect(header?.querySelector('.compact-loc-pill')).toBeTruthy();
+    expect(header?.querySelector('.timer-box')).toBeTruthy();
+    expect(header?.querySelector('.btn-end-call')).toBeTruthy();
+  });
+
+  it('should place the mode switcher in the main header bar instead of workspace-nav-header (#158)', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const header = compiled.querySelector('.page-header-bar');
+    expect(header?.querySelector('.header-mode-switcher .workspace-switcher-capsule')).toBeTruthy();
+    expect(compiled.querySelector('.workspace-nav-header')).toBeNull();
+  });
+
+  it('should switch between Protokoll and Maßnahmen senden tabs reliably from header (#158)', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const checklistTab = compiled.querySelector('#tab-checklist') as HTMLButtonElement;
+    const plansTab = compiled.querySelector('#tab-plans') as HTMLButtonElement;
+    const checklistPanel = compiled.querySelector('#tab-panel-checklist') as HTMLElement;
+    const plansPanel = compiled.querySelector('#tab-panel-plans') as HTMLElement;
+
+    expect(component.activeTab).toBe('checklist');
+    expect(checklistTab.getAttribute('aria-selected')).toBe('true');
+    expect(plansTab.getAttribute('aria-selected')).toBe('false');
+    expect(checklistPanel.classList.contains('tab-hidden')).toBeFalse();
+    expect(plansPanel.classList.contains('tab-hidden')).toBeTrue();
+
+    plansTab.click();
+    fixture.detectChanges();
+
+    expect(component.activeTab).toBe('plans');
+    expect(plansTab.getAttribute('aria-selected')).toBe('true');
+    expect(checklistTab.getAttribute('aria-selected')).toBe('false');
+    expect(checklistPanel.classList.contains('tab-hidden')).toBeTrue();
+    expect(plansPanel.classList.contains('tab-hidden')).toBeFalse();
+
+    checklistTab.click();
+    fixture.detectChanges();
+
+    expect(component.activeTab).toBe('checklist');
+    expect(checklistPanel.classList.contains('tab-hidden')).toBeFalse();
+    expect(plansPanel.classList.contains('tab-hidden')).toBeTrue();
+  });
+});
