@@ -79,9 +79,12 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   private subscriptions = new Subscription();
   private dispatchTimer: ReturnType<typeof setTimeout> | null = null;
   private navigationTimer: ReturnType<typeof setTimeout> | null = null;
+  private catalogLoadTimer: ReturnType<typeof setTimeout> | null = null;
   private scrollRafId: number | null = null;
   private viewReady = false;
   private lastActiveUid: string | null = null;
+  private lastCompletedCount = 0;
+  private lastMobileUid: string | null = null;
   private readonly failedImageUids = new Set<string>();
 
   // Catalog Data from service
@@ -95,47 +98,64 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   // UI state
   searchTerm = PlanSelector.savedSearchTerm;
   filterCategory: FilterCategory = PlanSelector.savedFilterCategory;
+  showAllCatalog = false;
+  catalogLoading = true;
   readonly manuallyCollapsedUid = signal<string | null>(null);
+  readonly isViewingOlderHistory = signal<boolean>(false);
 
   // Feedback banner
   dispatchNotice: string | null = null;
   dispatchError = false;
-  navigationPending = false;
+  undoPendingSnapshot: FlowStep[] | null = null;
+  navigationPendingDirection: 'prev' | 'next' | null = null;
+
+  get navigationPending(): boolean {
+    return this.navigationPendingDirection !== null;
+  }
 
   constructor() {
     effect(() => {
       const completedCount = this.flow.completedSteps().length;
       const activeUid = this.flow.currentStep()?.uid ?? null;
       const mobileUid = this.flow.currentUid();
-      void mobileUid;
+      const didStepAdvanceOrChange =
+        completedCount !== this.lastCompletedCount || mobileUid !== this.lastMobileUid;
+      this.lastCompletedCount = completedCount;
+      this.lastMobileUid = mobileUid;
 
       if (activeUid !== this.lastActiveUid) {
         this.lastActiveUid = activeUid;
         this.manuallyCollapsedUid.set(null);
       }
 
-      if (this.navigationPending) {
-        this.navigationPending = false;
+      if (didStepAdvanceOrChange && this.navigationPendingDirection !== null) {
+        this.navigationPendingDirection = null;
         if (this.navigationTimer) {
           clearTimeout(this.navigationTimer);
           this.navigationTimer = null;
         }
+        this.cdr.markForCheck();
       }
 
-      if (this.viewReady) {
-        void completedCount;
+      if (completedCount <= 1 && this.isViewingOlderHistory()) {
+        this.isViewingOlderHistory.set(false);
+      }
+
+      if (this.viewReady && !this.isViewingOlderHistory()) {
         this.scheduleHistoryScroll();
       }
     });
   }
 
   ngOnInit(): void {
+    this.startCatalogLoadTimer();
     this.service.fetchInitialData();
     this.signaling.connect(environment.signalingUrl, 'controlcenter');
 
     this.subscriptions.add(
       this.service.plans$.subscribe((plans) => {
         this.allPlans = plans || [];
+        this.markCatalogLoadedIfReady();
         this.applyFilter();
       }),
     );
@@ -143,6 +163,7 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     this.subscriptions.add(
       this.service.availableMeasures$.subscribe((measures) => {
         this.allMeasures = measures || [];
+        this.markCatalogLoadedIfReady();
         this.applyFilter();
       }),
     );
@@ -157,14 +178,47 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     this.subscriptions.unsubscribe();
     if (this.dispatchTimer) clearTimeout(this.dispatchTimer);
     if (this.navigationTimer) clearTimeout(this.navigationTimer);
+    if (this.catalogLoadTimer) clearTimeout(this.catalogLoadTimer);
     if (this.scrollRafId !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(this.scrollRafId);
     }
   }
 
+  private startCatalogLoadTimer(): void {
+    if (this.catalogLoadTimer) clearTimeout(this.catalogLoadTimer);
+    this.catalogLoadTimer = setTimeout(() => {
+      this.catalogLoading = false;
+      this.catalogLoadTimer = null;
+      this.cdr.markForCheck();
+    }, 1200);
+  }
+
+  private markCatalogLoadedIfReady(): void {
+    if (this.allPlans.length > 0 || this.allMeasures.length > 0) {
+      this.catalogLoading = false;
+      if (this.catalogLoadTimer) {
+        clearTimeout(this.catalogLoadTimer);
+        this.catalogLoadTimer = null;
+      }
+    }
+  }
+
+  reloadCatalog(): void {
+    this.catalogLoading = true;
+    this.startCatalogLoadTimer();
+    this.service.fetchInitialData();
+    this.cdr.markForCheck();
+  }
+
   // ── Keyboard shortcuts ──────────────────────────────────────────────
   @HostListener('window:keydown', ['$event'])
   handleKeyboardEvent(event: KeyboardEvent): void {
+    const inputEl = this.catalogSearchInput?.nativeElement;
+    const isVisible = !!inputEl && inputEl.offsetParent !== null;
+    if (!isVisible || this.dialog.openDialogs.length > 0) {
+      return;
+    }
+
     const target = event.target as HTMLElement | null;
     const tag = target?.tagName?.toLowerCase();
     const isEditable =
@@ -174,15 +228,20 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
       !!target?.isContentEditable;
 
     if (!isEditable && event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      const inputEl = this.catalogSearchInput?.nativeElement;
-      if (inputEl && inputEl.offsetParent !== null) {
-        event.preventDefault();
-        inputEl.focus();
-        inputEl.select();
-      }
+      event.preventDefault();
+      inputEl.focus();
+      inputEl.select();
     } else if (event.key === 'Escape' && this.searchTerm) {
       event.preventDefault();
       this.clearSearch();
+    } else if (!isEditable && event.altKey && !event.ctrlKey && !event.metaKey) {
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        this.previousMobileInstruction();
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        this.advanceMobileInstruction();
+      }
     }
   }
 
@@ -197,12 +256,17 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     const term = this.searchTerm.toLowerCase().trim();
 
     if (!term) {
-      this.filteredPlans = this.selectFeatured(this.allPlans, FEATURED_PLAN_PATTERNS, TOP_PLANS_LIMIT);
-      this.filteredMeasures = this.selectFeatured(
-        this.allMeasures,
-        FEATURED_MEASURE_PATTERNS,
-        TOP_MEASURES_LIMIT,
-      );
+      if (this.showAllCatalog) {
+        this.filteredPlans = [...this.allPlans];
+        this.filteredMeasures = [...this.allMeasures];
+      } else {
+        this.filteredPlans = this.selectFeatured(this.allPlans, FEATURED_PLAN_PATTERNS, TOP_PLANS_LIMIT);
+        this.filteredMeasures = this.selectFeatured(
+          this.allMeasures,
+          FEATURED_MEASURE_PATTERNS,
+          TOP_MEASURES_LIMIT,
+        );
+      }
       this.cdr.markForCheck();
       return;
     }
@@ -262,17 +326,42 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   }
 
   get hiddenPlansCount(): number {
-    return this.isSearching ? 0 : Math.max(0, this.allPlans.length - this.filteredPlans.length);
+    return this.isSearching || this.showAllCatalog
+      ? 0
+      : Math.max(0, this.allPlans.length - this.filteredPlans.length);
   }
 
   get hiddenMeasuresCount(): number {
-    return this.isSearching ? 0 : Math.max(0, this.allMeasures.length - this.filteredMeasures.length);
+    return this.isSearching || this.showAllCatalog
+      ? 0
+      : Math.max(0, this.allMeasures.length - this.filteredMeasures.length);
   }
 
   get hiddenCatalogCount(): number {
     if (this.filterCategory === 'plans') return this.hiddenPlansCount;
     if (this.filterCategory === 'measures') return this.hiddenMeasuresCount;
     return this.hiddenPlansCount + this.hiddenMeasuresCount;
+  }
+
+  get totalCatalogCount(): number {
+    return this.allPlans.length + this.allMeasures.length;
+  }
+
+  get visibleCatalogCount(): number {
+    return this.filteredPlans.length + this.filteredMeasures.length;
+  }
+
+  get canCollapseCatalog(): boolean {
+    return (
+      !this.isSearching &&
+      this.showAllCatalog &&
+      (this.allPlans.length > TOP_PLANS_LIMIT || this.allMeasures.length > TOP_MEASURES_LIMIT)
+    );
+  }
+
+  toggleShowAllCatalog(): void {
+    this.showAllCatalog = !this.showAllCatalog;
+    this.applyFilter();
   }
 
   focusSearch(): void {
@@ -324,16 +413,35 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
 
   removeFromQueue(step: FlowStep, event?: Event): void {
     event?.stopPropagation();
+    const prev = [...this.flow.pendingSteps()];
     this.flow.removePending(step.uid);
+    this.showDispatchNotice(`„${step.name}“ entfernt.`, false, prev);
   }
 
   removePlanGroup(step: FlowStep, event?: Event): void {
     event?.stopPropagation();
-    if (step.planInstanceId) this.flow.removePlanInstance(step.planInstanceId);
+    if (!step.planInstanceId) return;
+    const prev = [...this.flow.pendingSteps()];
+    this.flow.removePlanInstance(step.planInstanceId);
+    this.showDispatchNotice(`Plan „${step.planName}“ entfernt.`, false, prev);
   }
 
   clearQueue(): void {
+    const prev = [...this.flow.pendingSteps()];
+    if (prev.length === 0) return;
     this.flow.clearPending();
+    this.showDispatchNotice(`${prev.length} offene Schritte entfernt.`, false, prev);
+  }
+
+  undoLastRemoval(): void {
+    if (!this.undoPendingSnapshot) return;
+    this.flow.restorePendingSnapshot(this.undoPendingSnapshot);
+    this.dismissNotice();
+  }
+
+  moveQueueStep(index: number, delta: -1 | 1, event?: Event): void {
+    event?.stopPropagation();
+    this.flow.movePending(index, index + delta);
   }
 
   onQueueDrop(event: CdkDragDrop<FlowStep[]>): void {
@@ -442,25 +550,44 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     return this.flow.canReachMobile && !!this.flow.currentStep() && !this.navigationPending;
   }
 
+  get previousTooltip(): string {
+    if (!this.flow.canReachMobile) return 'Nicht mit Ersthelfer-Handy verbunden';
+    if (!this.flow.canGoPrevious()) return 'Bereits am ersten Schritt';
+    return 'Vorheriger Schritt am Handy (Alt+←)';
+  }
+
+  get advanceTooltip(): string {
+    if (!this.flow.canReachMobile) return 'Nicht mit Ersthelfer-Handy verbunden';
+    if (!this.flow.currentStep()) return 'Alle Schritte erledigt';
+    return 'Nächster Schritt am Handy (Alt+→)';
+  }
+
   previousMobileInstruction(): void {
     if (!this.canGoPreviousInstruction) return;
-    this.startNavigationPending();
+    this.startNavigationPending('prev');
     this.flow.requestPrevious();
   }
 
   advanceMobileInstruction(): void {
     if (!this.canAdvanceInstruction) return;
-    this.startNavigationPending();
+    this.startNavigationPending('next');
     this.flow.requestAdvance();
   }
 
-  private startNavigationPending(): void {
-    this.navigationPending = true;
+  private startNavigationPending(dir: 'prev' | 'next'): void {
+    this.navigationPendingDirection = dir;
+    this.cdr.markForCheck();
     if (this.navigationTimer) clearTimeout(this.navigationTimer);
     this.navigationTimer = setTimeout(() => {
-      this.navigationPending = false;
-      this.navigationTimer = null;
-    }, 1500);
+      if (this.navigationPendingDirection !== null) {
+        this.navigationPendingDirection = null;
+        this.navigationTimer = null;
+        this.showDispatchNotice(
+          'Keine Rückmeldung vom Ersthelfer-Handy – Schrittwechsel ggf. erneut senden.',
+          true,
+        );
+      }
+    }, 2200);
   }
 
   // ── Verlauf-Scrollpositionierung (#162) ─────────────────────────────
@@ -478,9 +605,25 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  private computeLastCompletedScrollTop(body: HTMLElement): number {
+    const lastCompleted = body.querySelector<HTMLElement>('[data-last-completed="true"]');
+    if (!lastCompleted) return 0;
+
+    const stickyHeader = body.querySelector<HTMLElement>('.history-sticky');
+    const stickyOffset = stickyHeader ? stickyHeader.offsetHeight + 6 : 8;
+    const anchorHeight = Math.ceil(stickyOffset + lastCompleted.offsetHeight + 16);
+    body.style.setProperty('--history-anchor-height', `${anchorHeight}px`);
+
+    const bodyRect = body.getBoundingClientRect();
+    const itemRect = lastCompleted.getBoundingClientRect();
+    return Math.max(0, body.scrollTop + (itemRect.top - bodyRect.top) - stickyOffset);
+  }
+
   alignHistoryScroll(forceBehavior?: ScrollBehavior): void {
     const body = this.queueBody?.nativeElement;
     if (!body) return;
+
+    this.isViewingOlderHistory.set(false);
 
     const reducedMotion =
       typeof window !== 'undefined' &&
@@ -492,15 +635,30 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
-    const lastCompleted = body.querySelector<HTMLElement>('[data-last-completed="true"]');
-    if (!lastCompleted) return;
-
-    const stickyHeader = body.querySelector<HTMLElement>('.history-sticky');
-    const stickyOffset = stickyHeader ? stickyHeader.offsetHeight + 6 : 10;
-    const bodyRect = body.getBoundingClientRect();
-    const itemRect = lastCompleted.getBoundingClientRect();
-    const targetTop = Math.max(0, body.scrollTop + (itemRect.top - bodyRect.top) - stickyOffset);
+    const targetTop = this.computeLastCompletedScrollTop(body);
     body.scrollTo({ top: targetTop, behavior });
+  }
+
+  onQueueScroll(): void {
+    const body = this.queueBody?.nativeElement;
+    if (!body || this.flow.completedSteps().length <= 1) {
+      if (this.isViewingOlderHistory()) this.isViewingOlderHistory.set(false);
+      return;
+    }
+    const anchorTop = this.computeLastCompletedScrollTop(body);
+    const viewingOlder = anchorTop > 16 && body.scrollTop < anchorTop - 16;
+    if (viewingOlder !== this.isViewingOlderHistory()) {
+      this.isViewingOlderHistory.set(viewingOlder);
+    }
+  }
+
+  toggleHistoryScrollPosition(): void {
+    if (this.isViewingOlderHistory()) {
+      this.alignHistoryScroll();
+      return;
+    }
+    this.isViewingOlderHistory.set(true);
+    this.scrollHistoryToTop();
   }
 
   scrollHistoryToTop(): void {
@@ -514,20 +672,30 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
 
   dismissNotice(): void {
     this.dispatchNotice = null;
+    this.undoPendingSnapshot = null;
     if (this.dispatchTimer) {
       clearTimeout(this.dispatchTimer);
       this.dispatchTimer = null;
     }
+    this.cdr.markForCheck();
   }
 
-  private showDispatchNotice(msg: string, isError = false): void {
+  private showDispatchNotice(
+    msg: string,
+    isError = false,
+    undoSnapshot: FlowStep[] | null = null,
+  ): void {
     this.dispatchNotice = msg;
     this.dispatchError = isError;
+    this.undoPendingSnapshot = undoSnapshot;
 
     if (this.dispatchTimer) clearTimeout(this.dispatchTimer);
     this.dispatchTimer = setTimeout(() => {
       this.dispatchNotice = null;
+      this.undoPendingSnapshot = null;
       this.dispatchTimer = null;
+      this.cdr.markForCheck();
     }, 6000);
+    this.cdr.markForCheck();
   }
 }

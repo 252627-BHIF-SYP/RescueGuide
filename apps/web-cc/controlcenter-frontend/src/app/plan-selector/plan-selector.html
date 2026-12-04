@@ -1,114 +1,59 @@
 <div class="workspace-dual-column">
-  <!-- Feedback / Dispatch Notice Banner -->
+  <!-- Feedback / Dispatch Notice Banner (inkl. 1-Klick-Undo ohne Modal) -->
   @if (dispatchNotice) {
-    <div class="dispatch-notice-banner animate-slide-down" [class.error]="dispatchError">
+    <div
+      class="dispatch-notice-banner animate-slide-down"
+      [class.error]="dispatchError"
+      [attr.role]="dispatchError ? 'alert' : 'status'"
+      [attr.aria-live]="dispatchError ? 'assertive' : 'polite'"
+    >
       <div class="notice-inner">
-        <mat-icon class="notice-icon">{{
+        <mat-icon class="notice-icon" aria-hidden="true">{{
           dispatchError ? 'error_outline' : 'check_circle'
         }}</mat-icon>
         <span class="notice-text">{{ dispatchNotice }}</span>
       </div>
-      <button
-        mat-icon-button
-        type="button"
-        class="notice-close-btn"
-        (click)="dismissNotice()"
-        aria-label="Schließen"
-      >
-        <mat-icon>close</mat-icon>
-      </button>
-    </div>
-  }
-
-  <!-- Mobile / First Responder Progress Banner (if active) -->
-  @if (flow.hasSteps()) {
-    <section class="dispatch-progress-card animate-slide-down" aria-live="polite">
-      <div class="progress-heading">
-        <div class="progress-title-group">
-          <mat-icon class="pulse-icon" [class.idle]="!flow.currentStep()">{{
-            flow.currentStep() ? 'sync' : 'task_alt'
-          }}</mat-icon>
-          <strong>{{
-            flow.currentStep() ? 'Live-Ablauf beim Ersthelfer' : 'Alle Schritte erledigt'
-          }}</strong>
-        </div>
-        <span class="progress-step-text"
-          >{{ flow.completedSteps().length }} / {{ flow.totalSteps() }} erledigt</span
+      <div class="notice-actions">
+        @if (undoPendingSnapshot) {
+          <button type="button" class="btn-undo-notice" (click)="undoLastRemoval()">
+            Rückgängig
+          </button>
+        }
+        <button
+          mat-icon-button
+          type="button"
+          class="notice-close-btn"
+          (click)="dismissNotice()"
+          aria-label="Meldung schließen"
         >
+          <mat-icon aria-hidden="true">close</mat-icon>
+        </button>
       </div>
-      <div
-        class="progress-track"
-        role="progressbar"
-        [attr.aria-valuenow]="progressPercent"
-        aria-valuemin="0"
-        aria-valuemax="100"
-      >
-        <span [style.width.%]="progressPercent"></span>
-      </div>
-      <div class="progress-current">
-        <div class="progress-current-copy">
-          @if (flow.currentStep(); as current) {
-            <span>Ersthelfer arbeitet gerade an:</span>
-            <strong>{{ current.name }}</strong>
-          } @else {
-            <span>Alle übergebenen Schritte wurden abgeschlossen.</span>
-          }
-        </div>
-        <div class="remote-nav-controls" role="group" aria-label="Maßnahmen am Handy steuern">
-          <button
-            type="button"
-            class="btn-nav-instruction prev"
-            [disabled]="!canGoPreviousInstruction"
-            (click)="previousMobileInstruction()"
-            [matTooltip]="
-              flow.canGoPrevious()
-                ? 'Zum vorherigen Schritt am Handy zurückgehen'
-                : 'Kein vorheriger Schritt vorhanden'
-            "
-          >
-            <mat-icon aria-hidden="true">skip_previous</mat-icon>
-            <span>Zurück</span>
-          </button>
-          <button
-            type="button"
-            class="btn-nav-instruction next btn-advance-instruction"
-            [disabled]="!canAdvanceInstruction"
-            (click)="advanceMobileInstruction()"
-            matTooltip="Nächsten Schritt am Handy anzeigen"
-          >
-            <mat-icon aria-hidden="true">skip_next</mat-icon>
-            <span>Weiter</span>
-          </button>
-        </div>
-      </div>
-    </section>
+    </div>
   }
 
   <div class="columns-grid">
     <!-- ═══════════════════════════════════════════════════════════════ -->
     <!-- SPALTE 1: KATALOG (Pläne & Sofortmaßnahmen)                     -->
     <!-- ═══════════════════════════════════════════════════════════════ -->
-    <section class="catalog-column">
-      <!-- Catalog Header & Search Controls -->
+    <section class="catalog-column" aria-label="Maßnahmen- und Plankatalog">
       <div class="catalog-header-bar">
         <div class="column-title-row">
           <div class="title-with-icon">
-            <mat-icon class="col-icon">menu_book</mat-icon>
+            <mat-icon class="col-icon" aria-hidden="true">menu_book</mat-icon>
             <h3>Katalog</h3>
           </div>
           <span class="catalog-stats">
-            @if (!isSearching && (hiddenPlansCount > 0 || hiddenMeasuresCount > 0)) {
-              Wichtigste ({{ filteredPlans.length }}/{{ allPlans.length }} Pläne &bull;
-              {{ filteredMeasures.length }}/{{ allMeasures.length }} Maßnahmen)
+            @if (!isSearching && !showAllCatalog && (hiddenPlansCount > 0 || hiddenMeasuresCount > 0)) {
+              Wichtigste ({{ visibleCatalogCount }} von {{ totalCatalogCount }})
             } @else {
               {{ filteredPlans.length }} Pläne &bull; {{ filteredMeasures.length }} Maßnahmen
             }
           </span>
         </div>
 
-        <!-- Search Input (sucht nach Name, Beschreibung & Tags) -->
         <div class="catalog-search-box">
-          <mat-icon class="search-icon">search</mat-icon>
+          <mat-icon class="search-icon" aria-hidden="true">search</mat-icon>
           <input
             #catalogSearchInput
             type="text"
@@ -125,21 +70,24 @@
               class="clear-btn"
               (click)="clearSearch()"
               matTooltip="Suche zurücksetzen (Esc)"
+              aria-label="Suche leeren"
             >
-              <mat-icon>close</mat-icon>
+              <mat-icon aria-hidden="true">close</mat-icon>
             </button>
           }
         </div>
 
-        <!-- Segmented Filter Pills -->
         <div class="filter-pills">
           <button
             type="button"
             class="filter-pill"
             [class.active]="filterCategory === 'all'"
+            [attr.aria-pressed]="filterCategory === 'all'"
             (click)="setFilterCategory('all')"
           >
-            <span>Alle</span>
+            <span>{{
+              !isSearching && !showAllCatalog && hiddenCatalogCount > 0 ? 'Wichtigste' : 'Alle'
+            }}</span>
             <span class="pill-count">{{ filteredPlans.length + filteredMeasures.length }}</span>
           </button>
 
@@ -147,9 +95,10 @@
             type="button"
             class="filter-pill"
             [class.active]="filterCategory === 'plans'"
+            [attr.aria-pressed]="filterCategory === 'plans'"
             (click)="setFilterCategory('plans')"
           >
-            <mat-icon>playlist_play</mat-icon>
+            <mat-icon aria-hidden="true">playlist_play</mat-icon>
             <span>Pläne</span>
             <span class="pill-count">{{ filteredPlans.length }}</span>
           </button>
@@ -158,16 +107,16 @@
             type="button"
             class="filter-pill"
             [class.active]="filterCategory === 'measures'"
+            [attr.aria-pressed]="filterCategory === 'measures'"
             (click)="setFilterCategory('measures')"
           >
-            <mat-icon>healing</mat-icon>
+            <mat-icon aria-hidden="true">healing</mat-icon>
             <span>Sofortmaßnahmen</span>
             <span class="pill-count">{{ filteredMeasures.length }}</span>
           </button>
         </div>
       </div>
 
-      <!-- Catalog Scrollable List -->
       <div
         class="catalog-body"
         cdkDropList
@@ -176,10 +125,10 @@
         [cdkDropListSortingDisabled]="true"
       >
         <!-- ── SECTION: EINSATZPLÄNE ───────────────────────────────── -->
-        @if (filterCategory === 'all' || filterCategory === 'plans') {
+        @if ((filterCategory === 'all' || filterCategory === 'plans') && filteredPlans.length > 0) {
           <div class="category-block">
             <div class="category-header">
-              <mat-icon class="cat-icon">playlist_play</mat-icon>
+              <mat-icon class="cat-icon" aria-hidden="true">playlist_play</mat-icon>
               <span class="cat-title">Einsatzpläne</span>
               <span class="cat-badge">{{ filteredPlans.length }}</span>
             </div>
@@ -189,7 +138,7 @@
                 <div class="catalog-item-card plan-item" cdkDrag [cdkDragData]="plan">
                   <div class="card-main-content">
                     <div class="card-icon-box plan-bg">
-                      <mat-icon>playlist_play</mat-icon>
+                      <mat-icon aria-hidden="true">playlist_play</mat-icon>
                     </div>
 
                     <div class="card-details">
@@ -197,23 +146,22 @@
                         <span class="item-name">{{ plan.name }}</span>
                         @if (countInQueue('plan', plan.id) > 0) {
                           <span class="in-queue-badge">
-                            <mat-icon>check</mat-icon>
+                            <mat-icon aria-hidden="true">check</mat-icon>
                             {{ countInQueue('plan', plan.id) }}x übergeben
                           </span>
                         }
                       </div>
                     </div>
 
-                    <!-- Actions: Preview & Add -->
                     <div class="card-actions">
                       <button
                         type="button"
                         class="action-btn preview"
                         (click)="previewPlan(plan, $event)"
                         matTooltip="Vorschau des Plans öffnen"
-                        aria-label="Vorschau"
+                        [attr.aria-label]="'Vorschau für ' + plan.name"
                       >
-                        <mat-icon>visibility</mat-icon>
+                        <mat-icon aria-hidden="true">visibility</mat-icon>
                       </button>
 
                       <button
@@ -221,9 +169,9 @@
                         class="btn-add-to-queue"
                         (click)="addToQueue('plan', plan, $event)"
                         matTooltip="Sofort an Ersthelfer übergeben"
-                        aria-label="Hinzufügen"
+                        [attr.aria-label]="'Plan ' + plan.name + ' übergeben'"
                       >
-                        <mat-icon>add</mat-icon>
+                        <mat-icon aria-hidden="true">add</mat-icon>
                       </button>
                     </div>
                   </div>
@@ -234,10 +182,12 @@
         }
 
         <!-- ── SECTION: SOFORTMASSNAHMEN ───────────────────────────── -->
-        @if (filterCategory === 'all' || filterCategory === 'measures') {
+        @if (
+          (filterCategory === 'all' || filterCategory === 'measures') && filteredMeasures.length > 0
+        ) {
           <div class="category-block">
             <div class="category-header">
-              <mat-icon class="cat-icon">healing</mat-icon>
+              <mat-icon class="cat-icon" aria-hidden="true">healing</mat-icon>
               <span class="cat-title">Sofortmaßnahmen</span>
               <span class="cat-badge">{{ filteredMeasures.length }}</span>
             </div>
@@ -247,7 +197,7 @@
                 <div class="catalog-item-card measure-item" cdkDrag [cdkDragData]="measure">
                   <div class="card-main-content">
                     <div class="card-icon-box measure-bg">
-                      <mat-icon>healing</mat-icon>
+                      <mat-icon aria-hidden="true">healing</mat-icon>
                     </div>
 
                     <div class="card-details">
@@ -255,23 +205,22 @@
                         <span class="item-name">{{ measure.name }}</span>
                         @if (countInQueue('measure', measure.id) > 0) {
                           <span class="in-queue-badge">
-                            <mat-icon>check</mat-icon>
+                            <mat-icon aria-hidden="true">check</mat-icon>
                             {{ countInQueue('measure', measure.id) }}x übergeben
                           </span>
                         }
                       </div>
                     </div>
 
-                    <!-- Actions: Preview & Add -->
                     <div class="card-actions">
                       <button
                         type="button"
                         class="action-btn preview"
                         (click)="previewMeasure(measure, $event)"
                         matTooltip="Vorschau der Maßnahme öffnen"
-                        aria-label="Vorschau"
+                        [attr.aria-label]="'Vorschau für ' + measure.name"
                       >
-                        <mat-icon>visibility</mat-icon>
+                        <mat-icon aria-hidden="true">visibility</mat-icon>
                       </button>
 
                       <button
@@ -279,9 +228,9 @@
                         class="btn-add-to-queue"
                         (click)="addToQueue('measure', measure, $event)"
                         matTooltip="Sofort an Ersthelfer übergeben"
-                        aria-label="Hinzufügen"
+                        [attr.aria-label]="'Maßnahme ' + measure.name + ' übergeben'"
                       >
-                        <mat-icon>add</mat-icon>
+                        <mat-icon aria-hidden="true">add</mat-icon>
                       </button>
                     </div>
                   </div>
@@ -291,86 +240,207 @@
           </div>
         }
 
-        @if (!isSearching && hiddenCatalogCount > 0) {
+        @if (!isSearching && !showAllCatalog && hiddenCatalogCount > 0) {
           <div class="catalog-featured-hint">
             <mat-icon aria-hidden="true">manage_search</mat-icon>
-            <span>Weitere {{ hiddenCatalogCount }} Einträge über die Suche (/) verfügbar</span>
-            <button type="button" class="btn-focus-search" (click)="focusSearch()">
-              Suchen
+            <span>Weitere {{ hiddenCatalogCount }} Einträge über Suche (/)</span>
+            <div class="hint-actions">
+              <button type="button" class="btn-focus-search" (click)="focusSearch()">Suchen</button>
+              <button type="button" class="btn-toggle-catalog" (click)="toggleShowAllCatalog()">
+                Alle anzeigen
+              </button>
+            </div>
+          </div>
+        } @else if (canCollapseCatalog) {
+          <div class="catalog-featured-hint">
+            <mat-icon aria-hidden="true">tune</mat-icon>
+            <span>Alle {{ totalCatalogCount }} Einträge sichtbar</span>
+            <button type="button" class="btn-toggle-catalog" (click)="toggleShowAllCatalog()">
+              Nur Wichtigste
             </button>
           </div>
         }
 
-        <!-- Empty Filter State -->
-        @if (filteredPlans.length === 0 && filteredMeasures.length === 0) {
+        @if (catalogLoading && allPlans.length === 0 && allMeasures.length === 0) {
+          <div class="catalog-empty-state" role="status">
+            <mat-icon aria-hidden="true">hourglass_top</mat-icon>
+            <p>Katalog wird geladen…</p>
+          </div>
+        } @else if (isSearching && filteredPlans.length === 0 && filteredMeasures.length === 0) {
           <div class="catalog-empty-state">
-            <mat-icon>search_off</mat-icon>
+            <mat-icon aria-hidden="true">search_off</mat-icon>
             <p>Keine Einträge für „{{ searchTerm }}“ gefunden.</p>
-            <button mat-stroked-button color="primary" (click)="clearSearch()">Suche leeren</button>
+            <button mat-stroked-button color="primary" type="button" (click)="clearSearch()">
+              Suche leeren
+            </button>
+          </div>
+        } @else if (filteredPlans.length === 0 && filteredMeasures.length === 0) {
+          <div class="catalog-empty-state">
+            <mat-icon aria-hidden="true">inventory_2</mat-icon>
+            <p>Keine Maßnahmen oder Pläne verfügbar.</p>
+            <button mat-stroked-button color="primary" type="button" (click)="reloadCatalog()">
+              Erneut laden
+            </button>
           </div>
         }
       </div>
     </section>
 
     <!-- ═══════════════════════════════════════════════════════════════ -->
-    <!-- SPALTE 2: LIVE-ABLAUF (Verlauf & Warteschlange des Ersthelfers) -->
+    <!-- SPALTE 2: LIVE-ABLAUF & REMOTE-STEUERUNG                        -->
     <!-- ═══════════════════════════════════════════════════════════════ -->
-    <section class="queue-column">
-      <!-- Queue Header Bar -->
+    <section class="queue-column" aria-label="Live-Ablauf beim Ersthelfer">
       <div class="queue-header-bar">
         <div class="queue-title-row">
           <div class="title-with-icon">
-            <mat-icon class="queue-icon">playlist_add_check</mat-icon>
+            <mat-icon class="queue-icon" aria-hidden="true">playlist_add_check</mat-icon>
             <h3>Live-Ablauf beim Ersthelfer</h3>
           </div>
+
           <div class="queue-header-badges">
-            <span class="queue-count-pill" [class.has-items]="flow.pendingSteps().length > 0">
-              {{ flow.pendingSteps().length }} offen
+            <span
+              class="sync-status"
+              [class.live]="flow.canReachMobile"
+              [matTooltip]="
+                flow.canReachMobile
+                  ? 'Änderungen werden live an das Ersthelfer-Handy übertragen'
+                  : 'Kein aktiver Videoanruf – Schritte werden nach Verbindungsaufbau übertragen'
+              "
+            >
+              <span class="live-dot" aria-hidden="true"></span>
+              {{ flow.canReachMobile ? 'Live' : 'Offline' }}
             </span>
+
             @if (flow.pendingSteps().length > 0) {
               <button
                 type="button"
                 class="btn-clear-queue"
                 (click)="clearQueue()"
-                matTooltip="Alle offenen Schritte entfernen (erledigte bleiben erhalten)"
+                matTooltip="Alle offenen Schritte sofort entfernen (mit Rückgängig)"
               >
-                <mat-icon>delete_sweep</mat-icon>
+                <mat-icon aria-hidden="true">delete_sweep</mat-icon>
                 <span>Offene leeren</span>
               </button>
             }
           </div>
         </div>
+
+        @if (flow.hasSteps()) {
+          <div class="queue-progress-strip">
+            <div class="progress-meta">
+              <div
+                class="progress-track"
+                role="progressbar"
+                aria-label="Fortschritt der Maßnahmen"
+                [attr.aria-valuenow]="progressPercent"
+                aria-valuemin="0"
+                aria-valuemax="100"
+              >
+                <span [style.width.%]="progressPercent"></span>
+              </div>
+              <span class="progress-step-text"
+                >{{ flow.completedSteps().length }} / {{ flow.totalSteps() }} erledigt</span
+              >
+            </div>
+
+            <div class="progress-current">
+              <span class="sr-only" aria-live="polite">
+                @if (flow.currentStep(); as activeAnnouncement) {
+                  Aktiver Schritt beim Ersthelfer: {{ activeAnnouncement.name }}
+                } @else {
+                  Alle übergebenen Schritte wurden abgeschlossen.
+                }
+              </span>
+
+              <div class="progress-current-copy">
+                @if (flow.currentStep(); as current) {
+                  <span>Aktiv am Handy:</span>
+                  <strong>{{ current.name }}</strong>
+                } @else {
+                  <span>Alle übergebenen Schritte abgeschlossen.</span>
+                }
+              </div>
+
+              <div class="remote-nav-controls" role="group" aria-label="Maßnahmen am Handy steuern">
+                <span class="tooltip-wrap" [matTooltip]="previousTooltip">
+                  <button
+                    type="button"
+                    class="btn-nav-instruction prev"
+                    [class.is-pending]="navigationPendingDirection === 'prev'"
+                    [disabled]="!canGoPreviousInstruction"
+                    [attr.aria-busy]="navigationPendingDirection === 'prev'"
+                    aria-keyshortcuts="Alt+ArrowLeft"
+                    (click)="previousMobileInstruction()"
+                  >
+                    <mat-icon aria-hidden="true">{{
+                      navigationPendingDirection === 'prev' ? 'sync' : 'skip_previous'
+                    }}</mat-icon>
+                    <span>{{ navigationPendingDirection === 'prev' ? 'Sendet…' : 'Zurück' }}</span>
+                  </button>
+                </span>
+
+                <span class="tooltip-wrap" [matTooltip]="advanceTooltip">
+                  <button
+                    type="button"
+                    class="btn-nav-instruction next btn-advance-instruction"
+                    [class.is-pending]="navigationPendingDirection === 'next'"
+                    [disabled]="!canAdvanceInstruction"
+                    [attr.aria-busy]="navigationPendingDirection === 'next'"
+                    aria-keyshortcuts="Alt+ArrowRight"
+                    (click)="advanceMobileInstruction()"
+                  >
+                    <mat-icon aria-hidden="true">{{
+                      navigationPendingDirection === 'next' ? 'sync' : 'skip_next'
+                    }}</mat-icon>
+                    <span>{{ navigationPendingDirection === 'next' ? 'Sendet…' : 'Weiter' }}</span>
+                  </button>
+                </span>
+              </div>
+            </div>
+          </div>
+        }
       </div>
 
-      <div #queueBody class="queue-body">
-        <!-- ── VERLAUF: erledigte, eingefrorene Schritte ─────────────── -->
+      <div #queueBody class="queue-body" (scroll)="onQueueScroll()">
+        <!-- ── VERLAUF: erledigte Schritte (#162) ────────────────────── -->
         @if (flow.completedSteps().length > 0) {
           <div class="flow-section-label history-sticky">
-            <mat-icon aria-hidden="true">lock</mat-icon>
+            <mat-icon aria-hidden="true">history</mat-icon>
             <span>Verlauf – erledigt</span>
             @if (flow.completedSteps().length > 1) {
               <button
                 type="button"
                 class="btn-scroll-history"
-                (click)="scrollHistoryToTop()"
-                matTooltip="Alle früheren erledigten Schritte anzeigen"
+                (click)="toggleHistoryScrollPosition()"
+                [matTooltip]="
+                  isViewingOlderHistory()
+                    ? 'Zurück zum zuletzt erledigten Schritt'
+                    : 'Alle früheren erledigten Schritte anzeigen'
+                "
               >
-                <mat-icon aria-hidden="true">north</mat-icon>
-                <span>{{ flow.completedSteps().length - 1 }} ältere</span>
+                <mat-icon aria-hidden="true">{{
+                  isViewingOlderHistory() ? 'south' : 'north'
+                }}</mat-icon>
+                <span>{{
+                  isViewingOlderHistory()
+                    ? 'Aktuell'
+                    : flow.completedSteps().length - 1 + ' ältere'
+                }}</span>
               </button>
             }
             <span class="flow-section-count">{{ flow.completedSteps().length }}</span>
           </div>
+
           <div class="queue-items-container history-list">
             @for (step of flow.completedSteps(); track step.uid; let i = $index) {
               <div
                 class="queue-item-row frozen"
                 [class.last-completed]="i === flow.completedSteps().length - 1"
                 [attr.data-last-completed]="i === flow.completedSteps().length - 1 ? 'true' : null"
-                matTooltip="Vom Ersthelfer erledigt – kann nicht mehr verändert werden"
+                matTooltip="Erledigt – über „Zurück“ erneut aktivierbar"
               >
                 <div class="frozen-icon">
-                  <mat-icon>check_circle</mat-icon>
+                  <mat-icon aria-hidden="true">check_circle</mat-icon>
                 </div>
                 <div class="queue-pos-badge">
                   <span>{{ i + 1 }}.</span>
@@ -381,8 +451,14 @@
                     <span class="queue-item-sub">{{ step.planName }}</span>
                   }
                 </div>
-                <span class="completed-time" [attr.aria-label]="'Erledigt um ' + formatTime(step.completedAt)">
-                  <mat-icon>schedule</mat-icon>
+                @if (i === flow.completedSteps().length - 1) {
+                  <span class="last-completed-badge">Zuletzt</span>
+                }
+                <span
+                  class="completed-time"
+                  [attr.aria-label]="'Erledigt um ' + formatTime(step.completedAt)"
+                >
+                  <mat-icon aria-hidden="true">schedule</mat-icon>
                   {{ formatTime(step.completedAt) }}
                 </span>
               </div>
@@ -390,11 +466,15 @@
           </div>
         }
 
-        <div class="queue-pending-region" [class.has-scrolled-history]="flow.completedSteps().length > 1">
-          <!-- ── WARTESCHLANGE: offene Schritte (live umsortierbar) ────── -->
+        <div
+          class="queue-pending-region"
+          [class.has-scrolled-history]="flow.completedSteps().length > 1"
+        >
           @if (flow.completedSteps().length > 0 || flow.pendingSteps().length > 0) {
             <div class="flow-section-label pending">
-              <mat-icon>{{ flow.canReachMobile ? 'sync' : 'sync_disabled' }}</mat-icon>
+              <mat-icon aria-hidden="true">{{
+                flow.canReachMobile ? 'play_circle' : 'sync_disabled'
+              }}</mat-icon>
               <span>Warteschlange – offen</span>
               <span class="flow-section-count">{{ flow.pendingSteps().length }}</span>
             </div>
@@ -411,7 +491,7 @@
             @if (flow.pendingSteps().length === 0) {
               <div class="queue-empty-dropzone" [class.compact]="flow.completedSteps().length > 0">
                 <div class="dropzone-bubble">
-                  <mat-icon>playlist_play</mat-icon>
+                  <mat-icon aria-hidden="true">playlist_play</mat-icon>
                 </div>
                 <h4>
                   {{
@@ -430,15 +510,16 @@
                 @for (step of flow.pendingSteps(); track step.uid; let i = $index) {
                   @if (isPlanGroupStart(i)) {
                     <div class="plan-group-label">
-                      <mat-icon>playlist_play</mat-icon>
+                      <mat-icon aria-hidden="true">playlist_play</mat-icon>
                       <span>{{ step.planName }}</span>
                       <button
                         type="button"
                         class="btn-remove-group"
                         (click)="removePlanGroup(step, $event)"
                         matTooltip="Alle offenen Schritte dieses Plans entfernen"
+                        [attr.aria-label]="'Alle offenen Schritte von ' + step.planName + ' entfernen'"
                       >
-                        <mat-icon>close</mat-icon>
+                        <mat-icon aria-hidden="true">close</mat-icon>
                       </button>
                     </div>
                   }
@@ -450,9 +531,14 @@
                     cdkDrag
                     [cdkDragData]="step"
                   >
+                    <div *cdkDragPreview class="queue-drag-chip">
+                      <mat-icon aria-hidden="true">drag_indicator</mat-icon>
+                      <span>{{ flow.completedSteps().length + i + 1 }}. {{ step.name }}</span>
+                    </div>
+
                     <div class="queue-item-main">
                       <div class="drag-handle" cdkDragHandle matTooltip="Ziehen zum Verschieben">
-                        <mat-icon>drag_indicator</mat-icon>
+                        <mat-icon aria-hidden="true">drag_indicator</mat-icon>
                       </div>
 
                       <div class="queue-pos-badge">
@@ -461,7 +547,7 @@
 
                       @if (isCurrent(step)) {
                         <span class="current-badge">
-                          <span class="live-dot"></span>
+                          <span class="live-dot" aria-hidden="true"></span>
                           Aktuell
                         </span>
                       } @else {
@@ -470,7 +556,9 @@
                           [class.plan]="!!step.planInstanceId"
                           [class.measure]="!step.planInstanceId"
                         >
-                          <mat-icon>{{ step.planInstanceId ? 'playlist_play' : 'healing' }}</mat-icon>
+                          <mat-icon aria-hidden="true">{{
+                            step.planInstanceId ? 'playlist_play' : 'healing'
+                          }}</mat-icon>
                           <span>{{ step.planInstanceId ? 'Plan' : 'Maßnahme' }}</span>
                         </div>
                       }
@@ -480,14 +568,43 @@
                       </div>
 
                       <div class="queue-item-actions">
+                        @if (flow.pendingSteps().length > 1) {
+                          <button
+                            type="button"
+                            class="row-action-btn reorder-btn"
+                            [disabled]="i === 0"
+                            (click)="moveQueueStep(i, -1, $event)"
+                            matTooltip="Nach oben"
+                            [attr.aria-label]="step.name + ' nach oben verschieben'"
+                          >
+                            <mat-icon aria-hidden="true">arrow_upward</mat-icon>
+                          </button>
+                          <button
+                            type="button"
+                            class="row-action-btn reorder-btn"
+                            [disabled]="i === flow.pendingSteps().length - 1"
+                            (click)="moveQueueStep(i, 1, $event)"
+                            matTooltip="Nach unten"
+                            [attr.aria-label]="step.name + ' nach unten verschieben'"
+                          >
+                            <mat-icon aria-hidden="true">arrow_downward</mat-icon>
+                          </button>
+                        }
+
                         @if (isCurrent(step)) {
                           <button
                             type="button"
                             class="row-action-btn toggle-expand"
                             (click)="toggleActiveStepExpanded(step, $event)"
                             [attr.aria-expanded]="isStepExpanded(step)"
-                            [matTooltip]="isStepExpanded(step) ? 'Details zuklappen' : 'Details aufklappen'"
-                            aria-label="Details ein- oder ausklappen"
+                            [matTooltip]="
+                              isStepExpanded(step) ? 'Details zuklappen' : 'Details aufklappen'
+                            "
+                            [attr.aria-label]="
+                              isStepExpanded(step)
+                                ? 'Details für ' + step.name + ' zuklappen'
+                                : 'Details für ' + step.name + ' aufklappen'
+                            "
                           >
                             <mat-icon aria-hidden="true">{{
                               isStepExpanded(step) ? 'expand_less' : 'expand_more'
@@ -495,24 +612,28 @@
                           </button>
                         }
 
-                        <button
-                          type="button"
-                          class="row-action-btn preview"
-                          (click)="previewMeasure(step.measure, $event)"
-                          matTooltip="Vorschau der Maßnahme"
-                          aria-label="Vorschau"
-                        >
-                          <mat-icon>visibility</mat-icon>
-                        </button>
+                        @if (!isStepExpanded(step)) {
+                          <button
+                            type="button"
+                            class="row-action-btn preview"
+                            (click)="previewMeasure(step.measure, $event)"
+                            matTooltip="Vorschau der Maßnahme"
+                            [attr.aria-label]="'Vorschau für ' + step.name"
+                          >
+                            <mat-icon aria-hidden="true">visibility</mat-icon>
+                          </button>
+                        }
+
+                        <span class="action-divider" aria-hidden="true"></span>
 
                         <button
                           type="button"
                           class="btn-remove-queue"
                           (click)="removeFromQueue(step, $event)"
-                          matTooltip="Beim Ersthelfer entfernen"
-                          aria-label="Beim Ersthelfer entfernen"
+                          matTooltip="Sofort entfernen (ohne Bestätigung, mit Rückgängig)"
+                          [attr.aria-label]="step.name + ' aus dem Ablauf entfernen'"
                         >
-                          <mat-icon>close</mat-icon>
+                          <mat-icon aria-hidden="true">close</mat-icon>
                         </button>
                       </div>
                     </div>
@@ -529,13 +650,17 @@
                         @if (step.description) {
                           <div class="active-step-description">{{ step.description }}</div>
                         } @else {
-                          <div class="active-step-description empty">Keine Detailanweisung hinterlegt.</div>
+                          <div class="active-step-description empty">
+                            Keine Detailanweisung hinterlegt.
+                          </div>
                         }
                         @if (hasVisibleImage(step)) {
                           <img
                             class="active-step-image"
                             [src]="step.imageUrl"
                             [alt]="step.name"
+                            decoding="async"
+                            (load)="scheduleHistoryScroll('auto')"
                             (error)="onStepImageError(step.uid)"
                           />
                         }
@@ -547,30 +672,6 @@
             }
           </div>
         </div>
-      </div>
-
-      <!-- Bottom Status Dock -->
-      <div class="queue-bottom-dock">
-        <div class="dock-stats">
-          <span class="dock-summary-label">Ablauf</span>
-          <span class="dock-summary-steps">
-            <strong>{{ flow.completedSteps().length }}</strong> erledigt &bull;
-            <strong>{{ flow.pendingSteps().length }}</strong> offen
-          </span>
-        </div>
-
-        <span
-          class="sync-status"
-          [class.live]="flow.canReachMobile"
-          [matTooltip]="
-            flow.canReachMobile
-              ? 'Änderungen werden sofort an die Mobile App übertragen'
-              : 'Kein aktiver Videoanruf – Schritte werden beim Verbindungsaufbau übertragen'
-          "
-        >
-          <span class="live-dot"></span>
-          {{ flow.canReachMobile ? 'Live synchronisiert' : 'Nicht verbunden' }}
-        </span>
       </div>
     </section>
   </div>

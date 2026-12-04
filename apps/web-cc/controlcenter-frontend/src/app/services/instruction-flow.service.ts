@@ -139,6 +139,16 @@ export class InstructionFlowService {
     this.sync();
   }
 
+  /** Stellt entfernte offene Schritte nach einem versehentlichen Löschen wieder her (Undo). */
+  restorePendingSnapshot(snapshot: FlowStep[]): void {
+    const completedUids = new Set(this.completedSteps().map((s) => s.uid));
+    const restored = snapshot
+      .filter((s) => !completedUids.has(s.uid))
+      .map((s) => ({ ...s, completedAt: undefined }));
+    this.pendingSteps.set(restored);
+    this.sync();
+  }
+
   /** Disponent schaltet den aktuellen Schritt am Handy weiter (gleiches Verhalten wie „Weiter“ am Handy). */
   requestAdvance(): void {
     const targetId = this.callContext.getActiveCallId();

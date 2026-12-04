@@ -142,4 +142,25 @@ describe('InstructionFlowService', () => {
     expect(service.pendingSteps()[0].completedAt).toBeUndefined();
     expect(service.currentStep()?.uid).toBe(stepB.uid);
   });
+
+  it('should restore pending snapshot on undo while excluding completed steps (F1)', () => {
+    service.addMeasure(sampleMeasureA);
+    service.addMeasure(sampleMeasureB);
+    const snapshot = [...service.pendingSteps()];
+    const [stepA, stepB] = snapshot;
+
+    triggerSignal('instruction-progress', {
+      from: 'mobile-user-1',
+      progress: {
+        currentUid: stepB.uid,
+        completed: [{ uid: stepA.uid, completedAt: '2026-12-04T12:00:00.000Z' }],
+      },
+    });
+
+    service.clearPending();
+    expect(service.pendingSteps().length).toBe(0);
+
+    service.restorePendingSnapshot(snapshot);
+    expect(service.pendingSteps().map((s) => s.uid)).toEqual([stepB.uid]);
+  });
 });
