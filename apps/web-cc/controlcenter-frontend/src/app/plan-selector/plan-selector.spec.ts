@@ -139,23 +139,31 @@ describe('PlanSelector', () => {
       'Blutung durch direkten Druck stoppen',
     ]);
 
-    const hint = compiled.querySelector('.catalog-featured-hint');
-    expect(hint).toBeTruthy();
-    expect(hint?.textContent).toContain('6 Einträge über Suche');
+    // Kein separates "Alle anzeigen"-Banner unter der Liste oder im Header; alle Filter sitzen direkt in .filter-pills
+    expect(compiled.querySelector('.catalog-featured-hint')).toBeNull();
+    expect(compiled.querySelector('.btn-toggle-catalog')).toBeNull();
 
-    // "Alle anzeigen"-Toggle macht alle Einträge ohne Suche sichtbar (F4, F8)
-    const showAllBtn = compiled.querySelector('.btn-toggle-catalog.header-toggle') as HTMLButtonElement;
-    expect(showAllBtn).toBeTruthy();
-    showAllBtn.click();
+    const pills = Array.from(compiled.querySelectorAll('.filter-pill')) as HTMLButtonElement[];
+    expect(pills.map((p) => p.textContent?.replace(/\s+/g, '').trim())).toEqual([
+      'Wichtigste8',
+      'Alle14',
+      'Pläne6',
+      'Maßnahmen8',
+    ]);
+
+    // "Alle"-Pill macht alle Einträge ohne Suche sichtbar
+    pills[1].click();
     fixture.detectChanges();
     expect(component.filteredPlans.length).toBe(6);
     expect(component.filteredMeasures.length).toBe(8);
-    expect(compiled.querySelector('.btn-toggle-catalog.header-toggle')?.textContent?.trim()).toBe('Nur Wichtigste');
+    expect(pills[1].classList.contains('active')).toBeTrue();
 
-    (compiled.querySelector('.btn-toggle-catalog.header-toggle') as HTMLButtonElement).click();
+    // "Wichtigste"-Pill stellt kuratierte Auswahl wieder her
+    pills[0].click();
     fixture.detectChanges();
     expect(component.filteredPlans.length).toBe(4);
     expect(component.filteredMeasures.length).toBe(4);
+    expect(pills[0].classList.contains('active')).toBeTrue();
 
     // Suche findet zuvor ausgeblendete Einträge
     component.searchTerm = 'Schlaganfall';
@@ -164,7 +172,6 @@ describe('PlanSelector', () => {
 
     expect(component.filteredPlans.map((p) => p.name)).toEqual(['Verdacht auf Schlaganfall']);
     expect(component.filteredMeasures.map((m) => m.name)).toEqual(['Schlaganfall-Schnelltest (FAST)']);
-    expect(compiled.querySelector('.catalog-featured-hint')).toBeNull();
 
     // Suche leeren stellt kuratierte Auswahl wieder her
     component.clearSearch();
@@ -379,6 +386,13 @@ describe('PlanSelector', () => {
     triggerProgress(step4.uid, [step1.uid, step2.uid, step3.uid]);
     component.alignHistoryScroll('auto');
     fixture.detectChanges();
+
+    const pills = Array.from(hostEl.querySelectorAll('.filter-pill')) as HTMLElement[];
+    expect(pills.length).toBe(4);
+    const firstPillTop = pills[0].getBoundingClientRect().top;
+    for (const pill of pills) {
+      expect(Math.abs(pill.getBoundingClientRect().top - firstPillTop)).toBeLessThanOrEqual(1);
+    }
 
     const bodyEl = component.queueBody!.nativeElement;
     const stickyEl = hostEl.querySelector('.history-sticky') as HTMLElement;

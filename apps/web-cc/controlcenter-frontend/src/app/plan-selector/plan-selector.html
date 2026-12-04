@@ -12,15 +12,6 @@
           </div>
           <div class="catalog-header-meta">
             <span class="catalog-stats">{{ catalogStatsText }}</span>
-            @if (!isSearching && filterCategory === 'all' && (hiddenCatalogCount > 0 || canCollapseCatalog)) {
-              <button
-                type="button"
-                class="btn-toggle-catalog header-toggle"
-                (click)="toggleShowAllCatalog()"
-              >
-                {{ showAllCatalog ? 'Nur Wichtigste' : 'Alle anzeigen' }}
-              </button>
-            }
           </div>
         </div>
 
@@ -54,20 +45,29 @@
         </div>
 
         <div class="filter-pills">
+          @if (!isSearching && hasFeaturedOverflow) {
+            <button
+              type="button"
+              class="filter-pill"
+              [class.active]="filterCategory === 'all' && !showAllCatalog"
+              [attr.aria-pressed]="filterCategory === 'all' && !showAllCatalog"
+              (click)="selectFeaturedFilter()"
+            >
+              <span>Wichtigste</span>
+              <span class="pill-count">{{ featuredCatalogCount }}</span>
+            </button>
+          }
+
           <button
             type="button"
             class="filter-pill"
-            [class.active]="filterCategory === 'all'"
-            [attr.aria-pressed]="filterCategory === 'all'"
-            (click)="setFilterCategory('all')"
+            [class.active]="filterCategory === 'all' && (showAllCatalog || !hasFeaturedOverflow || isSearching)"
+            [attr.aria-pressed]="filterCategory === 'all' && (showAllCatalog || !hasFeaturedOverflow || isSearching)"
+            (click)="selectAllFilter()"
           >
-            <span>{{
-              !isSearching && !showAllCatalog && hiddenCatalogCount > 0 ? 'Wichtigste' : 'Alle'
-            }}</span>
+            <span>Alle</span>
             <span class="pill-count">{{
-              !isSearching && !showAllCatalog && hiddenCatalogCount > 0
-                ? visibleCatalogCount
-                : totalCatalogCount
+              isSearching ? visibleCatalogCount : totalCatalogCount
             }}</span>
           </button>
 
@@ -78,9 +78,10 @@
             [attr.aria-pressed]="filterCategory === 'plans'"
             (click)="setFilterCategory('plans')"
           >
-            <mat-icon aria-hidden="true">playlist_play</mat-icon>
-            <span>Einsatzpläne</span>
-            <span class="pill-count">{{ allPlans.length }}</span>
+            <span>Pläne</span>
+            <span class="pill-count">{{
+              isSearching ? filteredPlans.length : allPlans.length
+            }}</span>
           </button>
 
           <button
@@ -90,9 +91,10 @@
             [attr.aria-pressed]="filterCategory === 'measures'"
             (click)="setFilterCategory('measures')"
           >
-            <mat-icon aria-hidden="true">healing</mat-icon>
-            <span>Sofortmaßnahmen</span>
-            <span class="pill-count">{{ allMeasures.length }}</span>
+            <span>Maßnahmen</span>
+            <span class="pill-count">{{
+              isSearching ? filteredMeasures.length : allMeasures.length
+            }}</span>
           </button>
         </div>
       </div>
@@ -175,8 +177,13 @@
                       <button
                         type="button"
                         class="btn-add-to-queue"
+                        [disabled]="plan.measures.length === 0"
                         (click)="addToQueue('plan', plan, $event)"
-                        matTooltip="Sofort an Ersthelfer übergeben"
+                        [matTooltip]="
+                          plan.measures.length === 0
+                            ? 'Einsatzplan enthält noch keine Maßnahmen'
+                            : 'Sofort an Ersthelfer übergeben'
+                        "
                         [attr.aria-label]="'Einsatzplan ' + plan.name + ' übergeben'"
                       >
                         <mat-icon aria-hidden="true">add</mat-icon>
@@ -262,31 +269,6 @@
                 </div>
               }
             </div>
-          </div>
-        }
-
-        @if (!isSearching && !showAllCatalog && hiddenCatalogCount > 0) {
-          <div class="catalog-featured-hint">
-            <div class="hint-copy">
-              <mat-icon aria-hidden="true">manage_search</mat-icon>
-              <span>Weitere {{ hiddenCatalogCount }} Einträge über Suche (/)</span>
-            </div>
-            <div class="hint-actions">
-              <button type="button" class="btn-focus-search" (click)="focusSearch()">Suchen</button>
-              <button type="button" class="btn-toggle-catalog" (click)="toggleShowAllCatalog()">
-                Alle anzeigen
-              </button>
-            </div>
-          </div>
-        } @else if (canCollapseCatalog) {
-          <div class="catalog-featured-hint">
-            <div class="hint-copy">
-              <mat-icon aria-hidden="true">tune</mat-icon>
-              <span>Alle {{ totalCatalogCount }} Einträge sichtbar</span>
-            </div>
-            <button type="button" class="btn-toggle-catalog" (click)="toggleShowAllCatalog()">
-              Nur Wichtigste
-            </button>
           </div>
         }
 

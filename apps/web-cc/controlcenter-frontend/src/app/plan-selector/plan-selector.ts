@@ -423,9 +423,9 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
       return `${this.filteredMeasures.length} Sofortmaßnahmen`;
     }
     if (!this.isSearching && !this.showAllCatalog && this.hiddenCatalogCount > 0) {
-      return `Wichtigste (${this.visibleCatalogCount} von ${this.totalCatalogCount})`;
+      return `${this.visibleCatalogCount} von ${this.totalCatalogCount} sichtbar`;
     }
-    return `${this.filteredPlans.length} Einsatzpläne · ${this.filteredMeasures.length} Sofortmaßnahmen`;
+    return `${this.visibleCatalogCount} Einträge`;
   }
 
   private selectFeatured<T extends { name: string }>(
@@ -488,13 +488,36 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     return this.filteredPlans.length + this.filteredMeasures.length;
   }
 
+  get hasFeaturedOverflow(): boolean {
+    return this.allPlans.length > TOP_PLANS_LIMIT || this.allMeasures.length > TOP_MEASURES_LIMIT;
+  }
+
+  get featuredCatalogCount(): number {
+    return (
+      Math.min(this.allPlans.length, TOP_PLANS_LIMIT) +
+      Math.min(this.allMeasures.length, TOP_MEASURES_LIMIT)
+    );
+  }
+
   get canCollapseCatalog(): boolean {
     return (
       !this.isSearching &&
       this.filterCategory === 'all' &&
       this.showAllCatalog &&
-      (this.allPlans.length > TOP_PLANS_LIMIT || this.allMeasures.length > TOP_MEASURES_LIMIT)
+      this.hasFeaturedOverflow
     );
+  }
+
+  selectFeaturedFilter(): void {
+    this.filterCategory = 'all';
+    this.showAllCatalog = false;
+    this.applyFilter();
+  }
+
+  selectAllFilter(): void {
+    this.filterCategory = 'all';
+    this.showAllCatalog = true;
+    this.applyFilter();
   }
 
   toggleShowAllCatalog(): void {
