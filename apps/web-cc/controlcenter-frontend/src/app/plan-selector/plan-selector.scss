@@ -244,6 +244,7 @@ mat-icon {
 .filter-pills {
   display: flex;
   flex-wrap: nowrap;
+  align-items: center;
   gap: 5px;
   overflow-x: auto;
   scrollbar-width: none;
@@ -251,17 +252,97 @@ mat-icon {
   &::-webkit-scrollbar {
     display: none;
   }
+
+  .pill-count {
+    background: #f1f5f9;
+    padding: 1px 5px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    color: #334155;
+  }
+}
+
+.filter-scope-group {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 2px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.scope-btn {
+  appearance: none;
+  box-sizing: border-box;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.72rem;
+  font-weight: 600;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--rg-transition-ui);
+
+  &:hover:not(:disabled) {
+    color: #0f172a;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+  }
+
+  .pill-count {
+    background: rgba(15, 23, 42, 0.06);
+    color: #475569;
+  }
+
+  &.active {
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+
+    .pill-count {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+}
+
+.filter-divider {
+  width: 1px;
+  height: 16px;
+  background: #e2e8f0;
+  flex-shrink: 0;
 }
 
 .filter-pill {
   appearance: none;
+  box-sizing: border-box;
   border: 1px solid #e2e8f0;
   background: #ffffff;
   color: #334155;
   font-size: 0.74rem;
   font-weight: 600;
-  min-height: 28px;
-  padding: 3px 8px;
+  height: 28px;
+  padding: 0 8px;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
@@ -270,16 +351,6 @@ mat-icon {
   flex-shrink: 0;
   cursor: pointer;
   transition: var(--rg-transition-ui);
-
-  .pill-count {
-    background: #f1f5f9;
-    padding: 1px 5px;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    line-height: 1.2;
-    font-variant-numeric: tabular-nums;
-    color: #334155;
-  }
 
   &:hover {
     background: #f8fafc;

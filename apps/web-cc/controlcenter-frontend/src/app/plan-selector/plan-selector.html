@@ -45,43 +45,45 @@
         </div>
 
         <div class="filter-pills">
-          @if (!isSearching && hasFeaturedOverflow) {
-            <button
-              type="button"
-              class="filter-pill"
-              [class.active]="filterCategory === 'all' && !showAllCatalog"
-              [attr.aria-pressed]="filterCategory === 'all' && !showAllCatalog"
-              (click)="selectFeaturedFilter()"
-            >
-              <span>Wichtigste</span>
-              <span class="pill-count">{{ featuredCatalogCount }}</span>
-            </button>
+          @if (hasFeaturedOverflow) {
+            <div class="filter-scope-group" role="group" aria-label="Umfang">
+              <button
+                type="button"
+                class="scope-btn"
+                [class.active]="!isSearching && !showAllCatalog"
+                [attr.aria-pressed]="!isSearching && !showAllCatalog"
+                [disabled]="isSearching"
+                (click)="setScope(false)"
+              >
+                <span>Wichtigste</span>
+                <span class="pill-count">{{ featuredCatalogCount }}</span>
+              </button>
+              <button
+                type="button"
+                class="scope-btn"
+                [class.active]="isSearching || showAllCatalog"
+                [attr.aria-pressed]="isSearching || showAllCatalog"
+                [disabled]="isSearching"
+                (click)="setScope(true)"
+              >
+                <span>Alle</span>
+                <span class="pill-count">{{
+                  isSearching ? filteredPlans.length + filteredMeasures.length : totalCatalogCount
+                }}</span>
+              </button>
+            </div>
+            <span class="filter-divider" aria-hidden="true"></span>
           }
-
-          <button
-            type="button"
-            class="filter-pill"
-            [class.active]="filterCategory === 'all' && (showAllCatalog || !hasFeaturedOverflow || isSearching)"
-            [attr.aria-pressed]="filterCategory === 'all' && (showAllCatalog || !hasFeaturedOverflow || isSearching)"
-            (click)="selectAllFilter()"
-          >
-            <span>Alle</span>
-            <span class="pill-count">{{
-              isSearching ? visibleCatalogCount : totalCatalogCount
-            }}</span>
-          </button>
 
           <button
             type="button"
             class="filter-pill"
             [class.active]="filterCategory === 'plans'"
             [attr.aria-pressed]="filterCategory === 'plans'"
-            (click)="setFilterCategory('plans')"
+            (click)="toggleCategoryFilter('plans')"
           >
             <span>Pläne</span>
-            <span class="pill-count">{{
-              isSearching ? filteredPlans.length : allPlans.length
-            }}</span>
+            <span class="pill-count">{{ filteredPlans.length }}</span>
           </button>
 
           <button
@@ -89,12 +91,10 @@
             class="filter-pill"
             [class.active]="filterCategory === 'measures'"
             [attr.aria-pressed]="filterCategory === 'measures'"
-            (click)="setFilterCategory('measures')"
+            (click)="toggleCategoryFilter('measures')"
           >
             <span>Maßnahmen</span>
-            <span class="pill-count">{{
-              isSearching ? filteredMeasures.length : allMeasures.length
-            }}</span>
+            <span class="pill-count">{{ filteredMeasures.length }}</span>
           </button>
         </div>
       </div>

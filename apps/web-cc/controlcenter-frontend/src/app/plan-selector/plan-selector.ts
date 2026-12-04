@@ -84,6 +84,7 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   // Persisted UI state across component lifecycles / tab switching
   private static savedSearchTerm = '';
   private static savedFilterCategory: FilterCategory = 'all';
+  private static savedShowAllCatalog = false;
 
   private service = inject(InstructionMenuService);
   private dialog = inject(MatDialog);
@@ -116,7 +117,7 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   // UI state
   searchTerm = PlanSelector.savedSearchTerm;
   filterCategory: FilterCategory = PlanSelector.savedFilterCategory;
-  showAllCatalog = false;
+  showAllCatalog = PlanSelector.savedShowAllCatalog;
   activeCatalogIndex = -1;
   showShortcutsHelp = false;
   readonly manuallyCollapsedUid = signal<string | null>(null);
@@ -348,6 +349,7 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   private syncSavedState(): void {
     PlanSelector.savedSearchTerm = this.searchTerm;
     PlanSelector.savedFilterCategory = this.filterCategory;
+    PlanSelector.savedShowAllCatalog = this.showAllCatalog;
   }
 
   // ── Filtering (Search indexes name, description and assigned tags) ──
@@ -356,7 +358,7 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     const term = this.searchTerm.toLowerCase().trim();
 
     if (!term) {
-      if (this.showAllCatalog || this.filterCategory !== 'all') {
+      if (this.showAllCatalog) {
         this.filteredPlans = [...this.allPlans];
         this.filteredMeasures = [...this.allMeasures];
       } else {
@@ -417,15 +419,21 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
 
   get catalogStatsText(): string {
     if (this.filterCategory === 'plans') {
-      return `${this.filteredPlans.length} Einsatzpläne`;
+      if (!this.isSearching && !this.showAllCatalog && this.hiddenPlansCount > 0) {
+        return `${this.filteredPlans.length} von ${this.allPlans.length} Plänen`;
+      }
+      return `${this.filteredPlans.length} ${this.filteredPlans.length === 1 ? 'Einsatzplan' : 'Einsatzpläne'}`;
     }
     if (this.filterCategory === 'measures') {
-      return `${this.filteredMeasures.length} Sofortmaßnahmen`;
+      if (!this.isSearching && !this.showAllCatalog && this.hiddenMeasuresCount > 0) {
+        return `${this.filteredMeasures.length} von ${this.allMeasures.length} Maßnahmen`;
+      }
+      return `${this.filteredMeasures.length} ${this.filteredMeasures.length === 1 ? 'Sofortmaßnahme' : 'Sofortmaßnahmen'}`;
     }
     if (!this.isSearching && !this.showAllCatalog && this.hiddenCatalogCount > 0) {
       return `${this.visibleCatalogCount} von ${this.totalCatalogCount} sichtbar`;
     }
-    return `${this.visibleCatalogCount} Einträge`;
+    return `${this.visibleCatalogCount} ${this.visibleCatalogCount === 1 ? 'Eintrag' : 'Einträge'}`;
   }
 
   private selectFeatured<T extends { name: string }>(
@@ -463,13 +471,13 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   }
 
   get hiddenPlansCount(): number {
-    return this.isSearching || this.showAllCatalog || this.filterCategory !== 'all'
+    return this.isSearching || this.showAllCatalog
       ? 0
       : Math.max(0, this.allPlans.length - this.filteredPlans.length);
   }
 
   get hiddenMeasuresCount(): number {
-    return this.isSearching || this.showAllCatalog || this.filterCategory !== 'all'
+    return this.isSearching || this.showAllCatalog
       ? 0
       : Math.max(0, this.allMeasures.length - this.filteredMeasures.length);
   }
@@ -502,10 +510,14 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
   get canCollapseCatalog(): boolean {
     return (
       !this.isSearching &&
-      this.filterCategory === 'all' &&
       this.showAllCatalog &&
       this.hasFeaturedOverflow
     );
+  }
+
+  setScope(showAll: boolean): void {
+    this.showAllCatalog = showAll;
+    this.applyFilter();
   }
 
   selectFeaturedFilter(): void {
@@ -534,6 +546,11 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
 
   setFilterCategory(cat: FilterCategory): void {
     this.filterCategory = cat;
+    this.applyFilter();
+  }
+
+  toggleCategoryFilter(cat: 'plans' | 'measures'): void {
+    this.filterCategory = this.filterCategory === cat ? 'all' : cat;
     this.applyFilter();
   }
 

@@ -110,6 +110,7 @@ describe('PlanSelector', () => {
 
     fixture = TestBed.createComponent(PlanSelector);
     component = fixture.componentInstance;
+    component.selectFeaturedFilter();
     component.clearSearch();
     fixture.detectChanges();
   });
@@ -143,35 +144,83 @@ describe('PlanSelector', () => {
     expect(compiled.querySelector('.catalog-featured-hint')).toBeNull();
     expect(compiled.querySelector('.btn-toggle-catalog')).toBeNull();
 
-    const pills = Array.from(compiled.querySelectorAll('.filter-pill')) as HTMLButtonElement[];
-    expect(pills.map((p) => p.textContent?.replace(/\s+/g, '').trim())).toEqual([
+    const getScopeBtns = () =>
+      Array.from(compiled.querySelectorAll('.filter-scope-group .scope-btn')) as HTMLButtonElement[];
+    const getCategoryPills = () =>
+      Array.from(compiled.querySelectorAll('.filter-pills .filter-pill')) as HTMLButtonElement[];
+
+    expect(getScopeBtns().map((b) => b.textContent?.replace(/\s+/g, '').trim())).toEqual([
       'Wichtigste8',
       'Alle14',
-      'Pläne6',
-      'Maßnahmen8',
     ]);
+    expect(getCategoryPills().map((p) => p.textContent?.replace(/\s+/g, '').trim())).toEqual([
+      'Pläne4',
+      'Maßnahmen4',
+    ]);
+    expect(getScopeBtns()[0].classList.contains('active')).toBeTrue();
 
-    // "Alle"-Pill macht alle Einträge ohne Suche sichtbar
-    pills[1].click();
+    // Kombinierbar: erst "Maßnahmen" innerhalb von "Wichtigste" wählen -> 4 von 8 Maßnahmen
+    getCategoryPills()[1].click();
     fixture.detectChanges();
-    expect(component.filteredPlans.length).toBe(6);
+    expect(component.filterCategory).toBe('measures');
+    expect(component.showAllCatalog).toBeFalse();
+    expect(component.filteredMeasures.length).toBe(4);
+    expect(component.catalogStatsText).toBe('4 von 8 Maßnahmen');
+    expect(getCategoryPills()[1].classList.contains('active')).toBeTrue();
+
+    // Danach auf "Alle" umschalten -> aktive Kategorie "Maßnahmen" bleibt erhalten (8 Sofortmaßnahmen)
+    getScopeBtns()[1].click();
+    fixture.detectChanges();
+    expect(component.filterCategory).toBe('measures');
+    expect(component.showAllCatalog).toBeTrue();
     expect(component.filteredMeasures.length).toBe(8);
-    expect(pills[1].classList.contains('active')).toBeTrue();
+    expect(component.catalogStatsText).toBe('8 Sofortmaßnahmen');
+    expect(getScopeBtns()[1].classList.contains('active')).toBeTrue();
+    expect(getCategoryPills()[1].classList.contains('active')).toBeTrue();
 
-    // "Wichtigste"-Pill stellt kuratierte Auswahl wieder her
-    pills[0].click();
+    // Auf "Pläne" wechseln -> Scope "Alle" bleibt erhalten (6 Einsatzpläne)
+    getCategoryPills()[0].click();
     fixture.detectChanges();
+    expect(component.filterCategory).toBe('plans');
+    expect(component.showAllCatalog).toBeTrue();
+    expect(component.filteredPlans.length).toBe(6);
+    expect(component.catalogStatsText).toBe('6 Einsatzpläne');
+
+    // Zurück auf "Wichtigste" schalten -> "Pläne" bleibt kombiniert aktiv (4 von 6 Plänen)
+    getScopeBtns()[0].click();
+    fixture.detectChanges();
+    expect(component.filterCategory).toBe('plans');
+    expect(component.showAllCatalog).toBeFalse();
+    expect(component.filteredPlans.length).toBe(4);
+    expect(component.catalogStatsText).toBe('4 von 6 Plänen');
+
+    // Erneuter Klick auf aktive Kategorie "Pläne" hebt den Typfilter auf
+    getCategoryPills()[0].click();
+    fixture.detectChanges();
+    expect(component.filterCategory).toBe('all');
     expect(component.filteredPlans.length).toBe(4);
     expect(component.filteredMeasures.length).toBe(4);
-    expect(pills[0].classList.contains('active')).toBeTrue();
 
-    // Suche findet zuvor ausgeblendete Einträge
+    // Suche findet zuvor ausgeblendete Einträge und lässt sich mit Typfilter kombinieren
     component.searchTerm = 'Schlaganfall';
     component.applyFilter();
     fixture.detectChanges();
 
     expect(component.filteredPlans.map((p) => p.name)).toEqual(['Verdacht auf Schlaganfall']);
     expect(component.filteredMeasures.map((m) => m.name)).toEqual(['Schlaganfall-Schnelltest (FAST)']);
+    expect(getScopeBtns()[0].disabled).toBeTrue();
+    expect(getCategoryPills().map((p) => p.textContent?.replace(/\s+/g, '').trim())).toEqual([
+      'Pläne1',
+      'Maßnahmen1',
+    ]);
+
+    getCategoryPills()[0].click();
+    fixture.detectChanges();
+    expect(component.filterCategory).toBe('plans');
+    expect(component.catalogStatsText).toBe('1 Einsatzplan');
+
+    getCategoryPills()[0].click();
+    fixture.detectChanges();
 
     // Suche leeren stellt kuratierte Auswahl wieder her
     component.clearSearch();
@@ -387,12 +436,17 @@ describe('PlanSelector', () => {
     component.alignHistoryScroll('auto');
     fixture.detectChanges();
 
-    const pills = Array.from(hostEl.querySelectorAll('.filter-pill')) as HTMLElement[];
-    expect(pills.length).toBe(4);
-    const firstPillTop = pills[0].getBoundingClientRect().top;
-    for (const pill of pills) {
-      expect(Math.abs(pill.getBoundingClientRect().top - firstPillTop)).toBeLessThanOrEqual(1);
+    const topLevelControls = Array.from(
+      hostEl.querySelectorAll('.filter-pills .filter-scope-group, .filter-pills .filter-pill'),
+    ) as HTMLElement[];
+    const scopeBtns = Array.from(hostEl.querySelectorAll('.filter-pills .scope-btn')) as HTMLElement[];
+    expect(topLevelControls.length).toBe(3);
+    expect(scopeBtns.length).toBe(2);
+    const firstControlTop = topLevelControls[0].getBoundingClientRect().top;
+    for (const ctrl of topLevelControls) {
+      expect(Math.abs(ctrl.getBoundingClientRect().top - firstControlTop)).toBeLessThanOrEqual(1);
     }
+    expect(Math.abs(scopeBtns[0].getBoundingClientRect().top - scopeBtns[1].getBoundingClientRect().top)).toBeLessThanOrEqual(1);
 
     const bodyEl = component.queueBody!.nativeElement;
     const stickyEl = hostEl.querySelector('.history-sticky') as HTMLElement;
