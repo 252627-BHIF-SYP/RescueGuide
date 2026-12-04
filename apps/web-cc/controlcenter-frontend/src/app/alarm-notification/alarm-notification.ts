@@ -149,6 +149,7 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
         : alarm.location;
     // Neuer Einsatz -> leerer Maßnahmen-Ablauf
     this.instructionFlow.reset();
+    this.callContext.setActiveCallId(alarm.id);
     this.emergencyService.setActiveCallerLocation(alarm.id, alarm.lat, alarm.lng);
     this.emergencyService.createEmergency({
       date: now.toISOString().split('T')[0],

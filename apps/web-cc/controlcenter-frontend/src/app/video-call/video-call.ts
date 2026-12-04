@@ -211,13 +211,24 @@ export class VideoCall implements OnInit, OnDestroy {
         console.warn('⚠️ [Media] Unsicherer Seitenkontext; empfange den Stream ohne Mikrofon.');
       }
 
-      const turnCredentials = await firstValueFrom(
-        this.http.get<TurnCredentialsResponse>(`${environment.apiUrl}/turn/credentials`),
-      );
+      let turnIceServers: RTCIceServer[] = [];
+      try {
+        const turnCredentials = await firstValueFrom(
+          this.http.get<TurnCredentialsResponse>(`${environment.apiUrl}/turn/credentials`),
+        );
+        turnIceServers = Array.isArray(turnCredentials?.iceServers)
+          ? turnCredentials.iceServers
+          : [];
+      } catch (err) {
+        console.warn(
+          '⚠️ [WebRTC] TURN-Credentials nicht verfügbar – verbinde mit STUN-Fallback.',
+          err,
+        );
+      }
 
       console.log('🌐 [WebRTC] Erstelle PeerConnection...');
       this.pc = new RTCPeerConnection({
-        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, ...turnCredentials.iceServers],
+        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, ...turnIceServers],
       });
 
       this.pc.oniceconnectionstatechange = () => {
