@@ -1,6 +1,10 @@
 <div class="container">
-  <!-- Top Unified Header Bar with symmetric 3-zone layout (Option A) -->
-  <header class="page-header-bar">
+  <!-- Top Unified Header Bar with workspace-centered mode switcher -->
+  <header
+    class="page-header-bar"
+    [class.video-landscape]="videoOrientation() === 'landscape'"
+    [class.video-popped-out]="isVideoPoppedOut()"
+  >
     <!-- Zone 1 (Left): Logo + Location & Map -->
     <div class="header-left">
       <img src="assets/logo.png" alt="RescueGuide+" class="header-brand-logo" />

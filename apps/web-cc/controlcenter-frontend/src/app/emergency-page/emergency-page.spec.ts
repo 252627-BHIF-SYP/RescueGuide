@@ -90,4 +90,26 @@ describe('EmergencyPage', () => {
     expect(checklistPanel.classList.contains('tab-hidden')).toBeFalse();
     expect(plansPanel.classList.contains('tab-hidden')).toBeTrue();
   });
+
+  it('should track video layout state on header bar so mode switcher aligns over workspace', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const header = compiled.querySelector('.page-header-bar');
+    expect(header).toBeTruthy();
+    expect(header?.classList.contains('video-landscape')).toBeFalse();
+    expect(header?.classList.contains('video-popped-out')).toBeFalse();
+
+    component.onVideoOrientationChange('landscape');
+    fixture.detectChanges();
+    expect(header?.classList.contains('video-landscape')).toBeTrue();
+
+    component.onVideoPopoutChange(true);
+    fixture.detectChanges();
+    expect(header?.classList.contains('video-popped-out')).toBeTrue();
+
+    component.onVideoPopoutChange(false);
+    component.onVideoOrientationChange('portrait');
+    fixture.detectChanges();
+    expect(header?.classList.contains('video-landscape')).toBeFalse();
+    expect(header?.classList.contains('video-popped-out')).toBeFalse();
+  });
 });
