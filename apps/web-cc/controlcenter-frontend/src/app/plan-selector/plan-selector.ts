@@ -496,6 +496,12 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
     return this.filteredPlans.length + this.filteredMeasures.length;
   }
 
+  get displayedCatalogCount(): number {
+    if (this.filterCategory === 'plans') return this.filteredPlans.length;
+    if (this.filterCategory === 'measures') return this.filteredMeasures.length;
+    return this.filteredPlans.length + this.filteredMeasures.length;
+  }
+
   get hasFeaturedOverflow(): boolean {
     return this.allPlans.length > TOP_PLANS_LIMIT || this.allMeasures.length > TOP_MEASURES_LIMIT;
   }

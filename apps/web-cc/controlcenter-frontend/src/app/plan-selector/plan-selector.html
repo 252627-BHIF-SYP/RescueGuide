@@ -285,6 +285,28 @@
               Suche leeren
             </button>
           </div>
+        } @else if (displayedCatalogCount === 0 && visibleCatalogCount > 0) {
+          <div class="catalog-empty-state">
+            <mat-icon aria-hidden="true">filter_alt_off</mat-icon>
+            <p>
+              @if (isSearching) {
+                Keine {{ filterCategory === 'plans' ? 'Einsatzpläne' : 'Sofortmaßnahmen' }} für „{{
+                  searchTerm
+                }}“ gefunden.
+              } @else {
+                Keine {{ filterCategory === 'plans' ? 'Einsatzpläne' : 'Sofortmaßnahmen' }} im
+                aktuellen Filter.
+              }
+            </p>
+            <button
+              mat-stroked-button
+              color="primary"
+              type="button"
+              (click)="setFilterCategory('all')"
+            >
+              Typ-Filter aufheben
+            </button>
+          </div>
         } @else if (filteredPlans.length === 0 && filteredMeasures.length === 0) {
           <div class="catalog-empty-state">
             <mat-icon aria-hidden="true">inventory_2</mat-icon>

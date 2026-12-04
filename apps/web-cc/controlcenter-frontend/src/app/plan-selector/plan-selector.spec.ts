@@ -222,6 +222,22 @@ describe('PlanSelector', () => {
     getCategoryPills()[0].click();
     fixture.detectChanges();
 
+    // Kombinierter Leerzustand: Suche trifft nur Maßnahme, Typfilter steht auf "Pläne"
+    component.searchTerm = 'handwarmem';
+    component.applyFilter();
+    getCategoryPills()[0].click();
+    fixture.detectChanges();
+
+    expect(component.displayedCatalogCount).toBe(0);
+    expect(component.visibleCatalogCount).toBe(1);
+    const emptyState = compiled.querySelector('.catalog-empty-state') as HTMLElement;
+    expect(emptyState).toBeTruthy();
+    expect(emptyState.textContent).toContain('Keine Einsatzpläne für „handwarmem“ gefunden.');
+    (emptyState.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(component.filterCategory).toBe('all');
+    expect(compiled.querySelector('.catalog-empty-state')).toBeNull();
+
     // Suche leeren stellt kuratierte Auswahl wieder her
     component.clearSearch();
     fixture.detectChanges();
