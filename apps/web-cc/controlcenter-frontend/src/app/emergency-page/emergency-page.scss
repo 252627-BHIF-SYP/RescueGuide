@@ -172,6 +172,57 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
   }
 }
 
+.loc-copy-error-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: $danger-soft;
+  border: 1px solid $danger-border;
+  color: $danger-hover;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+
+  .btn-dismiss-copy-error {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    cursor: pointer;
+
+    mat-icon {
+      font-size: 15px;
+      width: 15px;
+      height: 15px;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $danger-hover;
+    }
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .compact-loc-pill {
   display: inline-flex;
   align-items: center;
@@ -289,6 +340,18 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
       color: #15803d;
       border-color: var(--rg-success-border);
     }
+
+    &.copy-error {
+      background: $danger-soft;
+      color: $danger-hover;
+      border-color: $danger-border;
+    }
+  }
+
+  .loc-map-toggle-wrap {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
   }
 
   .loc-pill-divider {

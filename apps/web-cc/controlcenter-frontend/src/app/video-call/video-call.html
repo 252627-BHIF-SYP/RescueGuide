@@ -4,19 +4,19 @@
   @if (incomingFrom && !activeCallId) {
     <div class="incoming-banner">
       <div class="incoming-icon-ring">
-        <mat-icon>phone_in_talk</mat-icon>
+        <mat-icon aria-hidden="true">phone_in_talk</mat-icon>
       </div>
       <div class="incoming-text">
         <h4>Eingehender Notruf-Stream</h4>
-        <p>Ersthelfer: <strong>{{ incomingFrom }}</strong></p>
+        <p>Ersthelfer: <strong>{{ callerDisplayLabel() }}</strong></p>
       </div>
       <div class="incoming-actions">
         <button mat-flat-button color="primary" class="btn-accept" (click)="acceptCall()">
-          <mat-icon>videocam</mat-icon>
+          <mat-icon aria-hidden="true">videocam</mat-icon>
           Annehmen
         </button>
         <button mat-stroked-button color="warn" class="btn-reject" (click)="rejectCall()">
-          <mat-icon>close</mat-icon>
+          <mat-icon aria-hidden="true">close</mat-icon>
           Ablehnen
         </button>
       </div>
@@ -31,43 +31,49 @@
       [class.is-landscape]="orientationMode() === 'landscape'"
       [style.--video-ratio]="effectiveAspectRatio()"
     >
-      <!-- Top Overlay (Status & Badges) -->
-      @if (activeCallId && !isPoppedOut()) {
-        <div class="feed-overlay">
-          <div class="live-pill">
-            <span class="live-pulse-dot"></span>
-            <span>LIVE</span>
+      <!-- Gemeinsame Top-Bar (Overlay + Controls ohne Überlappung bei 240px) -->
+      <div class="feed-top-bar">
+        @if ((activeCallId || connectionState() !== 'idle') && !isPoppedOut()) {
+          <div class="feed-overlay">
+            @if (statusBadgeLabel()) {
+              <div class="live-pill" [attr.data-state]="connectionState()">
+                @if (connectionState() === 'live') {
+                  <span class="live-pulse-dot" aria-hidden="true"></span>
+                }
+                <span>{{ statusBadgeLabel() }}</span>
+              </div>
+            }
+            <span class="feed-status" [title]="callerDisplayLabel()">{{ callerDisplayLabel() }}</span>
           </div>
-          <span class="feed-status">{{ activeCallId }}</span>
-        </div>
-      }
+        }
 
-      <!-- Video Controls oben rechts (Ausrichtung & Pop-out-Fenster) -->
-      <div class="feed-controls">
-        <button
-          type="button"
-          class="video-ctrl-btn orientation-toggle-btn"
-          [class.active]="orientationMode() === 'landscape'"
-          [attr.aria-pressed]="orientationMode() === 'landscape'"
-          (click)="toggleOrientation()"
-          [attr.aria-label]="orientationMode() === 'landscape' ? 'Auf Hochformat umschalten' : 'Auf Querformat umschalten'"
-          [title]="orientationMode() === 'landscape' ? 'Auf Hochformat umschalten' : 'Auf Querformat umschalten'"
-        >
-          <mat-icon class="rg-icon-swap">
-            {{ orientationMode() === 'landscape' ? 'stay_current_portrait' : 'stay_current_landscape' }}
-          </mat-icon>
-        </button>
-        <button
-          type="button"
-          class="video-ctrl-btn popout-btn"
-          [class.active]="isPoppedOut()"
-          [attr.aria-pressed]="isPoppedOut()"
-          (click)="toggleVideoPopout()"
-          [attr.aria-label]="isPoppedOut() ? 'Video zurück ins Hauptfenster holen' : 'Live-Video in neuem Fenster öffnen'"
-          [title]="isPoppedOut() ? 'Zurück ins Hauptfenster holen' : 'In neuem Fenster öffnen'"
-        >
-          <mat-icon class="rg-icon-swap">{{ isPoppedOut() ? 'close_fullscreen' : 'open_in_new' }}</mat-icon>
-        </button>
+        <!-- Video Controls oben rechts (Ausrichtung & Pop-out-Fenster) -->
+        <div class="feed-controls">
+          <button
+            type="button"
+            class="video-ctrl-btn orientation-toggle-btn"
+            [class.active]="orientationMode() === 'landscape'"
+            [attr.aria-pressed]="orientationMode() === 'landscape'"
+            (click)="toggleOrientation()"
+            [attr.aria-label]="orientationMode() === 'landscape' ? 'Auf Hochformat umschalten' : 'Auf Querformat umschalten'"
+            [title]="orientationMode() === 'landscape' ? 'Auf Hochformat umschalten' : 'Auf Querformat umschalten'"
+          >
+            <mat-icon class="rg-icon-swap" aria-hidden="true">
+              {{ orientationMode() === 'landscape' ? 'stay_current_portrait' : 'stay_current_landscape' }}
+            </mat-icon>
+          </button>
+          <button
+            type="button"
+            class="video-ctrl-btn popout-btn"
+            [class.active]="isPoppedOut()"
+            [attr.aria-pressed]="isPoppedOut()"
+            (click)="toggleVideoPopout()"
+            [attr.aria-label]="isPoppedOut() ? 'Video zurück ins Hauptfenster holen' : 'Live-Video in neuem Fenster öffnen'"
+            [title]="isPoppedOut() ? 'Zurück ins Hauptfenster holen' : 'In neuem Fenster öffnen'"
+          >
+            <mat-icon class="rg-icon-swap" aria-hidden="true">{{ isPoppedOut() ? 'close_fullscreen' : 'open_in_new' }}</mat-icon>
+          </button>
+        </div>
       </div>
 
       <!-- Pop-out Platzhalter solange separates Fenster aktiv ist -->
@@ -87,20 +93,118 @@
             </button>
           </div>
         </div>
-      } @else if (!activeCallId && !incomingFrom) {
-        <!-- Standby Overlay (wenn kein aktiver Call) -->
+      } @else if (!hasVideoTrack() && !incomingFrom) {
+        <!-- Standby / Status Overlay (sichtbar solange kein aktiver Video-Track vorliegt) -->
         <div class="feed-standby">
           <div class="standby-radar">
-            <mat-icon class="standby-icon">videocam</mat-icon>
+            <mat-icon class="standby-icon" aria-hidden="true">
+              {{ connectionState() === 'degraded' ? 'hearing' : (connectionState() === 'failed' || connectionState() === 'ended' ? 'videocam_off' : 'videocam') }}
+            </mat-icon>
           </div>
-          <span class="standby-title">Warte auf Video-Feed</span>
-          <span class="standby-sub">Der Stream des Ersthelfers wird hier live übertragen</span>
+          <span class="standby-title">
+            @switch (connectionState()) {
+              @case ('connecting') { Verbindung wird aufgebaut }
+              @case ('reconnecting') { Verbindung unterbrochen }
+              @case ('degraded') { Nur Audio-Verbindung aktiv }
+              @case ('failed') { Verbindung fehlgeschlagen }
+              @case ('ended') { Verbindung beendet }
+              @default { Warte auf Video-Feed }
+            }
+          </span>
+          <span class="standby-sub">
+            {{ connectionMessage() ?? 'Der Stream des Ersthelfers wird hier live übertragen' }}
+          </span>
+        </div>
+      }
+
+      <!-- Audio & Mikrofon-Steuerung + Status-Banner (unten im Video-Rahmen) -->
+      @if (!isPoppedOut()) {
+        <div class="feed-bottom-stack">
+          @if (remoteAudioBlocked()) {
+            <div class="audio-unlock-banner" role="alert">
+              <span>Browser blockiert automatische Tonwiedergabe.</span>
+              <button type="button" class="banner-action-btn primary" (click)="enableRemoteAudio()">
+                <mat-icon aria-hidden="true">volume_up</mat-icon>
+                <span>Ton aktivieren</span>
+              </button>
+            </div>
+          }
+
+          @if (micError()) {
+            <div class="media-alert-banner mic-alert" role="alert">
+              <span class="banner-text">{{ micError() }}</span>
+              <button type="button" class="banner-action-btn" (click)="retryMicrophone()">
+                Erneut prüfen
+              </button>
+            </div>
+          }
+
+          @if (connectionState() !== 'idle' && connectionState() !== 'live' && connectionMessage()) {
+            <div
+              class="media-alert-banner connection-alert"
+              [attr.data-state]="connectionState()"
+              [attr.role]="connectionState() === 'connecting' || connectionState() === 'degraded' ? 'status' : 'alert'"
+            >
+              <span class="banner-text">{{ connectionMessage() }}</span>
+              <div class="banner-actions">
+                @if (canAttemptReconnect()) {
+                  <button type="button" class="banner-action-btn primary" (click)="reconnectCall()">
+                    Neu verbinden
+                  </button>
+                }
+                @if ((connectionState() === 'failed' || connectionState() === 'ended') && callbackNumber()) {
+                  <a class="banner-action-btn" [href]="'tel:' + callbackNumber()">
+                    Rückruf
+                  </a>
+                }
+              </div>
+            </div>
+          }
+
+          @if (activeCallId || connectionState() === 'live' || connectionState() === 'degraded' || connectionState() === 'reconnecting') {
+            <div class="feed-media-bar" role="group" aria-label="Audio- und Mikrofonsteuerung">
+              <button
+                type="button"
+                class="media-ctrl-btn speaker-btn"
+                [class.is-muted]="isRemoteMuted()"
+                [attr.aria-pressed]="isRemoteMuted()"
+                (click)="toggleRemoteMute()"
+                [attr.aria-label]="isRemoteMuted() ? 'Ersthelfer-Ton einschalten' : 'Ersthelfer-Ton stummschalten'"
+                [title]="isRemoteMuted() ? 'Ton einschalten' : 'Ton stummschalten'"
+              >
+                <mat-icon aria-hidden="true">{{ isRemoteMuted() ? 'volume_off' : 'volume_up' }}</mat-icon>
+                <span>{{ isRemoteMuted() ? 'Ton aus' : 'Ton an' }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="media-ctrl-btn mic-btn"
+                [class.is-muted]="!hasLocalMic() || isMicMuted()"
+                [disabled]="!hasLocalMic()"
+                [attr.aria-pressed]="isMicMuted()"
+                (click)="toggleMicMute()"
+                [attr.aria-label]="!hasLocalMic() ? 'Kein Mikrofon verfügbar' : (isMicMuted() ? 'Eigenes Mikrofon aktivieren' : 'Eigenes Mikrofon stummschalten')"
+                [title]="!hasLocalMic() ? 'Kein Mikrofon verfügbar' : (isMicMuted() ? 'Mikrofon aktivieren' : 'Mikrofon stummschalten')"
+              >
+                <mat-icon aria-hidden="true">{{ !hasLocalMic() || isMicMuted() ? 'mic_off' : 'mic' }}</mat-icon>
+                <span>{{ !hasLocalMic() ? 'Kein Mikro' : (isMicMuted() ? 'Mikro stumm' : 'Mikro aktiv') }}</span>
+              </button>
+            </div>
+          }
         </div>
       }
 
       @if (popoutBlocked()) {
-        <div class="popout-blocked-toast" role="status">
-          Pop-up blockiert – bitte Pop-ups im Browser erlauben.
+        <div class="popout-blocked-toast" role="alert">
+          <span>Pop-up blockiert – bitte Pop-ups im Browser erlauben.</span>
+          <button
+            type="button"
+            class="toast-dismiss-btn"
+            (click)="dismissPopoutBlocked()"
+            aria-label="Hinweis schließen"
+          >
+            <mat-icon aria-hidden="true">close</mat-icon>
+          </button>
         </div>
       }
 
@@ -108,10 +212,14 @@
         #remoteVideo
         autoplay
         playsinline
-        muted
+        [muted]="isRemoteMuted() || isPoppedOut()"
+        aria-label="Live-Video vom Ersthelfer"
         class="remote-feed"
         [class.is-popped-out]="isPoppedOut()"
+        [class.is-hidden]="isPoppedOut() || !hasVideoTrack()"
         (loadedmetadata)="onVideoMetadata()"
+        (loadeddata)="onVideoMetadata()"
+        (playing)="onVideoMetadata()"
         (resize)="onVideoMetadata()"
       ></video>
     </div>

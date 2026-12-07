@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   OnInit,
   signal,
   inject,
@@ -9,6 +10,8 @@ import {
   ElementRef,
   HostListener,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
@@ -22,7 +25,10 @@ import { LocationService, Notruf } from '../services/location.service';
 import { EmergencyProtocol, EmergencyService } from '../services/emergency.service';
 import { PdfExportService } from '../services/pdf-export.service';
 import { AuthService } from '../services/auth.service';
+import { CallContextService } from '../services/call-context.service';
 import { InstructionFlowService } from '../services/instruction-flow.service';
+import { copyTextVerified, selectElementText } from '../utils/clipboard.util';
+import { MAP_JITTER_THRESHOLD_METERS, haversineDistanceMeters } from '../utils/geo.util';
 import {
   computeOriginVars,
   ORIGIN_CLOSE_DURATION_MS,
@@ -46,6 +52,7 @@ export class EmergencyPage implements OnInit, OnDestroy {
   @ViewChild('tabChecklistBtn') tabChecklistBtn?: ElementRef<HTMLButtonElement>;
   @ViewChild('tabPlansBtn') tabPlansBtn?: ElementRef<HTMLButtonElement>;
   @ViewChild('reviewKeepBtn') reviewKeepBtn?: ElementRef<HTMLButtonElement>;
+  @ViewChild('coordsText') coordsTextEl?: ElementRef<HTMLElement>;
 
   // Tab State & Video Orientation
   activeTab: 'checklist' | 'plans' = 'checklist';
@@ -57,6 +64,7 @@ export class EmergencyPage implements OnInit, OnDestroy {
   showShortcutsHelp = signal<boolean>(false);
   geocodedAddress = signal<string | null>(null);
   copiedCoords = signal<boolean>(false);
+  copyCoordsError = signal<string | null>(null);
   showEndConfirm = signal<boolean>(false);
   isEndConfirmClosing = signal<boolean>(false);
   endConfirmOriginStyle = signal<Record<string, string>>({});
@@ -79,7 +87,9 @@ export class EmergencyPage implements OnInit, OnDestroy {
   public emergencyService = inject(EmergencyService);
   public pdfExportService = inject(PdfExportService);
   public authService = inject(AuthService);
+  private callContext = inject(CallContextService);
   private instructionFlow = inject(InstructionFlowService);
+  private destroyRef = inject(DestroyRef);
 
   lastLocation = signal<Notruf | null>(null);
   status = computed(() => (this.lastLocation() ? 'Aktueller Notruf' : 'Kein Standort verfügbar'));
@@ -95,7 +105,10 @@ export class EmergencyPage implements OnInit, OnDestroy {
     status: 'Abgeschlossen',
   }));
 
-  private pollingInterval: any;
+  private pollingInterval: ReturnType<typeof setInterval> | undefined;
+  private locationRequestSub?: Subscription;
+  private geocodeRequestSub?: Subscription;
+  private copiedCoordsTimer?: ReturnType<typeof setTimeout>;
   private lastLat: number | null = null;
   private lastLng: number | null = null;
   mapRawUrl = signal<string | null>(null);
@@ -133,13 +146,26 @@ export class EmergencyPage implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
-    if (this.pollingInterval) {
-      clearInterval(this.pollingInterval);
-    }
+    this.stopLocationPolling();
     if (this.endConfirmCloseTimer) {
       clearTimeout(this.endConfirmCloseTimer);
     }
+    if (this.copiedCoordsTimer) {
+      clearTimeout(this.copiedCoordsTimer);
+      this.copiedCoordsTimer = undefined;
+    }
     this.emergencyService.stopTimer();
+  }
+
+  private stopLocationPolling(): void {
+    if (this.pollingInterval) {
+      clearInterval(this.pollingInterval);
+      this.pollingInterval = undefined;
+    }
+    this.locationRequestSub?.unsubscribe();
+    this.locationRequestSub = undefined;
+    this.geocodeRequestSub?.unsubscribe();
+    this.geocodeRequestSub = undefined;
   }
 
   onVideoOrientationChange(mode: 'portrait' | 'landscape'): void {
@@ -218,17 +244,30 @@ export class EmergencyPage implements OnInit, OnDestroy {
     if (lat === null || lng === null) return;
 
     const text = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
-    navigator.clipboard
-      .writeText(text)
-      .then(() => {
+    this.copyCoordsError.set(null);
+
+    copyTextVerified(text, {
+      onSuccess: () => {
+        this.copyCoordsError.set(null);
         this.copiedCoords.set(true);
-        setTimeout(() => this.copiedCoords.set(false), 2500);
-      })
-      .catch(() => {
-        // Fallback falls Clipboard API blockiert ist
-        this.copiedCoords.set(true);
-        setTimeout(() => this.copiedCoords.set(false), 2500);
-      });
+        if (this.copiedCoordsTimer) {
+          clearTimeout(this.copiedCoordsTimer);
+        }
+        this.copiedCoordsTimer = setTimeout(() => {
+          this.copiedCoords.set(false);
+          this.copiedCoordsTimer = undefined;
+        }, 2500);
+      },
+      onError: () => {
+        this.copiedCoords.set(false);
+        this.copyCoordsError.set('Kopieren fehlgeschlagen – Koordinaten manuell markieren');
+        selectElementText(this.coordsTextEl?.nativeElement);
+      },
+    });
+  }
+
+  dismissCopyCoordsError(): void {
+    this.copyCoordsError.set(null);
   }
 
   @HostListener('window:keydown', ['$event'])
@@ -337,6 +376,7 @@ export class EmergencyPage implements OnInit, OnDestroy {
   }
 
   endCall() {
+    this.stopLocationPolling();
     const activeId = this.emergencyService.activeEmergencyId();
     this.endedEmergencyId.set(activeId);
     this.emergencyEndedAt.set(new Date());
@@ -434,36 +474,53 @@ export class EmergencyPage implements OnInit, OnDestroy {
   }
 
   fetchLatestLocation() {
-    const activeCallerId = this.emergencyService.activeCallerId();
-    const activeLocation = this.emergencyService.currentLocation();
-    if (activeCallerId) {
-      if (activeLocation) this.applyLocation(activeLocation);
+    if (this.isPostEmergencyReview() || this.endedEmergencyId() !== null) {
       return;
     }
 
-    this.locationService.getLocations().subscribe({
-      next: (locations) => {
-        if (locations && locations.length > 0) {
-          this.applyLocation(locations[locations.length - 1]);
-        } else {
-          this.lastLocation.set(null);
-          this.mapRawUrl.set(null);
-          this.lastLat = null;
-          this.lastLng = null;
-        }
-      },
-      error: () => {
-        this.lastLocation.set(null);
-        this.mapRawUrl.set(null);
-        this.lastLat = null;
-        this.lastLng = null;
-      },
-    });
+    const activeCallerId =
+      this.emergencyService.activeCallerId() ?? this.callContext.getActiveCallId();
+    if (!activeCallerId) {
+      return;
+    }
+
+    const activeLocation = this.emergencyService.currentLocation();
+    if (activeLocation && activeLocation.userId === activeCallerId) {
+      this.applyLocation(activeLocation);
+      return;
+    }
+
+    this.locationRequestSub?.unsubscribe();
+    this.locationRequestSub = this.locationService
+      .getLocations()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (locations) => {
+          if (this.isPostEmergencyReview() || this.endedEmergencyId() !== null) {
+            return;
+          }
+          const matching = (locations ?? []).filter((loc) => loc.userId === activeCallerId);
+          if (matching.length > 0) {
+            this.applyLocation(matching[matching.length - 1]);
+          }
+        },
+        error: () => {
+          // Bestehenden Standort bei kurzzeitigem Netzwerkfehler beibehalten
+        },
+      });
   }
 
   private applyLocation(location: Notruf) {
     this.lastLocation.set(location);
-    if (location.latitude !== this.lastLat || location.longitude !== this.lastLng) {
+    const shouldRefreshMap =
+      this.lastLat === null ||
+      this.lastLng === null ||
+      haversineDistanceMeters(
+        { lat: this.lastLat, lng: this.lastLng },
+        { lat: location.latitude, lng: location.longitude },
+      ) >= MAP_JITTER_THRESHOLD_METERS;
+
+    if (shouldRefreshMap) {
       this.lastLat = location.latitude;
       this.lastLng = location.longitude;
       this.mapRawUrl.set(this.buildMapRawUrl(location.latitude, location.longitude));
@@ -472,36 +529,46 @@ export class EmergencyPage implements OnInit, OnDestroy {
   }
 
   private reverseGeocode(lat: number, lng: number) {
+    if (this.isPostEmergencyReview() || this.endedEmergencyId() !== null) {
+      return;
+    }
     const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`;
-    this.http.get<any>(url, { headers: { 'Accept-Language': 'de' } }).subscribe({
-      next: (res) => {
-        if (res && res.address) {
-          const addr = res.address;
-          const road = addr.road || addr.pedestrian || addr.street || addr.suburb || '';
-          const houseNumber = addr.house_number ? ` ${addr.house_number}` : '';
-          const postcode = addr.postcode ? `${addr.postcode} ` : '';
-          const city = addr.city || addr.town || addr.village || addr.municipality || '';
-
-          let formatted = '';
-          if (road && city) {
-            formatted = `${road}${houseNumber}, ${postcode}${city}`.trim();
-          } else if (res.display_name) {
-            formatted = res.display_name.split(',').slice(0, 3).join(',').trim();
+    this.geocodeRequestSub?.unsubscribe();
+    this.geocodeRequestSub = this.http
+      .get<any>(url, { headers: { 'Accept-Language': 'de' } })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          if (this.isPostEmergencyReview() || this.endedEmergencyId() !== null) {
+            return;
           }
+          if (res && res.address) {
+            const addr = res.address;
+            const road = addr.road || addr.pedestrian || addr.street || addr.suburb || '';
+            const houseNumber = addr.house_number ? ` ${addr.house_number}` : '';
+            const postcode = addr.postcode ? `${addr.postcode} ` : '';
+            const city = addr.city || addr.town || addr.village || addr.municipality || '';
 
-          if (formatted) {
-            this.geocodedAddress.set(formatted);
-            // Wenn das Notfallprotokoll noch keine Adresse hat, automatisch befüllen
-            if (!this.emergencyService.protocol().address) {
-              this.emergencyService.updateProtocol({ address: formatted });
+            let formatted = '';
+            if (road && city) {
+              formatted = `${road}${houseNumber}, ${postcode}${city}`.trim();
+            } else if (res.display_name) {
+              formatted = res.display_name.split(',').slice(0, 3).join(',').trim();
+            }
+
+            if (formatted) {
+              this.geocodedAddress.set(formatted);
+              // Wenn das Notfallprotokoll noch keine Adresse hat, automatisch befüllen
+              if (!this.emergencyService.protocol().address) {
+                this.emergencyService.updateProtocol({ address: formatted });
+              }
             }
           }
-        }
-      },
-      error: () => {
-        // Stiller Fallback bei Netzwerk- oder Rate-Limit-Fehlern
-      },
-    });
+        },
+        error: () => {
+          // Stiller Fallback bei Netzwerk- oder Rate-Limit-Fehlern
+        },
+      });
   }
 
   private buildMapRawUrl(lat: number, lng: number): string {

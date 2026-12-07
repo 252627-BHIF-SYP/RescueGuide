@@ -1,5 +1,167 @@
-@if (popoutBlocked()) {
-<div class="popout-blocked-toast" role="status">
-  Pop-up blockiert – bitte Pop-ups im Browser erlauben.
-</div>
+@if (popoutBlocked() && !isInlineOpen()) {
+  <div class="popout-blocked-toast" role="alert">
+    <span>Pop-up blockiert – bitte Pop-ups im Browser erlauben.</span>
+    <div class="toast-actions">
+      <button type="button" class="toast-action-btn" (click)="openInlineFallback()">
+        Inline öffnen
+      </button>
+      @if (externalMapUrl(); as extUrl) {
+        <a
+          class="toast-action-btn"
+          [href]="extUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          In Google Maps öffnen
+        </a>
+      }
+      <button
+        type="button"
+        class="toast-dismiss-btn"
+        (click)="dismissPopoutBlocked()"
+        aria-label="Hinweis schließen"
+      >
+        <mat-icon aria-hidden="true">close</mat-icon>
+      </button>
+    </div>
+  </div>
+}
+
+@if (isInlineOpen()) {
+  <div class="inline-map-fallback-backdrop" (click)="closeInlineFallback()">
+    <div
+      class="inline-map-fallback-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="inline-map-title"
+      cdkTrapFocus
+      [cdkTrapFocusAutoCapture]="true"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="inline-map-header">
+        <div class="inline-map-title-group">
+          <h2 id="inline-map-title" class="inline-map-title">Einsatzort-Karte</h2>
+          @if (popoutBlocked()) {
+            <span class="inline-map-fallback-badge" role="alert">
+              Pop-up blockiert – Inline-Ansicht aktiv
+            </span>
+          }
+        </div>
+
+        <div class="inline-map-actions">
+          <button
+            type="button"
+            class="inline-map-btn"
+            [class.has-shift]="hasPendingLocationShift()"
+            (click)="recenterMap()"
+            [disabled]="!rawMapUrl()"
+          >
+            <mat-icon aria-hidden="true">my_location</mat-icon>
+            <span>{{ hasPendingLocationShift() ? 'Neue Position zentrieren' : 'Position zentrieren' }}</span>
+          </button>
+
+          @if (externalMapUrl(); as extUrl) {
+            <a
+              class="inline-map-btn"
+              [href]="extUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <mat-icon aria-hidden="true">open_in_new</mat-icon>
+              <span>In Google Maps öffnen</span>
+            </a>
+          }
+
+          <button
+            type="button"
+            class="inline-map-close-btn"
+            (click)="closeInlineFallback()"
+            aria-label="Inline-Karte schließen"
+            title="Schließen (Esc)"
+          >
+            <mat-icon aria-hidden="true">close</mat-icon>
+          </button>
+        </div>
+      </header>
+
+      <div class="inline-map-meta-bar">
+        <div class="meta-item">
+          <span class="meta-label">Adresse:</span>
+          <span #inlineAddressText class="meta-value">{{ displayAddress() }}</span>
+          <button
+            type="button"
+            class="meta-copy-btn"
+            [class.copied]="inlineCopiedField() === 'address'"
+            (click)="copyInlineAddress()"
+            [disabled]="!displayAddress().trim()"
+          >
+            {{ inlineCopiedField() === 'address' ? 'Kopiert' : 'Adresse kopieren' }}
+          </button>
+        </div>
+
+        @if (formattedCoordinates()) {
+          <div class="meta-item">
+            <span class="meta-label">Koordinaten:</span>
+            <span #inlineCoordsText class="meta-value coords-mono">{{ formattedCoordinates() }}</span>
+            <button
+              type="button"
+              class="meta-copy-btn"
+              [class.copied]="inlineCopiedField() === 'coords'"
+              (click)="copyInlineCoordinates()"
+            >
+              {{ inlineCopiedField() === 'coords' ? 'Kopiert' : 'Koordinaten kopieren' }}
+            </button>
+          </div>
+        }
+      </div>
+
+      @if (inlineCopyError()) {
+        <div class="inline-map-alert" role="alert">
+          <span>{{ inlineCopyError() }}</span>
+        </div>
+      }
+
+      <div class="inline-map-stage">
+        @if (safeInlineMapUrl(); as mapSrc) {
+          <iframe
+            class="inline-map-iframe"
+            [src]="mapSrc"
+            title="Einsatzort auf Google Maps"
+            allowfullscreen
+            referrerpolicy="no-referrer-when-downgrade"
+            (load)="onInlineIframeLoad()"
+          ></iframe>
+        }
+
+        @if (iframeLoading()) {
+          <div class="inline-map-overlay" role="status">
+            <strong>Karte wird geladen…</strong>
+            <span>Die Einsatzort-Karte wird aktualisiert.</span>
+          </div>
+        }
+
+        @if (iframeTimedOut()) {
+          <div class="inline-map-overlay is-error" role="alert">
+            <strong>Karten-Vorschau reagiert nicht</strong>
+            <span>Bitte erneut laden oder die Karte direkt im Browser öffnen.</span>
+            <div class="overlay-actions">
+              <button type="button" class="inline-map-btn primary" (click)="recenterMap()">
+                Erneut laden
+              </button>
+              @if (externalMapUrl(); as extUrl) {
+                <a
+                  class="inline-map-btn"
+                  [href]="extUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  In Google Maps öffnen
+                </a>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
 }

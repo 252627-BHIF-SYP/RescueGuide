@@ -128,6 +128,95 @@ describe('EmergencyMap', () => {
 
     expect(component.isPoppedOut()).toBeFalse();
     expect(component.popoutBlocked()).toBeTrue();
-    expect(compiled.querySelector('.popout-blocked-toast')).toBeTruthy();
+    expect(component.isInlineOpen()).toBeTrue();
+    expect(compiled.querySelector('.inline-map-fallback-dialog')).toBeTruthy();
+    expect(compiled.querySelector('.inline-map-fallback-badge[role="alert"]')).toBeTruthy();
+    expect(compiled.querySelector('.inline-map-meta-bar')?.textContent).toContain('48.20820° N, 16.37380° E');
+    const extLink = compiled.querySelector('.inline-map-actions a[target="_blank"]') as HTMLAnchorElement;
+    expect(extLink).toBeTruthy();
+    expect(extLink.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it('should not mark copied on clipboard failure and show role="alert" in popout (F7)', async () => {
+    const popoutDoc = document.implementation.createHTMLDocument('MapPopout');
+    let isPopupClosed = false;
+    const writeTextSpy = jasmine.createSpy('writeText').and.returnValue(Promise.reject(new Error('denied')));
+    const mockPopup = {
+      document: popoutDoc,
+      navigator: { clipboard: { writeText: writeTextSpy } },
+      get closed() {
+        return isPopupClosed;
+      },
+      focus: jasmine.createSpy('focus'),
+      close: jasmine.createSpy('close').and.callFake(() => {
+        isPopupClosed = true;
+      }),
+      addEventListener: jasmine.createSpy('addEventListener'),
+      removeEventListener: jasmine.createSpy('removeEventListener'),
+    } as unknown as Window;
+
+    spyOn(popoutDoc, 'execCommand').and.returnValue(false);
+    spyOn(window, 'open').and.returnValue(mockPopup);
+
+    component.openMapPopout();
+    fixture.detectChanges();
+
+    const copyBtn = popoutDoc.querySelector('.popout-copy-btn') as HTMLButtonElement;
+    copyBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(copyBtn.classList.contains('copied')).toBeFalse();
+    expect(copyBtn.classList.contains('copy-error')).toBeTrue();
+    expect(popoutDoc.querySelector('.popout-alert-bar[role="alert"]')?.textContent).toContain('Kopieren fehlgeschlagen');
+  });
+
+  it('should ignore GPS jitter under 20m, reload on >=20m or recenterMap, and expose visible coords in popout (F25, F30)', () => {
+    const popoutDoc = document.implementation.createHTMLDocument('MapPopout');
+    let isPopupClosed = false;
+    const mockPopup = {
+      document: popoutDoc,
+      get closed() {
+        return isPopupClosed;
+      },
+      focus: jasmine.createSpy('focus'),
+      close: jasmine.createSpy('close').and.callFake(() => {
+        isPopupClosed = true;
+      }),
+      addEventListener: jasmine.createSpy('addEventListener'),
+      removeEventListener: jasmine.createSpy('removeEventListener'),
+    } as unknown as Window;
+
+    spyOn(window, 'open').and.returnValue(mockPopup);
+    component.openMapPopout();
+    fixture.detectChanges();
+
+    expect(popoutDoc.documentElement.lang).toBe('de');
+    expect(popoutDoc.querySelector('h1.popout-heading')).toBeTruthy();
+    expect(popoutDoc.querySelector('main.popout-stage')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-coords-chip')?.textContent).toContain('48.20820° N, 16.37380° E');
+    expect(popoutDoc.querySelector('.popout-copy-coords-btn')).toBeTruthy();
+
+    const iframe = popoutDoc.querySelector('.popout-map-frame') as HTMLIFrameElement;
+    expect(iframe.getAttribute('src')).toContain('48.2082,16.3738');
+
+    // ~2m jitter should NOT reload iframe
+    fixture.componentRef.setInput(
+      'rawMapUrl',
+      'https://maps.google.com/maps?q=48.20821,16.37381&z=16&output=embed',
+    );
+    fixture.detectChanges();
+    expect(iframe.getAttribute('src')).toContain('48.2082,16.3738');
+    expect(component.hasPendingLocationShift()).toBeTrue();
+
+    // Manual recenter applies latest coordinates
+    component.recenterMap();
+    fixture.detectChanges();
+    expect(iframe.getAttribute('src')).toContain('48.20821,16.37381');
+    expect(component.hasPendingLocationShift()).toBeFalse();
+
+    // Escape closes popout
+    popoutDoc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    fixture.detectChanges();
+    expect(component.isPoppedOut()).toBeFalse();
   });
 });

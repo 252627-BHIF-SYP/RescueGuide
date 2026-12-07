@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { VideoCall } from './video-call';
 import { SignalingService } from '../services/signaling.service';
+import { EmergencyService } from '../services/emergency.service';
 
 describe('VideoCall', () => {
   let component: VideoCall;
@@ -178,5 +179,164 @@ describe('VideoCall', () => {
     expect(component.isPoppedOut()).toBeFalse();
     expect(component.popoutBlocked()).toBeTrue();
     expect(compiled.querySelector('.popout-blocked-toast')).toBeTruthy();
+  });
+
+  it('should expose unmuted remote audio by default, toggle speaker/mic, and alert on missing mic (F4)', async () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const videoEl = component.remoteVideo.nativeElement;
+    expect(videoEl.muted).toBeFalse();
+
+    const mockAudioTrack = { enabled: true, kind: 'audio', stop: jasmine.createSpy('stop') } as unknown as MediaStreamTrack;
+    const mockLocalStream = {
+      getTracks: () => [mockAudioTrack],
+      getAudioTracks: () => [mockAudioTrack],
+    } as unknown as MediaStream;
+
+    component.activeCallId = 'caller-1';
+    component.localStream = mockLocalStream;
+    component.hasLocalMic.set(true);
+    fixture.detectChanges();
+
+    const speakerBtn = compiled.querySelector('.speaker-btn') as HTMLButtonElement;
+    const micBtn = compiled.querySelector('.mic-btn') as HTMLButtonElement;
+    expect(speakerBtn).toBeTruthy();
+    expect(micBtn).toBeTruthy();
+    expect(component.isRemoteMuted()).toBeFalse();
+
+    speakerBtn.click();
+    fixture.detectChanges();
+    expect(component.isRemoteMuted()).toBeTrue();
+    expect(videoEl.muted).toBeTrue();
+
+    speakerBtn.click();
+    fixture.detectChanges();
+    expect(component.isRemoteMuted()).toBeFalse();
+    expect(videoEl.muted).toBeFalse();
+
+    micBtn.click();
+    fixture.detectChanges();
+    expect(component.isMicMuted()).toBeTrue();
+    expect(mockAudioTrack.enabled).toBeFalse();
+
+    spyOn(navigator.mediaDevices, 'getUserMedia').and.returnValue(Promise.reject(new Error('Permission denied')));
+    await component.retryMicrophone();
+    fixture.detectChanges();
+
+    expect(component.hasLocalMic()).toBeFalse();
+    expect(compiled.querySelector('.mic-alert[role="alert"]')).toBeTruthy();
+  });
+
+  it('should gate LIVE badge on connectionState === live and show degraded/failed/ended banners (F5)', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    component.activeCallId = 'socket-raw-999';
+    component.connectionState.set('connecting');
+    component.connectionMessage.set('Verbinde mit Ersthelfer…');
+    fixture.detectChanges();
+
+    const badge = compiled.querySelector('.live-pill') as HTMLElement;
+    expect(badge).toBeTruthy();
+    expect(badge.textContent?.trim()).not.toContain('LIVE');
+    expect(badge.textContent?.trim()).toContain('VERBINDE');
+
+    component.connectionState.set('degraded');
+    component.connectionMessage.set('Nur Audio aktiv – kein Videosignal.');
+    fixture.detectChanges();
+    expect(compiled.querySelector('.live-pill')?.textContent).toContain('NUR AUDIO');
+    expect(compiled.querySelector('.connection-alert[role="status"]')).toBeTruthy();
+
+    component.connectionState.set('reconnecting');
+    component.connectionMessage.set('Verbindung unterbrochen – Audio/Protokoll bleiben aktiv.');
+    fixture.detectChanges();
+    expect(compiled.querySelector('.connection-alert[role="alert"]')).toBeTruthy();
+
+    component.connectionState.set('live');
+    component.connectionMessage.set(null);
+    fixture.detectChanges();
+    expect(compiled.querySelector('.live-pill')?.textContent).toContain('LIVE');
+
+    component.connectionState.set('failed');
+    component.connectionMessage.set('Verbindung fehlgeschlagen – Protokoll bleibt aktiv.');
+    fixture.detectChanges();
+    expect(compiled.querySelector('.connection-alert[role="alert"]')).toBeTruthy();
+  });
+
+  it('should keep standby above hidden remote video until video track is active (F23)', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const standby = compiled.querySelector('.feed-standby') as HTMLElement;
+    const videoEl = compiled.querySelector('.remote-feed') as HTMLVideoElement;
+
+    expect(standby).toBeTruthy();
+    expect(Number(getComputedStyle(standby).zIndex)).toBeGreaterThan(Number(getComputedStyle(videoEl).zIndex));
+    expect(videoEl.classList.contains('is-hidden')).toBeTrue();
+
+    component.hasVideoTrack.set(true);
+    fixture.detectChanges();
+    expect(compiled.querySelector('.feed-standby')).toBeNull();
+    expect(videoEl.classList.contains('is-hidden')).toBeFalse();
+  });
+
+  it('should clear remoteVideo srcObject and pause on closeConnection (F24)', () => {
+    const videoEl = component.remoteVideo.nativeElement;
+    const pauseSpy = spyOn(videoEl, 'pause');
+    const fakeTrack = { stop: jasmine.createSpy('stop'), onmute: null, onunmute: null, onended: null };
+    const fakeStream = { getTracks: () => [fakeTrack] } as unknown as MediaStream;
+    Object.defineProperty(videoEl, 'srcObject', { value: fakeStream, writable: true, configurable: true });
+
+    component.activeCallId = 'caller-1';
+    component.hasVideoTrack.set(true);
+    component.endCall(false);
+    fixture.detectChanges();
+
+    expect(pauseSpy).toHaveBeenCalled();
+    expect(videoEl.srcObject).toBeNull();
+    expect(fakeTrack.stop).toHaveBeenCalled();
+    expect(component.hasVideoTrack()).toBeFalse();
+  });
+
+  it('should render friendly caller name instead of raw activeCallId in unified feed-top-bar (F27)', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const emergencyService = TestBed.inject(EmergencyService);
+    component.activeCallId = 'socket-xyz-12345';
+    component.connectionState.set('live');
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.feed-top-bar .feed-overlay')).toBeTruthy();
+    expect(compiled.querySelector('.feed-top-bar .feed-controls')).toBeTruthy();
+    expect(compiled.querySelector('.feed-status')?.textContent?.trim()).toBe('Ersthelfer');
+
+    emergencyService.updateProtocol({ callerName: 'Anna Musterfrau' });
+    fixture.detectChanges();
+    expect(compiled.querySelector('.feed-status')?.textContent?.trim()).toBe('Anna Musterfrau');
+  });
+
+  it('should build accessible popout with lang="de", h1, main, and close on Escape (F30)', () => {
+    const popoutDoc = document.implementation.createHTMLDocument('VideoPopout');
+    let isPopupClosed = false;
+    const mockPopup = {
+      document: popoutDoc,
+      get closed() {
+        return isPopupClosed;
+      },
+      focus: jasmine.createSpy('focus'),
+      resizeTo: jasmine.createSpy('resizeTo'),
+      close: jasmine.createSpy('close').and.callFake(() => {
+        isPopupClosed = true;
+      }),
+      addEventListener: jasmine.createSpy('addEventListener'),
+      removeEventListener: jasmine.createSpy('removeEventListener'),
+    } as unknown as Window;
+
+    spyOn(window, 'open').and.returnValue(mockPopup);
+    component.openVideoPopout();
+    fixture.detectChanges();
+
+    expect(popoutDoc.documentElement.lang).toBe('de');
+    expect(popoutDoc.querySelector('h1.popout-heading')?.textContent).toBe('Live-Video');
+    expect(popoutDoc.querySelector('main.popout-stage')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-video')?.getAttribute('aria-label')).toBe('Live-Video vom Ersthelfer');
+
+    popoutDoc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    fixture.detectChanges();
+    expect(component.isPoppedOut()).toBeFalse();
   });
 });
