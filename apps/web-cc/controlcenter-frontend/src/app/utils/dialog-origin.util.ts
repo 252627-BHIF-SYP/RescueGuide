@@ -4,6 +4,13 @@ import { take } from 'rxjs';
 
 export const ORIGIN_CLOSE_DURATION_MS = 140;
 
+export const RG_DIALOG_SIZES = {
+  sm: { width: '540px', maxWidth: '92vw', maxHeight: '90dvh' },
+  md: { width: '780px', maxWidth: '94vw', maxHeight: '92dvh' },
+  lg: { width: '960px', maxWidth: '94vw', maxHeight: '92dvh' },
+  xl: { width: '1120px', maxWidth: '94vw', maxHeight: '92dvh' },
+} as const;
+
 export function resolveTriggerElement(source?: Event | HTMLElement | null): HTMLElement | null {
   if (typeof HTMLElement === 'undefined') {
     return null;

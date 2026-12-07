@@ -36,11 +36,11 @@ $border-control: rgb(15 23 42 / 0.16);
 
 .alarm-card {
   width: 100%;
-  max-width: 560px;
+  max-width: var(--rg-dialog-sm);
   max-height: calc(100dvh - 40px);
   background: $surface;
   border: 1px solid $border-subtle;
-  border-radius: 12px;
+  border-radius: var(--rg-radius-md);
   box-shadow: 0 20px 44px rgba(15, 23, 42, 0.28);
   overflow: hidden;
   display: flex;
@@ -59,6 +59,8 @@ $border-control: rgb(15 23 42 / 0.16);
   border-bottom: 1px solid $border-inner;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 
   .header-title-group {
     display: flex;
@@ -87,6 +89,30 @@ $border-control: rgb(15 23 42 / 0.16);
       color: $text;
       line-height: 1.2;
       letter-spacing: -0.01em;
+    }
+  }
+
+  .alarm-urgency-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: var(--rg-radius-pill);
+    background: $danger-soft;
+    border: 1px solid $danger-border;
+    color: $danger-dark;
+    font-size: 0.74rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.03em;
+    flex-shrink: 0;
+
+    .urgency-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: $danger;
+      animation: alarmPendingPulse 1200ms ease-in-out infinite;
     }
   }
 }
@@ -262,10 +288,10 @@ $border-control: rgb(15 23 42 / 0.16);
   .btn-accept {
     flex: 1;
     min-width: 190px;
-    background: $danger;
+    background: #15803d;
     color: #ffffff;
-    border: 1px solid $danger-dark;
-    box-shadow: 0 2px 6px rgb(217 38 50 / 0.28);
+    border: 1px solid #166534;
+    box-shadow: 0 2px 6px rgb(21 128 61 / 0.25);
 
     mat-icon {
       font-size: 18px;
@@ -274,12 +300,16 @@ $border-control: rgb(15 23 42 / 0.16);
     }
 
     &:hover:not(:disabled) {
-      background: $danger-dark;
-      box-shadow: 0 4px 12px rgb(217 38 50 / 0.36);
+      background: #166534;
+      box-shadow: 0 4px 12px rgb(21 128 61 / 0.34);
+    }
+
+    &:focus-visible {
+      box-shadow: 0 0 0 3px rgb(21 128 61 / 0.3);
     }
 
     &:active:not(:disabled) {
-      box-shadow: 0 1px 3px rgb(217 38 50 / 0.24);
+      box-shadow: 0 1px 3px rgb(21 128 61 / 0.24);
     }
   }
 }
@@ -339,6 +369,7 @@ $border-control: rgb(15 23 42 / 0.16);
   .alarm-overlay.is-closing,
   .alarm-card,
   .alarm-card.is-closing,
+  .alarm-header .alarm-urgency-badge .urgency-dot,
   .data-row .row-text .value.is-pending {
     animation: none;
   }

@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { MatIcon } from '@angular/material/icon';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { AlarmService, AlarmData } from '../services/alarm.service';
 import { AuthService } from '../services/auth.service';
 import { SignalingService } from '../services/signaling.service';
@@ -25,7 +26,7 @@ const ALARM_EXIT_DURATION_MS = 140;
 @Component({
   selector: 'app-alarm-notification',
   standalone: true,
-  imports: [MatIcon],
+  imports: [MatIcon, CdkTrapFocus],
   templateUrl: './alarm-notification.html',
   styleUrls: ['./alarm-notification.scss'],
 })
@@ -43,10 +44,12 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
 
   activeAlarm = signal<AlarmData | null>(null);
   isClosing = signal<boolean>(false);
+  elapsedSeconds = signal<number>(0);
   private audio = new Audio('assets/sounds/alarm_tone.mp3');
   private alarmSub?: Subscription;
   private closeTimer?: ReturnType<typeof setTimeout>;
   private focusTimer?: ReturnType<typeof setTimeout>;
+  private elapsedTimer?: ReturnType<typeof setInterval>;
 
   ngOnInit() {
     // 1. Abonniere den zentralen Alarm-Stream (inkl. GPS-Updates vom Mobile)
@@ -62,6 +65,7 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
         this.playAlarm();
         this.cdr.detectChanges();
         if (!hadAlarm) {
+          this.startElapsedTimer();
           if (this.focusTimer) clearTimeout(this.focusTimer);
           this.focusTimer = setTimeout(() => {
             this.acceptBtn?.nativeElement?.focus();
@@ -69,6 +73,7 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
           }, 0);
         }
       } else {
+        this.stopElapsedTimer();
         if (this.focusTimer) {
           clearTimeout(this.focusTimer);
           this.focusTimer = undefined;
@@ -101,6 +106,27 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
         this.callContext.addEarlyCandidate(payload.candidate);
       }
     });
+  }
+
+  private startElapsedTimer(): void {
+    this.stopElapsedTimer();
+    this.elapsedSeconds.set(0);
+    this.elapsedTimer = setInterval(() => {
+      this.elapsedSeconds.update((s) => s + 1);
+    }, 1000);
+  }
+
+  private stopElapsedTimer(): void {
+    if (this.elapsedTimer) {
+      clearInterval(this.elapsedTimer);
+      this.elapsedTimer = undefined;
+    }
+  }
+
+  formatElapsed(seconds: number): string {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
   }
 
   private playAlarm() {
@@ -136,6 +162,7 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
     const alarm = this.activeAlarm();
     if (!alarm || this.isClosing()) return;
 
+    this.stopElapsedTimer();
     this.audio.pause();
     this.isClosing.set(true);
 
@@ -198,6 +225,7 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
     const alarm = this.activeAlarm();
     if (!alarm || this.isClosing()) return;
 
+    this.stopElapsedTimer();
     this.audio.pause();
     this.isClosing.set(true);
 
@@ -217,6 +245,7 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.stopElapsedTimer();
     if (this.closeTimer) {
       clearTimeout(this.closeTimer);
     }

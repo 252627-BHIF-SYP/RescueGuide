@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { EMPTY } from 'rxjs';
-import { openDialogFromTrigger } from './dialog-origin.util';
+import { openDialogFromTrigger, RG_DIALOG_SIZES } from './dialog-origin.util';
 
 @Component({ template: '', standalone: true })
 class DummyDialogComponent {}
@@ -56,5 +56,14 @@ describe('openDialogFromTrigger', () => {
 
     const secondConfig = openSpy.calls.mostRecent().args[1] as MatDialogConfig;
     expect(secondConfig.panelClass).toEqual(['preview-measure-dialog', 'rg-origin-dialog']);
+  });
+
+  it('exposes consistent RG_DIALOG_SIZES tokens for sm, md, lg, and xl dialogs', () => {
+    expect(RG_DIALOG_SIZES.sm.width).toBe('540px');
+    expect(RG_DIALOG_SIZES.md.width).toBe('780px');
+    expect(RG_DIALOG_SIZES.lg.width).toBe('960px');
+    expect(RG_DIALOG_SIZES.xl.width).toBe('1120px');
+    expect(RG_DIALOG_SIZES.md.maxWidth).toBe('94vw');
+    expect(RG_DIALOG_SIZES.md.maxHeight).toBe('92dvh');
   });
 });

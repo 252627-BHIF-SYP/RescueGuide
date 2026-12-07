@@ -11,7 +11,7 @@ import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/ma
 import { CdkDragDrop, moveItemInArray, CdkDropList, CdkDrag, CdkDragPlaceholder, CdkDragPreview } from '@angular/cdk/drag-drop';
 import { InstructionMenuService, Measure } from '../../../services/instruction-menu.service';
 import { CreateMeasureDialog } from '../create-measure-dialog/create-measure-dialog';
-import { openDialogFromTrigger } from '../../../utils/dialog-origin.util';
+import { openDialogFromTrigger, RG_DIALOG_SIZES } from '../../../utils/dialog-origin.util';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -46,6 +46,11 @@ export class CreatePlanDialog implements OnInit, OnDestroy {
   customTagInput = '';
   tagError: string | null = null;
   measureSearch = '';
+  inlineMeasureError: string | null = null;
+  showDiscardConfirm = false;
+
+  private initialSnapshot = '';
+  private dialogSubs = new Subscription();
 
   get allKnownTags(): string[] {
     return this.service.getAllKnownTags();
@@ -123,10 +128,28 @@ export class CreatePlanDialog implements OnInit, OnDestroy {
       name: [data?.plan?.name || '', Validators.required],
       selectedMeasures: [this.orderedSelectedMeasures]
     });
+    this.initialSnapshot = this.buildSnapshot();
+    this.dialogRef.disableClose = true;
   }
 
   ngOnInit() {
     this.prevSelectedCount = this.orderedSelectedMeasures.length;
+
+    this.dialogSubs.add(
+      this.dialogRef.backdropClick().subscribe(() => this.requestClose()),
+    );
+    this.dialogSubs.add(
+      this.dialogRef.keydownEvents().subscribe((event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          if (this.showDiscardConfirm) {
+            this.cancelDiscard();
+          } else {
+            this.requestClose();
+          }
+        }
+      }),
+    );
 
     this.subscription = this.service.availableMeasures$.subscribe(measures => {
       this.availableMeasures = measures || [];
@@ -159,11 +182,47 @@ export class CreatePlanDialog implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.dialogSubs.unsubscribe();
     this.subscription?.unsubscribe();
     this.formSubscription?.unsubscribe();
     if (!this.isSubmitted) {
       this.tempMeasureIds.forEach(id => this.service.rollbackMeasure(id));
     }
+  }
+
+  private buildSnapshot(): string {
+    return JSON.stringify({
+      name: (this.planForm.get('name')?.value || '').trim(),
+      measureIds: this.orderedSelectedMeasures.map(m => m.id),
+      tags: this.tags,
+    });
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.buildSnapshot() !== this.initialSnapshot;
+  }
+
+  requestClose(): void {
+    if (this.hasUnsavedChanges()) {
+      this.showDiscardConfirm = true;
+      this.cdr.detectChanges();
+      return;
+    }
+    this.dialogRef.close();
+  }
+
+  cancelDiscard(): void {
+    this.showDiscardConfirm = false;
+    this.cdr.detectChanges();
+  }
+
+  confirmDiscard(): void {
+    this.dialogRef.close();
+  }
+
+  dismissInlineMeasureError(): void {
+    this.inlineMeasureError = null;
+    this.cdr.detectChanges();
   }
 
   // ── Plan Tag Operations ─────────────────────────────────────────────
@@ -239,13 +298,12 @@ export class CreatePlanDialog implements OnInit, OnDestroy {
   }
 
   createNewMeasure(event?: Event) {
+    this.inlineMeasureError = null;
     const dialogRef = openDialogFromTrigger(
       this.dialog,
       CreateMeasureDialog,
       {
-        width: '1120px',
-        maxWidth: '94vw',
-        maxHeight: '92dvh',
+        ...RG_DIALOG_SIZES.xl,
         data: {},
       },
       event,
@@ -260,10 +318,22 @@ export class CreatePlanDialog implements OnInit, OnDestroy {
             this.planForm.get('selectedMeasures')?.setValue([...currentSelected, newMeasure]);
             this.cdr.detectChanges();
           },
-          error: (err) => console.error('Failed to create new measure from plan dialog', err)
+          error: (err) => {
+            console.error('Failed to create new measure from plan dialog', err);
+            this.inlineMeasureError = 'Die neue Maßnahme konnte nicht erstellt werden. Bitte erneut versuchen.';
+            this.cdr.detectChanges();
+          }
         });
       }
     });
+  }
+
+  moveSelectedMeasure(index: number, delta: -1 | 1, event: Event): void {
+    event.stopPropagation();
+    const targetIndex = index + delta;
+    if (targetIndex < 0 || targetIndex >= this.orderedSelectedMeasures.length) return;
+    moveItemInArray(this.orderedSelectedMeasures, index, targetIndex);
+    this.cdr.detectChanges();
   }
 
   removeSelectedMeasure(index: number, event: Event): void {

@@ -21,6 +21,7 @@ export class EmergencyChecklist {
   showExportButton = input<boolean>(true);
   meta = input<PdfExportMetadata | null>(null);
   defaultShowDetails = input<boolean>(false);
+  modalLayout = input<boolean>(false);
 
   protocolChange = output<EmergencyProtocol>();
 

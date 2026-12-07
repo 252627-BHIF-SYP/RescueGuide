@@ -1,6 +1,15 @@
 <h2 mat-dialog-title class="dialog-title">
   <mat-icon class="title-icon">{{ data?.measure ? 'edit_note' : 'healing' }}</mat-icon>
   <span>{{ data?.measure ? 'Sofortmaßnahme bearbeiten' : 'Neue Sofortmaßnahme erstellen' }}</span>
+  <button
+    type="button"
+    class="rg-dialog-close-btn"
+    (click)="requestClose()"
+    aria-label="Dialog schließen"
+    title="Schließen (Esc)"
+  >
+    <mat-icon aria-hidden="true">close</mat-icon>
+  </button>
 </h2>
 
 <mat-dialog-content class="custom-dialog-content">
@@ -11,7 +20,7 @@
       @if (data?.measure) {
         <div class="meta-info-box">
           <mat-form-field appearance="outline" class="full-width read-only-field">
-            <mat-label>Ersteller (Author)</mat-label>
+            <mat-label>Ersteller</mat-label>
             <mat-icon matPrefix>person</mat-icon>
             <input matInput [value]="data.measure.author || 'System'" readonly>
           </mat-form-field>
@@ -72,6 +81,8 @@
         </div>
         @if (tagError) {
           <div class="tag-error-message">{{ tagError }}</div>
+        } @else {
+          <div class="tag-rule-hint">Nur Buchstaben, max. 50 Zeichen (z. B. Reanimation, Blutung)</div>
         }
 
         <!-- Bereits ausgewählte Tags unten -->
@@ -105,6 +116,13 @@
           placeholder="Detaillierte Schritt-für-Schritt-Anleitung, die der Leitstellendisponent dem Anrufer durchgibt..."
         ></textarea>
       </mat-form-field>
+
+      @if (!hasContent() && measureForm.get('name')?.valid) {
+        <div class="content-required-hint" role="status">
+          <mat-icon aria-hidden="true">info_outline</mat-icon>
+          <span>Mindestens eine Handlungsanweisung oder Grafik erforderlich.</span>
+        </div>
+      }
 
       <!-- Drag & Drop fähige Media Box -->
       <div
@@ -147,11 +165,11 @@
               </span>
             </div>
           } @else {
-            <div class="empty-dropzone" (click)="triggerFileSelect()">
-              <mat-icon class="drop-icon">cloud_upload</mat-icon>
+            <button type="button" class="empty-dropzone" (click)="triggerFileSelect()">
+              <mat-icon class="drop-icon" aria-hidden="true">cloud_upload</mat-icon>
               <span class="drop-primary-text">Grafik hierher ziehen oder einfügen</span>
-              <span class="drop-secondary-text">Klicken zum Durchsuchen oder Strg+V • PNG, JPG, SVG bis 5 MB</span>
-            </div>
+              <span class="drop-secondary-text">Klicken zum Durchsuchen oder Strg+V &bull; PNG, JPG, SVG bis 5 MB</span>
+            </button>
           }
 
           <input type="file" #fileInput accept="image/*,.svg,.webp" style="display:none" (change)="onImageSelected($event)">
@@ -163,12 +181,30 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end" class="dialog-actions-row">
-  <button mat-button mat-dialog-close class="cancel-btn">Abbrechen</button>
-  <button mat-flat-button
-          class="submit-btn"
-          (click)="submit()"
-          [disabled]="!measureForm.valid">
-    <mat-icon>{{ data?.measure ? 'save' : 'check' }}</mat-icon>
-    <span>{{ data?.measure ? 'Speichern' : 'Maßnahme erstellen' }}</span>
-  </button>
+  @if (showDiscardConfirm) {
+    <div class="rg-discard-banner" role="alert">
+      <span class="rg-discard-text">
+        <mat-icon aria-hidden="true">warning_amber</mat-icon>
+        <span>Ungespeicherte Änderungen verwerfen?</span>
+      </span>
+      <div class="rg-discard-actions">
+        <button type="button" class="rg-discard-keep" (click)="cancelDiscard()">
+          Weiter bearbeiten
+        </button>
+        <button type="button" class="rg-discard-confirm" (click)="confirmDiscard()">
+          Änderungen verwerfen
+        </button>
+      </div>
+    </div>
+  } @else {
+    <button mat-button type="button" class="cancel-btn" (click)="requestClose()">Abbrechen</button>
+    <button mat-flat-button
+            type="button"
+            class="submit-btn"
+            (click)="submit()"
+            [disabled]="!isMeasureValid()">
+      <mat-icon>{{ data?.measure ? 'save' : 'check' }}</mat-icon>
+      <span>{{ data?.measure ? 'Speichern' : 'Maßnahme erstellen' }}</span>
+    </button>
+  }
 </mat-dialog-actions>

@@ -595,21 +595,36 @@
                 </div>
               }
             </div>
-          } @else if (protocolError()) {
+          } @else if (protocolLoadError()) {
             <div class="modal-status-box error">
               <mat-icon>error_outline</mat-icon>
-              <span>{{ protocolError() }}</span>
+              <span>{{ protocolLoadError() }}</span>
               <button mat-stroked-button (click)="openProtocolDialog(selectedEmergency()!)">
                 Erneut versuchen
               </button>
             </div>
           } @else if (selectedProtocol()) {
+            @if (protocolActionError()) {
+              <div class="rg-modal-inline-error" role="alert">
+                <mat-icon aria-hidden="true">error_outline</mat-icon>
+                <span class="error-text">{{ protocolActionError() }}</span>
+                <button
+                  type="button"
+                  class="btn-dismiss-inline-error"
+                  (click)="dismissProtocolActionError()"
+                  aria-label="Fehlermeldung schließen"
+                >
+                  <mat-icon aria-hidden="true">close</mat-icon>
+                </button>
+              </div>
+            }
             <div class="modal-form-container">
               <app-emergency-checklist
                 [emergencyData]="selectedProtocol()!"
                 [meta]="currentSelectedMeta"
                 [showExportButton]="false"
                 [defaultShowDetails]="true"
+                [modalLayout]="true"
                 (protocolChange)="onProtocolChanged($event)"
               ></app-emergency-checklist>
             </div>
@@ -618,6 +633,22 @@
 
         <!-- Modal Footer -->
         <footer class="modal-footer">
+          @if (showDiscardConfirm()) {
+            <div class="rg-discard-banner" role="alert">
+              <span class="rg-discard-text">
+                <mat-icon aria-hidden="true">warning_amber</mat-icon>
+                <span>Es gibt ungespeicherte Änderungen am Einsatzprotokoll. Wirklich verwerfen?</span>
+              </span>
+              <div class="rg-discard-actions">
+                <button type="button" class="rg-discard-keep" (click)="cancelDiscardProtocolChanges()">
+                  Weiter bearbeiten
+                </button>
+                <button type="button" class="rg-discard-confirm" (click)="confirmDiscardProtocolChanges()">
+                  Änderungen verwerfen
+                </button>
+              </div>
+            </div>
+          } @else {
           <div class="footer-left">
             <button
               type="button"
@@ -671,6 +702,7 @@
               <span>{{ isSavingProtocol() ? 'Speichern...' : (saveSuccess() ? 'Gespeichert' : 'Änderungen speichern') }}</span>
             </button>
           </div>
+          }
         </footer>
       </div>
     </div>

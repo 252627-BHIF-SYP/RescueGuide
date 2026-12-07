@@ -196,4 +196,15 @@ describe('EmergencyChecklist', () => {
     expect(naBg).toBe(typeBg);
     expect(rdBg).toBe(typeBg);
   });
+
+  it('should render two-column modal layout when modalLayout is true (F13)', () => {
+    fixture.componentRef.setInput('modalLayout', true);
+    fixture.componentRef.setInput('defaultShowDetails', true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.protocol-form.is-modal-layout')).toBeTruthy();
+    expect(compiled.querySelector('.modal-side-column .modal-details-card')).toBeTruthy();
+    expect(compiled.querySelector('#caller-details-panel')).toBeTruthy();
+  });
 });

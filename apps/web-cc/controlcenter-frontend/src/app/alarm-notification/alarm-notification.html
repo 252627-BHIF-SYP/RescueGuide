@@ -6,13 +6,22 @@
     aria-modal="true"
     aria-labelledby="alarm-dialog-title"
   >
-    <div class="alarm-card" [class.is-closing]="isClosing()">
+    <div
+      class="alarm-card"
+      [class.is-closing]="isClosing()"
+      cdkTrapFocus
+      [cdkTrapFocusAutoCapture]="true"
+    >
       <header class="alarm-header">
         <div class="header-title-group">
           <img src="assets/logo.png" alt="RescueGuide+" class="alarm-logo" />
           <div class="header-divider"></div>
           <h2 id="alarm-dialog-title">Eingehender Einsatz</h2>
         </div>
+        <span class="alarm-urgency-badge" aria-live="off">
+          <span class="urgency-dot" aria-hidden="true"></span>
+          <span>NOTRUF &bull; {{ formatElapsed(elapsedSeconds()) }}</span>
+        </span>
       </header>
 
       <div class="alarm-body">

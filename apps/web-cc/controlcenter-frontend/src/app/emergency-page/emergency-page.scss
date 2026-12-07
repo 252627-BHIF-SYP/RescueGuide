@@ -556,10 +556,9 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
   justify-content: center;
   padding: 16px;
   box-sizing: border-box;
-  animation: fadeIn 150ms ease-out;
 
   .map-modal-window {
-    width: min(94vw, 1360px);
+    width: var(--rg-modal-wide);
     max-width: 100%;
     height: 90dvh;
     max-height: calc(100dvh - 32px);
@@ -617,24 +616,17 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
         .map-header-btn {
           position: relative;
           appearance: none;
-          -webkit-appearance: none;
           border: none;
           background: transparent;
           color: $text-muted;
-          width: 30px;
-          height: 30px;
+          width: 36px;
+          height: 36px;
           border-radius: 4px;
           display: flex;
           align-items: center;
           justify-content: center;
           cursor: pointer;
           transition: var(--rg-transition-ui);
-
-          &::after {
-            content: '';
-            position: absolute;
-            inset: -7px -3px;
-          }
 
           mat-icon {
             font-size: 20px;
@@ -678,10 +670,6 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
   animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
-.animate-scale-up {
-  animation: scaleUp 150ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
 @keyframes pulse {
 
   0%,
@@ -691,28 +679,6 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
 
   50% {
     opacity: 0.4;
-  }
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes scaleUp {
-  from {
-    transform: scale(0.97);
-    opacity: 0;
-  }
-
-  to {
-    transform: scale(1);
-    opacity: 1;
   }
 }
 
@@ -748,13 +714,12 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
   justify-content: center;
   padding: 12px 16px;
   box-sizing: border-box;
-  animation: fadeIn 150ms ease-out;
 
   .protocol-modal {
     width: var(--rg-modal-wide);
     max-width: 100%;
-    height: var(--rg-dialog-max-height);
-    max-height: calc(100dvh - 24px);
+    height: auto;
+    max-height: min(var(--rg-dialog-max-height), calc(100dvh - 24px));
     background: #ffffff;
     border-radius: 8px;
     border: 1px solid oklch(0.8690 0.0198 252.89);
@@ -826,7 +791,6 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
         .btn-close-modal {
           position: relative;
           appearance: none;
-          -webkit-appearance: none;
           border: none;
           background: transparent;
           color: $text-muted;
@@ -869,7 +833,7 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
       flex-direction: column;
 
       .modal-form-container {
-        --rg-protocol-form-max-width: 1160px;
+        --rg-protocol-form-max-width: 1260px;
         flex: 1;
         min-height: 0;
         display: flex;
@@ -901,13 +865,12 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
         .btn-export-pdf {
           position: relative;
           appearance: none;
-          -webkit-appearance: none;
-          border: 1px solid $danger-border;
-          background: $danger-soft;
-          color: $danger;
+          border: 1px solid oklch(0.8690 0.0198 252.89);
+          background: $surface;
+          color: $text;
           font-size: 0.82rem;
           font-weight: 700;
-          padding: 7px 14px;
+          padding: 7px 15px;
           border-radius: 4px;
           display: inline-flex;
           align-items: center;
@@ -928,9 +891,9 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
           }
 
           &:hover:not(:disabled) {
-            background: $danger;
-            color: #ffffff;
-            border-color: $danger;
+            background: $accent-soft;
+            color: $accent;
+            border-color: $accent-border;
           }
 
           &:disabled {
@@ -948,7 +911,6 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
         .btn-finish-dashboard {
           position: relative;
           appearance: none;
-          -webkit-appearance: none;
           border: none;
           background: $accent;
           color: #ffffff;
@@ -997,11 +959,10 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
   align-items: center;
   justify-content: center;
   padding: 20px;
-  animation: fadeIn 150ms ease-out;
 
   .confirm-modal-card {
     width: 100%;
-    max-width: 540px;
+    max-width: var(--rg-dialog-sm);
     max-height: calc(100dvh - 40px);
     overflow-y: auto;
     box-sizing: border-box;
@@ -1071,7 +1032,6 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
       .btn-confirm-end {
         position: relative;
         appearance: none;
-        -webkit-appearance: none;
         font-family: inherit;
         font-size: 0.84rem;
         font-weight: 700;
@@ -1389,6 +1349,46 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.shortcuts-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid $border-light;
+}
+
+.shortcuts-popover-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: $text;
+}
+
+.btn-close-shortcuts {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: $text-muted;
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  &:hover {
+    background: $danger-soft;
+    color: $danger;
+  }
 }
 
 .shortcuts-group {

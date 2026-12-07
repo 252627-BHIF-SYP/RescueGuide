@@ -1,6 +1,15 @@
 <h2 mat-dialog-title class="dialog-title">
   <mat-icon class="title-icon">healing</mat-icon>
   <span>Vorschau: {{ data.measure.name }}</span>
+  <button
+    type="button"
+    class="rg-dialog-close-btn"
+    mat-dialog-close
+    aria-label="Vorschau schließen"
+    title="Schließen (Esc)"
+  >
+    <mat-icon aria-hidden="true">close</mat-icon>
+  </button>
 </h2>
 
 <mat-dialog-content class="custom-dialog-content">
@@ -31,37 +40,49 @@
     </div>
   }
 
-  <div class="measure-detail-card">
-    <div class="section-heading">
-      <mat-icon>description</mat-icon>
-      <h3>Handlungsanweisung & Beschreibung</h3>
-    </div>
-    <div class="measure-description">
-      {{ data.measure.description || 'Keine Beschreibung für diese Maßnahme vorhanden.' }}
-    </div>
+  <div class="measure-detail-card" [class.has-media]="data.measure.imageUrl && !imageFailed">
+    <div class="measure-detail-grid">
+      <div class="measure-text-col">
+        <div class="section-heading">
+          <mat-icon>description</mat-icon>
+          <h3>Handlungsanweisung & Beschreibung</h3>
+        </div>
+        <div class="measure-description">
+          {{ data.measure.description || 'Keine Detailanweisung hinterlegt.' }}
+        </div>
+      </div>
 
-    @if (data.measure.imageUrl && !imageFailed) {
-      <div class="section-heading media-heading">
-        <mat-icon>photo_camera</mat-icon>
-        <h3>Anleitung & Bildmaterial</h3>
-      </div>
-      <div class="measure-media-container">
-        <img class="measure-image" [src]="data.measure.imageUrl" [alt]="data.measure.name" (error)="onImageError()">
-      </div>
-    }
+      @if (data.measure.imageUrl && !imageFailed) {
+        <div class="measure-media-col">
+          <div class="section-heading">
+            <mat-icon>photo_camera</mat-icon>
+            <h3>Anleitung & Bildmaterial</h3>
+          </div>
+          <div class="measure-media-container">
+            <img class="measure-image" [src]="data.measure.imageUrl" [alt]="data.measure.name" (error)="onImageError()">
+          </div>
+        </div>
+      }
+    </div>
   </div>
   </div>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end" class="dialog-actions-row">
   @if (data.toggleSelection && data.actionLabel) {
+    @if (data.isSelected) {
+      <span class="queue-active-pill" role="status">
+        <mat-icon aria-hidden="true">schedule</mat-icon>
+        <span>Bereits in der Warteschlange</span>
+      </span>
+    }
     <button mat-stroked-button mat-dialog-close class="close-btn" type="button">
       <mat-icon aria-hidden="true">close</mat-icon>
       <span>Schließen</span>
     </button>
     <button mat-flat-button color="primary" type="button" class="dispatch-measure-btn primary-action" (click)="onToggle()">
       <mat-icon aria-hidden="true">send</mat-icon>
-      <span>{{ data.actionLabel }}</span>
+      <span>{{ data.isSelected ? 'Erneut übergeben' : data.actionLabel }}</span>
     </button>
   } @else {
     @if (data.toggleSelection) {

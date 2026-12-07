@@ -41,6 +41,7 @@ export class EmergencyPage implements OnInit, OnDestroy {
   @ViewChild('mapIframe') mapIframe?: ElementRef<HTMLIFrameElement>;
   @ViewChild('mapToggleBtn') mapToggleBtn?: ElementRef<HTMLElement>;
   @ViewChild('endCallBtn', { read: ElementRef }) endCallBtn?: ElementRef<HTMLElement>;
+  @ViewChild('shortcutsBtn') shortcutsBtn?: ElementRef<HTMLButtonElement>;
 
   // Tab State & Video Orientation
   activeTab: 'checklist' | 'plans' = 'checklist';
@@ -49,6 +50,7 @@ export class EmergencyPage implements OnInit, OnDestroy {
 
   // Karten & Standort-Zustände
   showMap = signal<boolean>(false);
+  isMapFullscreen = signal<boolean>(false);
   showShortcutsHelp = signal<boolean>(false);
   isMapClosing = signal<boolean>(false);
   mapOriginStyle = signal<Record<string, string>>({});
@@ -66,6 +68,9 @@ export class EmergencyPage implements OnInit, OnDestroy {
   endedEmergencyId = signal<number | null>(null);
   emergencyEndedAt = signal<Date | null>(null);
   hasUnsavedChanges = signal<boolean>(false);
+  isFinishingReview = signal<boolean>(false);
+  reviewSaveError = signal<string>('');
+  showReviewExitConfirm = signal<boolean>(false);
   private initialReviewProtocolSnapshot = '';
 
   private http = inject(HttpClient);
@@ -162,8 +167,16 @@ export class EmergencyPage implements OnInit, OnDestroy {
     this.showShortcutsHelp.update((v) => !v);
   }
 
-  closeShortcutsHelp(): void {
+  closeShortcutsHelp(restoreFocus = false): void {
     this.showShortcutsHelp.set(false);
+    if (restoreFocus && this.shortcutsBtn?.nativeElement?.isConnected) {
+      this.shortcutsBtn.nativeElement.focus();
+    }
+  }
+
+  @HostListener('document:fullscreenchange')
+  onFullscreenChange(): void {
+    this.isMapFullscreen.set(Boolean(document.fullscreenElement));
   }
 
   @HostListener('document:click')
@@ -193,12 +206,16 @@ export class EmergencyPage implements OnInit, OnDestroy {
   closeMap() {
     if (!this.showMap() || this.isMapClosing()) return;
 
-    this.mapOriginStyle.set(computeOriginVars(this.mapToggleBtn?.nativeElement ?? null));
+    const triggerEl = this.mapToggleBtn?.nativeElement ?? null;
+    this.mapOriginStyle.set(computeOriginVars(triggerEl));
     this.isMapClosing.set(true);
     this.mapCloseTimer = setTimeout(() => {
       this.showMap.set(false);
       this.isMapClosing.set(false);
       this.mapCloseTimer = undefined;
+      if (triggerEl?.isConnected) {
+        triggerEl.focus();
+      }
     }, ORIGIN_CLOSE_DURATION_MS);
   }
 
@@ -237,7 +254,7 @@ export class EmergencyPage implements OnInit, OnDestroy {
 
     if (this.showShortcutsHelp() && event.key === 'Escape') {
       event.preventDefault();
-      this.showShortcutsHelp.set(false);
+      this.closeShortcutsHelp(true);
       return;
     }
 
@@ -255,28 +272,38 @@ export class EmergencyPage implements OnInit, OnDestroy {
       return;
     }
 
+    if (this.isPostEmergencyReview()) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (this.showReviewExitConfirm()) {
+          this.cancelCloseReview();
+        } else {
+          this.requestCloseReview();
+        }
+      }
+      return;
+    }
+
+    const modalOpen = Boolean(document.querySelector('.mat-mdc-dialog-container'));
     if (
-      event.key === 'Tab' &&
+      event.altKey &&
       !event.ctrlKey &&
       !event.metaKey &&
-      !event.altKey &&
-      !this.showEndConfirm() &&
-      !this.showMap() &&
-      !this.isPostEmergencyReview() &&
-      !document.querySelector('.mat-mdc-dialog-container')
+      !modalOpen &&
+      (event.key === '1' || event.key === '2')
     ) {
       event.preventDefault();
-      this.activeTab = this.activeTab === 'checklist' ? 'plans' : 'checklist';
+      this.activeTab = event.key === '1' ? 'checklist' : 'plans';
       return;
     }
 
     if (
       !isEditable &&
+      !modalOpen &&
       !event.ctrlKey &&
       !event.metaKey &&
       !event.altKey &&
       (event.key === 'm' || event.key === 'M') &&
-      !this.isPostEmergencyReview() &&
       this.mapUrl !== null
     ) {
       event.preventDefault();
@@ -299,12 +326,16 @@ export class EmergencyPage implements OnInit, OnDestroy {
   cancelEndCall() {
     if (!this.showEndConfirm() || this.isEndConfirmClosing()) return;
 
-    this.endConfirmOriginStyle.set(computeOriginVars(this.endCallBtn?.nativeElement ?? null));
+    const triggerEl = this.endCallBtn?.nativeElement ?? null;
+    this.endConfirmOriginStyle.set(computeOriginVars(triggerEl));
     this.isEndConfirmClosing.set(true);
     this.endConfirmCloseTimer = setTimeout(() => {
       this.showEndConfirm.set(false);
       this.isEndConfirmClosing.set(false);
       this.endConfirmCloseTimer = undefined;
+      if (triggerEl?.isConnected) {
+        triggerEl.focus();
+      }
     }, ORIGIN_CLOSE_DURATION_MS);
   }
 
@@ -341,11 +372,29 @@ export class EmergencyPage implements OnInit, OnDestroy {
     this.emergencyService.endEmergency(true);
     this.initialReviewProtocolSnapshot = JSON.stringify(this.emergencyData());
     this.hasUnsavedChanges.set(false);
+    this.reviewSaveError.set('');
+    this.showReviewExitConfirm.set(false);
+    this.isFinishingReview.set(false);
     this.isPostEmergencyReview.set(true);
   }
 
   onReviewProtocolChanged(updated: EmergencyProtocol): void {
+    this.reviewSaveError.set('');
+    this.showReviewExitConfirm.set(false);
     this.hasUnsavedChanges.set(JSON.stringify(updated) !== this.initialReviewProtocolSnapshot);
+  }
+
+  requestCloseReview(): void {
+    if (this.isFinishingReview()) return;
+    this.showReviewExitConfirm.set(true);
+  }
+
+  cancelCloseReview(): void {
+    this.showReviewExitConfirm.set(false);
+  }
+
+  dismissReviewSaveError(): void {
+    this.reviewSaveError.set('');
   }
 
   exportPdf() {
@@ -359,7 +408,32 @@ export class EmergencyPage implements OnInit, OnDestroy {
   }
 
   finishReviewAndExit() {
-    this.emergencyService.executeSaveProtocol();
+    if (this.isFinishingReview()) return;
+
+    this.reviewSaveError.set('');
+    this.showReviewExitConfirm.set(false);
+    this.isFinishingReview.set(true);
+
+    this.emergencyService.saveActiveProtocol().subscribe({
+      next: () => {
+        this.isFinishingReview.set(false);
+        this.emergencyService.clearActiveEmergency();
+        this.router.navigate(['/dashboard']);
+      },
+      error: (err) => {
+        console.error('Fehler beim abschließenden Speichern des Protokolls', err);
+        this.isFinishingReview.set(false);
+        this.reviewSaveError.set(
+          'Das Einsatzprotokoll konnte nicht gespeichert werden. Bitte erneut versuchen.',
+        );
+      },
+    });
+  }
+
+  forceExitReviewToDashboard(): void {
+    if (this.isFinishingReview()) return;
+    this.reviewSaveError.set('');
+    this.showReviewExitConfirm.set(false);
     this.emergencyService.clearActiveEmergency();
     this.router.navigate(['/dashboard']);
   }

@@ -20,7 +20,7 @@ import { CreatePlanDialog } from './dialogs/create-plan-dialog/create-plan-dialo
 import { PreviewPlanDialog } from './dialogs/preview-plan-dialog/preview-plan-dialog';
 import { PreviewMeasureDialog } from './dialogs/preview-measure-dialog/preview-measure-dialog';
 import { ConfirmDeleteDialog } from './dialogs/confirm-delete-dialog/confirm-delete-dialog';
-import { openDialogFromTrigger } from '../utils/dialog-origin.util';
+import { openDialogFromTrigger, RG_DIALOG_SIZES } from '../utils/dialog-origin.util';
 
 @Component({
   selector: 'app-instruction-menu',
@@ -131,9 +131,7 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       CreateMeasureDialog,
       {
-        width: '1120px',
-        maxWidth: '94vw',
-        maxHeight: '92dvh',
+        ...RG_DIALOG_SIZES.xl,
         data: {},
       },
       event,
@@ -163,9 +161,7 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       CreateMeasureDialog,
       {
-        width: '1120px',
-        maxWidth: '94vw',
-        maxHeight: '92dvh',
+        ...RG_DIALOG_SIZES.xl,
         data: { measure },
       },
       event,
@@ -196,9 +192,7 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       ConfirmDeleteDialog,
       {
-        width: '560px',
-        maxWidth: '92vw',
-        maxHeight: '90dvh',
+        ...RG_DIALOG_SIZES.sm,
         data: {
           type: 'measure',
           name: measure.name,
@@ -232,9 +226,7 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       CreatePlanDialog,
       {
-        width: '1120px',
-        maxWidth: '94vw',
-        maxHeight: '92dvh',
+        ...RG_DIALOG_SIZES.xl,
         data: { availableMeasures: this.availableMeasures },
       },
       event,
@@ -263,9 +255,7 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       CreatePlanDialog,
       {
-        width: '1120px',
-        maxWidth: '94vw',
-        maxHeight: '92dvh',
+        ...RG_DIALOG_SIZES.xl,
         data: { availableMeasures: this.availableMeasures, plan },
       },
       event,
@@ -294,9 +284,7 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       ConfirmDeleteDialog,
       {
-        width: '560px',
-        maxWidth: '92vw',
-        maxHeight: '90dvh',
+        ...RG_DIALOG_SIZES.sm,
         data: {
           type: 'plan',
           name: plan.name,
@@ -328,9 +316,7 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       PreviewPlanDialog,
       {
-        width: '960px',
-        maxWidth: '94vw',
-        maxHeight: '92dvh',
+        ...RG_DIALOG_SIZES.lg,
         panelClass: 'preview-plan-dialog',
         data: { plan },
       },
@@ -343,9 +329,7 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       PreviewMeasureDialog,
       {
-        width: '780px',
-        maxWidth: '94vw',
-        maxHeight: '92dvh',
+        ...RG_DIALOG_SIZES.md,
         panelClass: 'preview-measure-dialog',
         data: { measure },
       },

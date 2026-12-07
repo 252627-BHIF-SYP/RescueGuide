@@ -1,4 +1,13 @@
-import { Component, Inject, ChangeDetectorRef, ViewChild, ElementRef } from '@angular/core';
+import {
+  Component,
+  Inject,
+  ChangeDetectorRef,
+  ViewChild,
+  ElementRef,
+  HostListener,
+  OnInit,
+  OnDestroy,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -8,6 +17,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
 import { InstructionMenuService } from '../../../services/instruction-menu.service';
+import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'create-measure-dialog',
@@ -26,16 +36,20 @@ import { InstructionMenuService } from '../../../services/instruction-menu.servi
     MatAutocompleteModule
   ]
 })
-export class CreateMeasureDialog {
+export class CreateMeasureDialog implements OnInit, OnDestroy {
   @ViewChild('fileInput') fileInput!: ElementRef<HTMLInputElement>;
   measureForm: FormGroup;
   imagePreview?: string;
   isDraggingOver = false;
   fileError?: string;
+  showDiscardConfirm = false;
 
   tags: string[] = [];
   customTagInput: string = '';
   tagError?: string;
+
+  private initialSnapshot = '';
+  private dialogSubs = new Subscription();
 
   get allKnownTags(): string[] {
     return this.service.getAllKnownTags();
@@ -63,6 +77,70 @@ export class CreateMeasureDialog {
     });
     this.imagePreview = data?.measure?.imageUrl;
     this.tags = Array.isArray(data?.measure?.tags) ? [...data.measure.tags] : [];
+    this.initialSnapshot = this.buildSnapshot();
+    this.dialogRef.disableClose = true;
+  }
+
+  ngOnInit(): void {
+    this.dialogSubs.add(
+      this.dialogRef.backdropClick().subscribe(() => this.requestClose()),
+    );
+    this.dialogSubs.add(
+      this.dialogRef.keydownEvents().subscribe((event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          if (this.showDiscardConfirm) {
+            this.cancelDiscard();
+          } else {
+            this.requestClose();
+          }
+        }
+      }),
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.dialogSubs.unsubscribe();
+  }
+
+  private buildSnapshot(): string {
+    return JSON.stringify({
+      name: (this.measureForm.get('name')?.value || '').trim(),
+      description: (this.measureForm.get('description')?.value || '').trim(),
+      imageUrl: this.measureForm.get('imageUrl')?.value || '',
+      tags: this.tags,
+    });
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.buildSnapshot() !== this.initialSnapshot;
+  }
+
+  hasContent(): boolean {
+    const desc = (this.measureForm.get('description')?.value || '').trim();
+    return Boolean(desc || this.imagePreview);
+  }
+
+  isMeasureValid(): boolean {
+    return Boolean(this.measureForm.valid && this.hasContent());
+  }
+
+  requestClose(): void {
+    if (this.hasUnsavedChanges()) {
+      this.showDiscardConfirm = true;
+      this.cdr.markForCheck();
+      return;
+    }
+    this.dialogRef.close();
+  }
+
+  cancelDiscard(): void {
+    this.showDiscardConfirm = false;
+    this.cdr.markForCheck();
+  }
+
+  confirmDiscard(): void {
+    this.dialogRef.close();
   }
 
   triggerFileSelect() {
@@ -98,6 +176,7 @@ export class CreateMeasureDialog {
     }
   }
 
+  @HostListener('window:paste', ['$event'])
   onPaste(event: ClipboardEvent) {
     const items = event.clipboardData?.items;
     if (!items) return;
@@ -196,6 +275,7 @@ export class CreateMeasureDialog {
   }
 
   submit() {
+    if (!this.isMeasureValid()) return;
     this.dialogRef.close({
       name: this.measureForm.get('name')?.value,
       description: this.measureForm.get('description')?.value,

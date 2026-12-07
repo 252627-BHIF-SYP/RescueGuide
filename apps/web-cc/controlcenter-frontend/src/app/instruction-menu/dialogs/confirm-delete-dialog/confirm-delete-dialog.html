@@ -7,6 +7,15 @@
       <h2 mat-dialog-title class="dialog-title">{{ title }}</h2>
       <p class="subtitle">Diese Aktion kann nicht rückgängig gemacht werden.</p>
     </div>
+    <button
+      type="button"
+      class="rg-dialog-close-btn"
+      [mat-dialog-close]="false"
+      aria-label="Löschen abbrechen"
+      title="Schließen (Esc)"
+    >
+      <mat-icon aria-hidden="true">close</mat-icon>
+    </button>
   </div>
 
   <mat-dialog-content class="confirm-body">
@@ -42,10 +51,15 @@
           </p>
           @if (data.planNames && data.planNames.length > 0) {
             <ul class="plan-list">
-              @for (pName of data.planNames; track pName) {
+              @for (pName of visiblePlanNames; track pName) {
                 <li>{{ pName }}</li>
               }
             </ul>
+            @if (hiddenPlansCount > 0) {
+              <button type="button" class="btn-toggle-plans" (click)="toggleAllPlans()">
+                {{ showAllPlans ? 'Weniger anzeigen' : '+' + hiddenPlansCount + ' weitere Pläne anzeigen' }}
+              </button>
+            }
           }
         </div>
       </div>

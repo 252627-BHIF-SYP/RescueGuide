@@ -44,6 +44,41 @@ $pending-text: oklch(0.4455 0.0374 257.28);
   width: 100%;
   max-width: var(--rg-protocol-form-max-width, 860px);
   margin: 0 auto;
+
+  &.is-modal-layout {
+    max-width: 1260px;
+
+    .custom-textarea {
+      max-width: 72ch;
+    }
+
+    @media (min-width: 1060px) {
+      display: grid;
+      grid-template-columns: minmax(0, 1.32fr) minmax(340px, 0.92fr);
+      gap: 18px;
+      align-items: start;
+    }
+  }
+}
+
+.modal-side-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.modal-details-card {
+  .details-disclosure {
+    padding-top: 12px;
+    padding-bottom: 14px;
+  }
+
+  .input-row-2 {
+    @media (min-width: 1060px) and (max-width: 1240px) {
+      grid-template-columns: 1fr;
+    }
+  }
 }
 
 // ── Single Calm Triage Sheet ───────────────────────────────────────────

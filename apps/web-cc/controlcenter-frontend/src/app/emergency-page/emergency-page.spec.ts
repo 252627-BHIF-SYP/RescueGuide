@@ -112,4 +112,48 @@ describe('EmergencyPage', () => {
     expect(header?.classList.contains('video-landscape')).toBeFalse();
     expect(header?.classList.contains('video-popped-out')).toBeFalse();
   });
+
+  it('should not hijack Tab key for tab switching and should switch tabs with Alt+1 / Alt+2 (F4)', () => {
+    expect(component.activeTab).toBe('checklist');
+
+    const tabEv = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+    component.handleKeyboardEvent(tabEv);
+    expect(tabEv.defaultPrevented).toBeFalse();
+    expect(component.activeTab).toBe('checklist');
+
+    const alt2Ev = new KeyboardEvent('keydown', { key: '2', altKey: true, cancelable: true });
+    component.handleKeyboardEvent(alt2Ev);
+    expect(alt2Ev.defaultPrevented).toBeTrue();
+    expect(component.activeTab).toBe('plans');
+
+    const alt1Ev = new KeyboardEvent('keydown', { key: '1', altKey: true, cancelable: true });
+    component.handleKeyboardEvent(alt1Ev);
+    expect(alt1Ev.defaultPrevented).toBeTrue();
+    expect(component.activeTab).toBe('checklist');
+  });
+
+  it('should keep post-emergency review open on backdrop click and ask confirmation on close button (F2)', () => {
+    component.isPostEmergencyReview.set(true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const backdrop = compiled.querySelector('.modal-backdrop') as HTMLElement;
+    expect(backdrop).toBeTruthy();
+    backdrop.click();
+    fixture.detectChanges();
+    expect(component.isPostEmergencyReview()).toBeTrue();
+    expect(component.showReviewExitConfirm()).toBeFalse();
+
+    const closeBtn = compiled.querySelector('.protocol-modal .btn-close-modal') as HTMLButtonElement;
+    closeBtn.click();
+    fixture.detectChanges();
+    expect(component.isPostEmergencyReview()).toBeTrue();
+    expect(component.showReviewExitConfirm()).toBeTrue();
+  });
+
+  it('should sync map fullscreen state with document fullscreenchange event (F26)', () => {
+    expect(component.isMapFullscreen()).toBeFalse();
+    component.onFullscreenChange();
+    expect(component.isMapFullscreen()).toBe(Boolean(document.fullscreenElement));
+  });
 });
