@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, HostListener, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, ElementRef, HostListener, inject, OnDestroy, OnInit, signal, ViewChild } from '@angular/core';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -80,15 +80,20 @@ export class Dashboard implements OnInit, OnDestroy {
 
   // Protokoll-Bearbeitung & Dialog (Issue 133 & 97)
   readonly selectedEmergency = signal<DashboardEmergency | null>(null);
+  @ViewChild('discardKeepBtn') discardKeepBtn?: ElementRef<HTMLButtonElement>;
   readonly selectedProtocol = signal<EmergencyProtocol | null>(null);
   readonly loadingProtocol = signal<boolean>(false);
-  readonly protocolError = signal<string>('');
+  readonly protocolLoadError = signal<string>('');
+  readonly protocolActionError = signal<string>('');
+  readonly showDiscardConfirm = signal<boolean>(false);
+  readonly isEditingProtocol = signal<boolean>(false);
   readonly isSavingProtocol = signal<boolean>(false);
   readonly saveSuccess = signal<boolean>(false);
   readonly hasUnsavedChanges = signal<boolean>(false);
   readonly isClosingProtocolModal = signal<boolean>(false);
   readonly protocolOriginStyle = signal<Record<string, string>>({});
   private initialProtocolSnapshot = '';
+  private discardIntent: 'close' | 'cancel-edit' = 'close';
   private lastProtocolTriggerEl: HTMLElement | null = null;
   private closeModalTimer?: ReturnType<typeof setTimeout>;
 
@@ -344,9 +349,13 @@ export class Dashboard implements OnInit, OnDestroy {
 
   @HostListener('window:keydown.escape')
   onEscapeKey(): void {
-    if (this.selectedEmergency()) {
-      this.closeProtocolDialog();
+    if (document.querySelector('.alarm-overlay')) return;
+    if (!this.selectedEmergency()) return;
+    if (this.showDiscardConfirm()) {
+      this.cancelDiscardProtocolChanges();
+      return;
     }
+    this.closeProtocolDialog();
   }
 
   loadEmergencies(silent = false): void {
@@ -391,8 +400,12 @@ export class Dashboard implements OnInit, OnDestroy {
     this.selectedEmergency.set(emergency);
     this.selectedProtocol.set(null);
     this.loadingProtocol.set(true);
-    this.protocolError.set('');
+    this.protocolLoadError.set('');
+    this.protocolActionError.set('');
+    this.showDiscardConfirm.set(false);
+    this.isEditingProtocol.set(false);
     this.saveSuccess.set(false);
+    this.discardIntent = 'close';
 
     this.emergencyService.getProtocolByEmergencyId(emergency.id).subscribe({
       next: (protocol) => {
@@ -403,31 +416,90 @@ export class Dashboard implements OnInit, OnDestroy {
       },
       error: (err) => {
         console.error('Fehler beim Laden des Einsatzprotokolls', err);
-        this.protocolError.set('Das Einsatzprotokoll konnte nicht geladen werden.');
+        this.protocolLoadError.set('Das Einsatzprotokoll konnte nicht geladen werden.');
         this.loadingProtocol.set(false);
       },
     });
   }
 
-  closeProtocolDialog(): void {
+  closeProtocolDialog(force = false): void {
     if (!this.selectedEmergency() || this.isClosingProtocolModal()) return;
+    if (!force && this.hasUnsavedChanges()) {
+      this.discardIntent = 'close';
+      this.showDiscardConfirm.set(true);
+      setTimeout(() => this.discardKeepBtn?.nativeElement?.focus(), 0);
+      return;
+    }
 
-    this.protocolOriginStyle.set(computeOriginVars(this.lastProtocolTriggerEl));
+    const triggerEl = this.lastProtocolTriggerEl;
+    this.showDiscardConfirm.set(false);
+    this.protocolOriginStyle.set(computeOriginVars(triggerEl));
     this.isClosingProtocolModal.set(true);
     this.closeModalTimer = setTimeout(() => {
       this.selectedEmergency.set(null);
       this.selectedProtocol.set(null);
-      this.protocolError.set('');
+      this.protocolLoadError.set('');
+      this.protocolActionError.set('');
       this.saveSuccess.set(false);
       this.hasUnsavedChanges.set(false);
+      this.isEditingProtocol.set(false);
       this.initialProtocolSnapshot = '';
+      this.discardIntent = 'close';
       this.isClosingProtocolModal.set(false);
       this.closeModalTimer = undefined;
+      const focusTarget = triggerEl?.matches('tr')
+        ? (triggerEl.querySelector<HTMLElement>('.incident-link, button') ?? triggerEl)
+        : triggerEl;
+      if (focusTarget?.isConnected) {
+        focusTarget.focus();
+      }
     }, ORIGIN_CLOSE_DURATION_MS);
+  }
+
+  startEditingProtocol(): void {
+    if (!this.selectedProtocol() || this.loadingProtocol()) return;
+    this.protocolActionError.set('');
+    this.saveSuccess.set(false);
+    this.isEditingProtocol.set(true);
+  }
+
+  cancelEditingProtocol(): void {
+    if (this.hasUnsavedChanges()) {
+      this.discardIntent = 'cancel-edit';
+      this.showDiscardConfirm.set(true);
+      setTimeout(() => this.discardKeepBtn?.nativeElement?.focus(), 0);
+      return;
+    }
+    this.showDiscardConfirm.set(false);
+    this.isEditingProtocol.set(false);
+  }
+
+  confirmDiscardProtocolChanges(): void {
+    if (this.discardIntent === 'cancel-edit') {
+      if (this.initialProtocolSnapshot) {
+        this.selectedProtocol.set(JSON.parse(this.initialProtocolSnapshot));
+      }
+      this.hasUnsavedChanges.set(false);
+      this.showDiscardConfirm.set(false);
+      this.isEditingProtocol.set(false);
+      this.discardIntent = 'close';
+      return;
+    }
+    this.closeProtocolDialog(true);
+  }
+
+  cancelDiscardProtocolChanges(): void {
+    this.showDiscardConfirm.set(false);
+  }
+
+  dismissProtocolActionError(): void {
+    this.protocolActionError.set('');
   }
 
   onProtocolChanged(updated: EmergencyProtocol): void {
     this.selectedProtocol.set(updated);
+    this.protocolActionError.set('');
+    this.showDiscardConfirm.set(false);
     this.hasUnsavedChanges.set(JSON.stringify(updated) !== this.initialProtocolSnapshot);
   }
 
@@ -437,16 +509,19 @@ export class Dashboard implements OnInit, OnDestroy {
 
     const protocolId = proto.id;
     if (!protocolId) {
-      this.protocolError.set('Keine Protokoll-ID vorhanden.');
+      this.protocolActionError.set('Keine Protokoll-ID vorhanden.');
       return;
     }
 
+    this.protocolActionError.set('');
     this.isSavingProtocol.set(true);
     this.emergencyService.saveProtocolById(protocolId, proto).subscribe({
       next: () => {
         this.isSavingProtocol.set(false);
         this.initialProtocolSnapshot = JSON.stringify(this.selectedProtocol());
         this.hasUnsavedChanges.set(false);
+        this.showDiscardConfirm.set(false);
+        this.isEditingProtocol.set(false);
         this.saveSuccess.set(true);
         setTimeout(() => this.saveSuccess.set(false), 3000);
         // Dashboard im Hintergrund aktualisieren, falls Art oder Adresse angepasst wurden
@@ -455,7 +530,9 @@ export class Dashboard implements OnInit, OnDestroy {
       error: (err) => {
         console.error('Fehler beim Speichern des Protokolls', err);
         this.isSavingProtocol.set(false);
-        this.protocolError.set('Fehler beim Speichern der Änderungen.');
+        this.protocolActionError.set(
+          'Änderungen konnten nicht gespeichert werden. Ihre Eingaben bleiben erhalten – bitte erneut versuchen.',
+        );
       },
     });
   }
@@ -467,6 +544,7 @@ export class Dashboard implements OnInit, OnDestroy {
 
     const fromModal = !event && this.selectedEmergency()?.id === emergency.id;
     if (fromModal) {
+      this.protocolActionError.set('');
       this.isArchivingProtocol.set(true);
     } else {
       this.archivingRowId.set(emergency.id);
@@ -488,7 +566,7 @@ export class Dashboard implements OnInit, OnDestroy {
         if (fromModal) {
           this.isArchivingProtocol.set(false);
           this.hasUnsavedChanges.set(false);
-          this.closeProtocolDialog();
+          this.closeProtocolDialog(true);
         } else {
           this.archivingRowId.set(null);
           const updatedEmergency = { ...emergency, isArchived: true, archivedAt };
@@ -510,7 +588,7 @@ export class Dashboard implements OnInit, OnDestroy {
         this.isArchivingProtocol.set(false);
         this.archivingRowId.set(null);
         if (fromModal) {
-          this.protocolError.set('Der Notfall konnte nicht archiviert werden.');
+          this.protocolActionError.set('Der Notfall konnte nicht archiviert werden.');
         } else {
           this.showNotice(
             { kind: 'error', message: 'Der Notfall konnte nicht archiviert werden.' },
@@ -527,6 +605,7 @@ export class Dashboard implements OnInit, OnDestroy {
 
     const fromModal = !event && this.selectedEmergency()?.id === emergency.id;
     if (fromModal) {
+      this.protocolActionError.set('');
       this.isArchivingProtocol.set(true);
     } else {
       this.archivingRowId.set(emergency.id);
@@ -556,7 +635,7 @@ export class Dashboard implements OnInit, OnDestroy {
         this.isArchivingProtocol.set(false);
         this.archivingRowId.set(null);
         if (fromModal) {
-          this.protocolError.set('Der Notfall konnte nicht wiederhergestellt werden.');
+          this.protocolActionError.set('Der Notfall konnte nicht wiederhergestellt werden.');
         } else {
           this.showNotice(
             { kind: 'error', message: 'Der Notfall konnte nicht wiederhergestellt werden.' },
@@ -570,6 +649,12 @@ export class Dashboard implements OnInit, OnDestroy {
   toggleArchiveSelectedEmergency(): void {
     const emergency = this.selectedEmergency();
     if (!emergency) return;
+    if (!emergency.isArchived && this.hasUnsavedChanges()) {
+      this.protocolActionError.set(
+        'Bitte speichern Sie Ihre Änderungen, bevor Sie den Notfall archivieren.',
+      );
+      return;
+    }
     if (emergency.isArchived) {
       this.unarchiveEmergency(emergency);
     } else {

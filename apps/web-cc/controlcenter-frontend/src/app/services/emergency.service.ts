@@ -2,7 +2,7 @@ import { Injectable, signal, computed, inject, OnDestroy } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from './auth.service';
 import { environment } from '../../environments/environment';
-import { Subject, firstValueFrom } from 'rxjs';
+import { Observable, Subject, firstValueFrom, of } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
 
 export interface Notruf {
@@ -137,18 +137,22 @@ export class EmergencyService implements OnDestroy {
     this.saveSubject.next();
   }
 
-  executeSaveProtocol() {
+  saveActiveProtocol(): Observable<unknown> {
     const protocolId = this.activeProtocolId();
     if (!protocolId) {
       console.error('Cannot save protocol: No active protocol ID');
-      return;
+      return of(null);
     }
 
     const payload = {
       ...this.protocol(),
     };
 
-    this.http.put(`${environment.apiUrl}/EmergencyProtocol/${protocolId}`, payload).subscribe({
+    return this.http.put(`${environment.apiUrl}/EmergencyProtocol/${protocolId}`, payload);
+  }
+
+  executeSaveProtocol() {
+    this.saveActiveProtocol().subscribe({
       next: () => console.log('Protocol saved successfully'),
       error: (err) => console.error('Error saving protocol', err),
     });

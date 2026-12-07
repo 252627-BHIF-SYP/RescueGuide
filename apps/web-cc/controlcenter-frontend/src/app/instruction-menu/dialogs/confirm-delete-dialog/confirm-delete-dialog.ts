@@ -21,7 +21,24 @@ export interface ConfirmDeleteData {
   styleUrl: './confirm-delete-dialog.scss'
 })
 export class ConfirmDeleteDialog {
+  showAllPlans = false;
+  readonly maxCollapsedPlans = 6;
+
   constructor(@Inject(MAT_DIALOG_DATA) public data: ConfirmDeleteData) {}
+
+  get visiblePlanNames(): string[] {
+    const names = this.data.planNames ?? [];
+    return this.showAllPlans ? names : names.slice(0, this.maxCollapsedPlans);
+  }
+
+  get hiddenPlansCount(): number {
+    const total = this.data.planNames?.length ?? 0;
+    return Math.max(0, total - this.maxCollapsedPlans);
+  }
+
+  toggleAllPlans(): void {
+    this.showAllPlans = !this.showAllPlans;
+  }
 
   get title(): string {
     switch (this.data.type) {

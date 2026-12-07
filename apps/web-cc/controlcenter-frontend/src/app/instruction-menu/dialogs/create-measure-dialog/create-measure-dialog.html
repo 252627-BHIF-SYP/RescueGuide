@@ -1,174 +1,234 @@
 <h2 mat-dialog-title class="dialog-title">
   <mat-icon class="title-icon">{{ data?.measure ? 'edit_note' : 'healing' }}</mat-icon>
-  <span>{{ data?.measure ? 'Sofortmaßnahme bearbeiten' : 'Neue Sofortmaßnahme erstellen' }}</span>
+  <div class="rg-dialog-title-stack">
+    <span>{{ data?.measure ? 'Sofortmaßnahme bearbeiten' : 'Neue Sofortmaßnahme erstellen' }}</span>
+    @if (data?.measure) {
+      <p class="dialog-subtitle">Ersteller: {{ data.measure.author || 'System' }} &bull; Erstellt am: {{ data.measure.createdAt | date:'short' }}</p>
+    } @else if (data?.planContextName) {
+      <p class="dialog-subtitle">Kontext: {{ data.planContextName }} &mdash; wird automatisch zugeordnet</p>
+    } @else {
+      <p class="dialog-subtitle">Schritt-für-Schritt-Anweisung oder Illustration für Ersthelfer hinterlegen</p>
+    }
+  </div>
+  <button type="button" class="rg-dialog-close-btn" (click)="requestClose()" [disabled]="isSaving"
+    aria-label="Dialog schließen" title="Schließen (Esc)">
+    <mat-icon aria-hidden="true">close</mat-icon>
+  </button>
 </h2>
 
 <mat-dialog-content class="custom-dialog-content">
+  @if (saveError) {
+  <div class="rg-modal-inline-error" role="alert">
+    <mat-icon aria-hidden="true">error_outline</mat-icon>
+    <span class="error-text">{{ saveError }}</span>
+    <button type="button" class="btn-dismiss-inline-error" (click)="dismissSaveError()"
+      aria-label="Fehlermeldung schließen">
+      <mat-icon aria-hidden="true">close</mat-icon>
+    </button>
+  </div>
+  }
   <form [formGroup]="measureForm" class="dialog-form-grid">
 
-    <!-- LINKE SPALTE: Stammdaten & Tags (analog zum Einsatzplan) -->
-    <div class="form-column main-info">
-      @if (data?.measure) {
-        <div class="meta-info-box">
-          <mat-form-field appearance="outline" class="full-width read-only-field">
-            <mat-label>Ersteller (Author)</mat-label>
-            <mat-icon matPrefix>person</mat-icon>
-            <input matInput [value]="data.measure.author || 'System'" readonly>
-          </mat-form-field>
-
-          <mat-form-field appearance="outline" class="full-width read-only-field">
-            <mat-label>Erstellt am</mat-label>
-            <mat-icon matPrefix>calendar_today</mat-icon>
-            <input matInput [value]="data.measure.createdAt | date:'short'" readonly>
-          </mat-form-field>
+    <!-- LINKE SPALTE: Stammdaten & Such-Tags -->
+    <section class="rg-editor-panel">
+      <header class="rg-panel-header">
+        <div class="rg-panel-title-group">
+          <h3>1. Stammdaten &amp; Such-Tags</h3>
         </div>
-      }
+      </header>
 
-      <mat-form-field appearance="outline" class="full-width">
-        <mat-label>Name der Sofortmaßnahme</mat-label>
-        <input matInput formControlName="name" placeholder="z.B. Herzdruckmassage Erwachsene" required autocomplete="off">
-        @if (measureForm.get('name')?.hasError('required') && measureForm.get('name')?.touched) {
-          <mat-error>Ein Name ist zwingend erforderlich</mat-error>
-        }
-      </mat-form-field>
-
-      <!-- ── TAGS FÜR DIE MASSNAHME (zur Suchindizierung) ── -->
-      <div class="tags-manager-section">
-        <div class="tags-header-label">
-          <mat-icon>sell</mat-icon>
-          <span>Such-Schlagwörter / Tags</span>
-        </div>
-
-        <div class="tag-input-row">
+      <div class="rg-panel-body">
+        <div class="rg-field-group">
+          <label class="rg-field-label" for="measureNameInput">
+            <span>Name der Sofortmaßnahme <span class="required-mark">*</span></span>
+          </label>
           <input
+            id="measureNameInput"
             type="text"
-            class="custom-tag-field"
-            [(ngModel)]="customTagInput"
-            [ngModelOptions]="{standalone: true}"
-            [matAutocomplete]="autoMeasureTag"
-            placeholder="Such-Tag eingeben (Enter)..."
-            (keydown)="onTagKeydown($event)"
-            (input)="onTagInput()"
-            aria-label="Such-Tag eingeben"
+            class="rg-text-input"
+            [class.is-invalid]="measureForm.get('name')?.hasError('required') && measureForm.get('name')?.touched"
+            formControlName="name"
+            placeholder="z.B. Herzdruckmassage Erwachsene"
+            required
             autocomplete="off"
           />
-          <mat-autocomplete #autoMeasureTag="matAutocomplete" (optionSelected)="onTagSelected($event)" class="compact-tag-autocomplete">
-            @for (sug of filteredTagSuggestions; track sug) {
-              <mat-option [value]="sug">
-                {{ sug }}
-              </mat-option>
-            }
-          </mat-autocomplete>
-          <button
-            type="button"
-            mat-stroked-button
-            class="btn-add-tag"
-            (click)="addTag(customTagInput)"
-            [disabled]="!customTagInput.trim()"
-          >
-            <mat-icon>add</mat-icon>
-            <span>Hinzufügen</span>
-          </button>
-        </div>
-        @if (tagError) {
-          <div class="tag-error-message">{{ tagError }}</div>
-        }
-
-        <!-- Bereits ausgewählte Tags unten -->
-        <div class="active-tags-row">
-          @for (tag of tags; track tag) {
-            <span class="tag-chip active-chip">
-              <span class="tag-text">{{ tag }}</span>
-              <button type="button" class="btn-remove-tag" (click)="removeTag(tag)" aria-label="Tag entfernen" title="Tag entfernen">
-                <mat-icon>close</mat-icon>
-              </button>
-            </span>
-          }
-        </div>
-      </div>
-    </div>
-
-    <!-- RECHTE SPALTE: Anweisungen & Bildmaterial -->
-    <div class="form-column details-column">
-      <div class="section-header">
-        <div class="header-title-box">
-          <h3>Anweisungen & Bildmaterial</h3>
-        </div>
-      </div>
-
-      <mat-form-field appearance="outline" class="full-width instructions-field">
-        <mat-label>Anweisungen für den Ersthelfer</mat-label>
-        <textarea
-          matInput
-          formControlName="description"
-          rows="4"
-          placeholder="Detaillierte Schritt-für-Schritt-Anleitung, die der Leitstellendisponent dem Anrufer durchgibt..."
-        ></textarea>
-      </mat-form-field>
-
-      <!-- Drag & Drop fähige Media Box -->
-      <div
-        class="media-box"
-        [class.drag-over]="isDraggingOver"
-        (dragover)="onDragOver($event)"
-        (dragleave)="onDragLeave($event)"
-        (drop)="onFileDrop($event)"
-      >
-        <div class="media-header">
-          <span class="media-title">Anschauliche Grafik / Illustration</span>
-          @if (imagePreview) {
-            <button type="button" class="btn-remove-media" (click)="removeImage()" title="Bild entfernen">
-              <mat-icon>delete_outline</mat-icon>
-              <span>Entfernen</span>
-            </button>
+          @if (measureForm.get('name')?.hasError('required') && measureForm.get('name')?.touched) {
+            <p class="rg-field-error">Ein Name ist zwingend erforderlich</p>
           }
         </div>
 
-        @if (fileError) {
-          <div class="file-error-banner">
-            <mat-icon>warning</mat-icon>
-            <span>{{ fileError }}</span>
+        <!-- ── TAGS FÜR DIE MASSNAHME (zur Suchindizierung) ── -->
+        <div class="tags-manager-section">
+          <div class="tags-header-label">
+            <mat-icon aria-hidden="true">sell</mat-icon>
+            <span>Such-Schlagwörter / Tags</span>
+            <span class="tag-count-inline">{{ tags.length }} gewählt</span>
           </div>
-        }
 
-        <div class="media-body">
-          @if (imagePreview) {
-            <div class="preview-container">
-              <img class="preview-image" [src]="imagePreview" alt="Vorschau der Maßnahme">
-            </div>
-            <div class="upload-action-row">
-              <button mat-stroked-button type="button" class="upload-btn" (click)="triggerFileSelect()">
-                <mat-icon>photo_camera</mat-icon>
-                <span>Anderes Bild wählen</span>
-              </button>
-              <span class="file-status-text">
-                <mat-icon>check_circle</mat-icon>
-                <span>Grafik verknüpft</span>
-              </span>
+          <div class="tag-input-row">
+            <input
+              type="text"
+              class="custom-tag-field"
+              [(ngModel)]="customTagInput"
+              [ngModelOptions]="{standalone: true}"
+              [matAutocomplete]="autoMeasureTag"
+              placeholder="Such-Tag eingeben (Enter)..."
+              (keydown)="onTagKeydown($event)"
+              (input)="onTagInput()"
+              aria-label="Such-Tag eingeben"
+              autocomplete="off"
+            />
+            <mat-autocomplete #autoMeasureTag="matAutocomplete" (optionSelected)="onTagSelected($event)" class="compact-tag-autocomplete">
+              @for (sug of filteredTagSuggestions; track sug) {
+                <mat-option [value]="sug">
+                  {{ sug }}
+                </mat-option>
+              }
+            </mat-autocomplete>
+            <button
+              type="button"
+              mat-stroked-button
+              class="btn-add-tag"
+              (click)="addTag(customTagInput)"
+              [disabled]="!customTagInput.trim()"
+            >
+              <mat-icon>add</mat-icon>
+              <span>Hinzufügen</span>
+            </button>
+          </div>
+          @if (tagError) {
+            <div class="tag-error-message">{{ tagError }}</div>
+          } @else {
+            <div class="tag-rule-hint">Nur Buchstaben, max. 50 Zeichen (z. B. Reanimation, Blutung)</div>
+          }
+
+          @if (tags.length > 0) {
+            <div class="active-tags-row">
+              @for (tag of tags; track tag) {
+                <span class="tag-chip active-chip">
+                  <span class="tag-text">{{ tag }}</span>
+                  <button type="button" class="btn-remove-tag" (click)="removeTag(tag)" aria-label="Tag entfernen" title="Tag entfernen">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </span>
+              }
             </div>
           } @else {
-            <div class="empty-dropzone" (click)="triggerFileSelect()">
-              <mat-icon class="drop-icon">cloud_upload</mat-icon>
-              <span class="drop-primary-text">Grafik hierher ziehen oder einfügen</span>
-              <span class="drop-secondary-text">Klicken zum Durchsuchen oder Strg+V • PNG, JPG, SVG bis 5 MB</span>
+            <p class="no-tags-hint">Noch keine Such-Tags vergeben – über Tags finden Sie Maßnahmen schneller.</p>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- RECHTE SPALTE: Anweisung & Grafik -->
+    <section class="rg-editor-panel">
+      <header class="rg-panel-header">
+        <div class="rg-panel-title-group">
+          <h3>2. Anweisung &amp; Grafik</h3>
+        </div>
+      </header>
+
+      <div class="rg-panel-body">
+        <div class="rg-field-group">
+          <label class="rg-field-label" for="measureDescInput">
+            <span>Anweisungen für den Ersthelfer</span>
+            <span class="rg-field-meta">Pflichtfeld falls ohne Grafik</span>
+          </label>
+          <textarea
+            id="measureDescInput"
+            class="rg-textarea"
+            formControlName="description"
+            rows="6"
+            placeholder="Detaillierte Schritt-für-Schritt-Anleitung, die der Leitstellendisponent dem Anrufer durchgibt..."
+          ></textarea>
+        </div>
+
+        <!-- Drag & Drop fähige Media Zone -->
+        <div
+          class="media-box"
+          [class.drag-over]="isDraggingOver"
+          (dragover)="onDragOver($event)"
+          (dragleave)="onDragLeave($event)"
+          (drop)="onFileDrop($event)"
+        >
+          <div class="media-header">
+            <span class="media-title">Anschauliche Grafik / Illustration</span>
+            @if (imagePreview) {
+              <span class="media-inline-caption">Strg+V oder Drag &amp; Drop</span>
+            }
+          </div>
+
+          @if (fileError) {
+            <div class="file-error-banner">
+              <mat-icon>warning</mat-icon>
+              <span>{{ fileError }}</span>
             </div>
           }
 
-          <input type="file" #fileInput accept="image/*,.svg,.webp" style="display:none" (change)="onImageSelected($event)">
+          <div class="media-body">
+            @if (imagePreview) {
+              <div class="preview-container">
+                <img class="preview-image" [src]="imagePreview" alt="Vorschau der Maßnahme">
+              </div>
+              <div class="upload-action-row">
+                <button mat-stroked-button type="button" class="upload-btn" (click)="triggerFileSelect()">
+                  <mat-icon>photo_camera</mat-icon>
+                  <span>Bild ersetzen</span>
+                </button>
+                <button type="button" class="btn-remove-media" (click)="removeImage()" title="Bild entfernen">
+                  <mat-icon>delete_outline</mat-icon>
+                  <span>Entfernen</span>
+                </button>
+              </div>
+            } @else {
+              <button type="button" class="empty-dropzone" (click)="triggerFileSelect()">
+                <mat-icon class="drop-icon" aria-hidden="true">cloud_upload</mat-icon>
+                <span class="drop-primary-text">Grafik hierher ziehen oder einfügen</span>
+                <span class="drop-secondary-text">Klicken zum Durchsuchen oder Strg+V &bull; PNG, JPG, SVG bis 5 MB</span>
+              </button>
+            }
+
+            <input type="file" #fileInput accept="image/*,.svg,.webp" style="display:none" (change)="onImageSelected($event)">
+          </div>
         </div>
       </div>
-    </div>
+    </section>
 
   </form>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end" class="dialog-actions-row">
-  <button mat-button mat-dialog-close class="cancel-btn">Abbrechen</button>
-  <button mat-flat-button
-          class="submit-btn"
-          (click)="submit()"
-          [disabled]="!measureForm.valid">
-    <mat-icon>{{ data?.measure ? 'save' : 'check' }}</mat-icon>
-    <span>{{ data?.measure ? 'Speichern' : 'Maßnahme erstellen' }}</span>
+  @if (showDiscardConfirm) {
+  <div class="rg-discard-banner" role="alert">
+    <span class="rg-discard-text">
+      <mat-icon aria-hidden="true">warning_amber</mat-icon>
+      <span>Ungespeicherte Änderungen verwerfen?</span>
+    </span>
+    <div class="rg-discard-actions">
+      <button #discardKeepBtn type="button" class="rg-discard-keep" (click)="cancelDiscard()">
+        Weiter bearbeiten
+      </button>
+      <button type="button" class="rg-discard-confirm" (click)="confirmDiscard()">
+        Änderungen verwerfen
+      </button>
+    </div>
+  </div>
+  } @else {
+    <div class="rg-footer-requirements" aria-live="polite">
+      <span class="req-item" [class.is-met]="measureForm.get('name')?.valid">
+        <mat-icon aria-hidden="true">{{ measureForm.get('name')?.valid ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+        <span>Name</span>
+      </span>
+      <span class="req-item" [class.is-met]="hasContent()">
+        <mat-icon aria-hidden="true">{{ hasContent() ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+        <span>Anweisung oder Grafik</span>
+      </span>
+    </div>
+  <button mat-button type="button" class="cancel-btn" (click)="requestClose()" [disabled]="isSaving">Abbrechen</button>
+  <button mat-flat-button type="button" class="submit-btn" (click)="submit()"
+    [disabled]="!isMeasureValid() || isSaving">
+    <mat-icon>{{ isSaving ? 'hourglass_top' : (data?.measure ? 'save' : 'check') }}</mat-icon>
+    <span>{{ isSaving ? 'Speichert…' : (data?.measure ? 'Speichern' : 'Maßnahme erstellen') }}</span>
   </button>
+  }
 </mat-dialog-actions>

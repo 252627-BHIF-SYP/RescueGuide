@@ -1,148 +1,260 @@
 <h2 mat-dialog-title class="dialog-title">
   <mat-icon class="title-icon">{{ data?.plan ? 'edit_note' : 'playlist_add' }}</mat-icon>
-  <span>{{ data?.plan ? 'Einsatzplan bearbeiten' : 'Neuen Einsatzplan erstellen' }}</span>
+  <div class="rg-dialog-title-stack">
+    <span>{{ data?.plan ? 'Einsatzplan bearbeiten' : 'Neuen Einsatzplan erstellen' }}</span>
+    @if (data?.plan) {
+      <p class="dialog-subtitle">Ersteller: {{ data.plan.author || 'System' }} &bull; Erstellt am: {{ data.plan.createdAt | date:'short' }}</p>
+    } @else {
+      <p class="dialog-subtitle">Name festlegen, Sofortmaßnahmen wählen und Ablaufreihenfolge ordnen</p>
+    }
+  </div>
+  <button type="button" class="rg-dialog-close-btn" (click)="requestClose()" [disabled]="isSaving"
+    aria-label="Dialog schließen" title="Schließen (Esc)">
+    <mat-icon aria-hidden="true">close</mat-icon>
+  </button>
 </h2>
 
 <mat-dialog-content class="custom-dialog-content">
+  @if (saveError) {
+  <div class="rg-modal-inline-error" role="alert">
+    <mat-icon aria-hidden="true">error_outline</mat-icon>
+    <span class="error-text">{{ saveError }}</span>
+    <button type="button" class="btn-dismiss-inline-error" (click)="dismissSaveError()"
+      aria-label="Fehlermeldung schließen">
+      <mat-icon aria-hidden="true">close</mat-icon>
+    </button>
+  </div>
+  }
   <form [formGroup]="planForm" class="dialog-form-grid">
 
-    <!-- LINKE SPALTE: Plan-Stammdaten & Tags -->
-    <div class="form-column main-info">
-      @if (data?.plan) {
-        <div class="meta-info-box">
-          <mat-form-field appearance="outline" class="full-width read-only-field">
-            <mat-label>Ersteller (Author)</mat-label>
-            <mat-icon matPrefix>person</mat-icon>
-            <input matInput [value]="data.plan.author || 'System'" readonly>
-          </mat-form-field>
-
-          <mat-form-field appearance="outline" class="full-width read-only-field">
-            <mat-label>Erstellt am</mat-label>
-            <mat-icon matPrefix>calendar_today</mat-icon>
-            <input matInput [value]="data.plan.createdAt | date:'short'" readonly>
-          </mat-form-field>
+    <!-- SPALTE 1: Plan & Tags -->
+    <section class="rg-editor-panel">
+      <header class="rg-panel-header">
+        <div class="rg-panel-title-group">
+          <h3>1. Plan &amp; Tags</h3>
         </div>
-      }
+      </header>
 
-      <mat-form-field appearance="outline" class="full-width">
-        <mat-label>Name des Ablaufplans</mat-label>
-        <mat-icon matPrefix>assignment</mat-icon>
-        <input matInput formControlName="name" placeholder="z.B. Reanimation Erwachsene" required autocomplete="off">
-        @if (planForm.get('name')?.hasError('required') && planForm.get('name')?.touched) {
-          <mat-error>Ein Plan-Name ist zwingend erforderlich</mat-error>
-        }
-      </mat-form-field>
+      <div class="rg-panel-body">
+        <div class="rg-field-group">
+          <label class="rg-field-label" for="planNameInput">
+            <span>Name des Ablaufplans <span class="required-mark">*</span></span>
+          </label>
+          <input
+            id="planNameInput"
+            type="text"
+            class="rg-text-input"
+            [class.is-invalid]="planForm.get('name')?.hasError('required') && planForm.get('name')?.touched"
+            formControlName="name"
+            placeholder="z.B. Reanimation Erwachsene"
+            required
+            autocomplete="off"
+          />
+          @if (planForm.get('name')?.hasError('required') && planForm.get('name')?.touched) {
+            <p class="rg-field-error">Ein Plan-Name ist zwingend erforderlich</p>
+          }
+        </div>
 
-      <!-- ── TAGS FÜR DEN EINSATZPLAN (zur Suchindizierung) ── -->
-      <div class="tags-manager-section">
-        <div class="tags-header-label">
-          <div class="tags-header-left">
-            <mat-icon>sell</mat-icon>
+        <!-- ── TAGS FÜR DEN EINSATZPLAN (zur Suchindizierung) ── -->
+        <div class="tags-manager-section">
+          <div class="tags-header-label">
+            <mat-icon aria-hidden="true">sell</mat-icon>
             <span>Such-Schlagwörter / Tags</span>
+            <span class="tag-count-inline">{{ tags.length }} gewählt</span>
           </div>
+
+          <div class="tag-input-row">
+            <input
+              type="text"
+              class="custom-tag-field"
+              [(ngModel)]="customTagInput"
+              [ngModelOptions]="{standalone: true}"
+              [matAutocomplete]="autoPlanTag"
+              placeholder="Such-Tag eingeben (Enter)..."
+              (keydown)="onTagKeydown($event)"
+              (input)="onTagInput()"
+              aria-label="Plan-Tag eingeben"
+              autocomplete="off"
+            />
+            <mat-autocomplete #autoPlanTag="matAutocomplete" (optionSelected)="onTagSelected($event)" class="compact-tag-autocomplete">
+              @for (sug of filteredTagSuggestions; track sug) {
+                <mat-option [value]="sug">
+                  {{ sug }}
+                </mat-option>
+              }
+            </mat-autocomplete>
+            <button
+              type="button"
+              mat-stroked-button
+              class="btn-add-tag"
+              (click)="addTag(customTagInput)"
+              [disabled]="!customTagInput.trim()"
+            >
+              <mat-icon>add</mat-icon>
+              <span>Hinzufügen</span>
+            </button>
+          </div>
+          @if (tagError) {
+            <div class="tag-error-message">{{ tagError }}</div>
+          } @else {
+            <div class="tag-rule-hint">Nur Buchstaben, max. 50 Zeichen (z. B. Reanimation, Blutung)</div>
+          }
+
           @if (canShowMeasureTagsImport) {
-            <div class="measure-tags-pill-group">
+            <div class="tag-import-strip">
               <button
                 type="button"
-                class="btn-measure-tags-pill"
+                class="btn-measure-tags-import"
                 (click)="importTagsFromMeasures()"
                 title="Tags aus gewählten Maßnahmen übernehmen"
               >
-                <mat-icon class="pill-sparkle">auto_awesome</mat-icon>
-                <span>Aus Maßnahmen (+{{ availableMeasureTags.length }})</span>
+                <mat-icon aria-hidden="true">auto_awesome</mat-icon>
+                <span>{{ availableMeasureTags.length }} Tags aus Maßnahmen übernehmen</span>
               </button>
               <button
                 type="button"
-                class="btn-dismiss-pill"
+                class="btn-dismiss-import"
                 (click)="dismissMeasureTagsPrompt($event)"
                 title="Vorschlag verwerfen"
                 aria-label="Vorschlag verwerfen"
               >
-                <mat-icon>close</mat-icon>
+                <mat-icon aria-hidden="true">close</mat-icon>
               </button>
             </div>
           }
-        </div>
 
-        <div class="tag-input-row">
-          <input
-            type="text"
-            class="custom-tag-field"
-            [(ngModel)]="customTagInput"
-            [ngModelOptions]="{standalone: true}"
-            [matAutocomplete]="autoPlanTag"
-            placeholder="Such-Tag eingeben (Enter)..."
-            (keydown)="onTagKeydown($event)"
-            (input)="onTagInput()"
-            aria-label="Plan-Tag eingeben"
-            autocomplete="off"
-          />
-          <mat-autocomplete #autoPlanTag="matAutocomplete" (optionSelected)="onTagSelected($event)" class="compact-tag-autocomplete">
-            @for (sug of filteredTagSuggestions; track sug) {
-              <mat-option [value]="sug">
-                {{ sug }}
-              </mat-option>
-            }
-          </mat-autocomplete>
-          <button
-            type="button"
-            mat-stroked-button
-            class="btn-add-tag"
-            (click)="addTag(customTagInput)"
-            [disabled]="!customTagInput.trim()"
-          >
-            <mat-icon>add</mat-icon>
-            <span>Hinzufügen</span>
-          </button>
-        </div>
-        @if (tagError) {
-          <div class="tag-error-message">{{ tagError }}</div>
-        }
-
-        <!-- Bereits ausgewählte Tags unten -->
-        <div class="active-tags-row">
-          @for (tag of tags; track tag) {
-            <span class="tag-chip active-chip">
-              <span class="tag-text">{{ tag }}</span>
-              <button type="button" class="btn-remove-tag" (click)="removeTag(tag)" aria-label="Tag entfernen" title="Tag entfernen">
-                <mat-icon>close</mat-icon>
-              </button>
-            </span>
+          @if (tags.length > 0) {
+            <div class="active-tags-row">
+              @for (tag of tags; track tag) {
+                <span class="tag-chip active-chip">
+                  <span class="tag-text">{{ tag }}</span>
+                  <button type="button" class="btn-remove-tag" (click)="removeTag(tag)" aria-label="Tag entfernen" title="Tag entfernen">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </span>
+              }
+            </div>
+          } @else {
+            <p class="no-tags-hint">Noch keine Such-Tags vergeben – über Tags finden Sie Pläne schneller.</p>
           }
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- RECHTE SPALTE: Maßnahmen-Auswahl & Drag & Drop Reihenfolge -->
-    <div class="form-column measures-selection">
+    <!-- SPALTE 2: Maßnahmen-Katalog -->
+    <section class="rg-editor-panel">
+      <header class="rg-panel-header">
+        <div class="rg-panel-title-group">
+          <h3>2. Maßnahmen wählen</h3>
+          <span class="rg-step-pill">{{ availableMeasures.length }}</span>
+        </div>
+        <button mat-stroked-button type="button" class="add-inline-measure-btn" (click)="createNewMeasure($event)">
+          <mat-icon>add</mat-icon>
+          <span>Neue Maßnahme</span>
+        </button>
+      </header>
 
-      <!-- 1. OBERE BOX: Ablaufplan für den Ersthelfer -->
-      <div class="ordered-measures-container">
-        <div class="ordered-header">
-          <div class="ordered-header-title">
-            <mat-icon class="sub-icon">format_list_numbered</mat-icon>
-            <h4>Reihenfolge Ersthelfer</h4>
-            <span class="selected-count-badge">{{ orderedSelectedMeasures.length }} Schritte</span>
-          </div>
-          @if (orderedSelectedMeasures.length > 1) {
-            <span class="drag-hint">Ziehen zum Sortieren</span>
+      <div class="rg-panel-body panel-body-compact">
+        @if (inlineMeasureError) {
+        <div class="inline-measure-error" role="alert">
+          <mat-icon aria-hidden="true">error_outline</mat-icon>
+          <span>{{ inlineMeasureError }}</span>
+          <button type="button" class="btn-dismiss-inline-error" (click)="dismissInlineMeasureError()"
+            aria-label="Fehlermeldung schließen">
+            <mat-icon aria-hidden="true">close</mat-icon>
+          </button>
+        </div>
+        }
+
+        <div class="measure-search-field">
+          <mat-icon class="search-icon" aria-hidden="true">search</mat-icon>
+          <input
+            type="text"
+            class="search-inner-input"
+            [(ngModel)]="measureSearch"
+            [ngModelOptions]="{standalone: true}"
+            (ngModelChange)="applyMeasureFilter()"
+            placeholder="Maßnahme nach Name oder Tag filtern..."
+            aria-label="Maßnahme filtern"
+          />
+          @if (measureSearch) {
+          <button type="button" class="clear-search-btn" (click)="clearMeasureSearch()"
+            aria-label="Maßnahmenfilter leeren" title="Suche leeren">
+            <mat-icon aria-hidden="true">close</mat-icon>
+          </button>
           }
         </div>
+
+        <div class="selection-list-container">
+          @if (filteredAvailableMeasures.length > 0) {
+            <ul class="catalog-checklist" role="list" aria-label="Verfügbare Sofortmaßnahmen">
+              @for (measure of filteredAvailableMeasures; track measure.id) {
+                <li class="catalog-option-row" [class.is-selected]="isMeasureSelected(measure)">
+                  <label class="catalog-option-label">
+                    <input
+                      type="checkbox"
+                      class="catalog-checkbox"
+                      [checked]="isMeasureSelected(measure)"
+                      (change)="toggleMeasureSelection(measure)"
+                    />
+                    <span class="measure-title">{{ measure.name }}</span>
+                  </label>
+                  <button
+                    type="button"
+                    class="btn-preview-measure"
+                    (click)="previewMeasure(measure, $event)"
+                    [attr.aria-label]="'Vorschau für ' + measure.name"
+                    title="Maßnahme ansehen"
+                  >
+                    <mat-icon aria-hidden="true">visibility</mat-icon>
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else {
+          <div class="empty-state-nested">
+            <mat-icon aria-hidden="true">healing_off</mat-icon>
+            <span>
+              {{ measureSearch.trim() ? 'Keine Maßnahmen entsprechen dem Suchfilter.' : 'Noch keine Maßnahmen
+              vorhanden.' }}
+            </span>
+            @if (measureSearch.trim()) {
+            <button mat-stroked-button type="button" class="btn-reset-measure-search" (click)="clearMeasureSearch()">
+              Suche leeren
+            </button>
+            }
+          </div>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- SPALTE 3: Ablaufplan-Reihenfolge -->
+    <section class="rg-editor-panel">
+      <header class="rg-panel-header">
+        <div class="rg-panel-title-group">
+          <h3>3. Ablauf ordnen</h3>
+          <span class="rg-step-pill">{{ orderedSelectedMeasures.length }} Schritte</span>
+        </div>
+      </header>
+
+      <div class="rg-panel-body panel-body-compact">
+        @if (orderedSelectedMeasures.length > 1) {
+          <p class="reorder-helper-text">Per Ziehen oder Pfeiltasten in die gewünschte Reihenfolge bringen.</p>
+        }
 
         <div cdkDropList class="drag-drop-list" (cdkDropListDropped)="drop($event)">
           @if (orderedSelectedMeasures.length === 0) {
             <div class="empty-ordered-state">
-              <mat-icon>touch_app</mat-icon>
-              <span>Wählen Sie unten Maßnahmen aus dem Katalog aus.</span>
+              <mat-icon aria-hidden="true">touch_app</mat-icon>
+              <span>Wählen Sie im Katalog mindestens eine Maßnahme aus.</span>
             </div>
           }
 
           @for (measure of orderedSelectedMeasures; track measure.id; let idx = $index) {
             <div class="drag-drop-box" cdkDrag>
-              <!-- Dropmarker: saubere Platzhalter-Lücke -->
               <div class="custom-drop-placeholder" *cdkDragPlaceholder></div>
 
-              <!-- Drag-Preview während des Ziehens -->
               <ng-template cdkDragPreview [matchSize]="true">
                 <div class="custom-drag-preview">
                   <span class="step-num-badge">{{ idx + 1 }}</span>
@@ -153,85 +265,72 @@
                 </div>
               </ng-template>
 
-              <!-- Reguläre Listendarstellung (Gesamte Zeile ziehbar) -->
               <span class="step-num-badge">{{ idx + 1 }}</span>
               <mat-icon class="drag-handle-icon" title="Klicken & Ziehen zum Sortieren">drag_indicator</mat-icon>
               <div class="box-text-content">
                 <span class="measure-title">{{ measure.name }}</span>
               </div>
 
-              <button
-                type="button"
-                class="btn-remove-step"
-                (mousedown)="$event.stopPropagation()"
-                (click)="removeSelectedMeasure(idx, $event)"
-                title="Schritt entfernen"
-              >
-                <mat-icon>close</mat-icon>
+            @if (orderedSelectedMeasures.length > 1) {
+            <div class="step-reorder-btns">
+              <button type="button" class="btn-reorder-step" [disabled]="idx === 0"
+                (mousedown)="$event.stopPropagation()" (click)="moveSelectedMeasure(idx, -1, $event)"
+                [attr.aria-label]="measure.name + ' nach oben verschieben'" title="Nach oben">
+                <mat-icon aria-hidden="true">arrow_upward</mat-icon>
+              </button>
+              <button type="button" class="btn-reorder-step" [disabled]="idx === orderedSelectedMeasures.length - 1"
+                (mousedown)="$event.stopPropagation()" (click)="moveSelectedMeasure(idx, 1, $event)"
+                [attr.aria-label]="measure.name + ' nach unten verschieben'" title="Nach unten">
+                <mat-icon aria-hidden="true">arrow_downward</mat-icon>
               </button>
             </div>
-          }
-        </div>
-      </div>
+            }
 
-      <!-- 2. UNTERE BOX: Maßnahmen-Katalog (mit Suchleiste & Neuer Maßnahme) -->
-      <div class="available-catalog-box">
-        <div class="catalog-header-row">
-          <div class="catalog-header-title">
-            <mat-icon class="sub-icon">healing</mat-icon>
-            <h4>Verfügbare Maßnahmen</h4>
-          </div>
-          <button mat-stroked-button type="button" class="add-inline-measure-btn" (click)="createNewMeasure()">
-            <mat-icon>add</mat-icon>
-            <span>Neue Maßnahme</span>
-          </button>
-        </div>
-
-        <div class="measure-search-field">
-          <mat-icon class="search-icon">search</mat-icon>
-          <input
-            type="text"
-            class="search-inner-input"
-            [(ngModel)]="measureSearch"
-            [ngModelOptions]="{standalone: true}"
-            (ngModelChange)="applyMeasureFilter()"
-            placeholder="Maßnahme nach Name oder Thema filtern..."
-            aria-label="Maßnahme filtern"
-          />
-          @if (measureSearch) {
-            <button type="button" class="clear-search-btn" (click)="clearMeasureSearch()">
-              <mat-icon>close</mat-icon>
+            <button type="button" class="btn-remove-step" (mousedown)="$event.stopPropagation()"
+              (click)="removeSelectedMeasure(idx, $event)" [attr.aria-label]="measure.name + ' aus dem Plan entfernen'"
+              title="Schritt entfernen">
+              <mat-icon aria-hidden="true">close</mat-icon>
             </button>
+          </div>
           }
         </div>
-
-        <div class="selection-list-container">
-          <mat-selection-list formControlName="selectedMeasures" [compareWith]="compareMeasures" color="primary">
-            @for (measure of filteredAvailableMeasures; track measure.id) {
-              <mat-list-option [value]="measure" class="custom-select-option">
-                <mat-icon matListItemIcon class="option-icon">medical_services</mat-icon>
-                <span matListItemTitle class="measure-title">{{ measure.name }}</span>
-              </mat-list-option>
-            }
-            @if (filteredAvailableMeasures.length === 0) {
-              <div class="empty-state-nested">
-                <mat-icon>healing_off</mat-icon>
-                <span>Keine Maßnahmen entsprechen dem Suchfilter</span>
-              </div>
-            }
-          </mat-selection-list>
-        </div>
       </div>
-
-    </div>
+    </section>
 
   </form>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end" class="dialog-actions-row">
-  <button mat-button mat-dialog-close class="cancel-btn">Abbrechen</button>
-  <button mat-flat-button class="submit-btn" (click)="submit()" [disabled]="!isPlanValid()">
-    <mat-icon>{{ data?.plan ? 'save' : 'check' }}</mat-icon>
-    <span>{{ data?.plan ? 'Speichern' : 'Plan erstellen' }}</span>
+  @if (showDiscardConfirm) {
+  <div class="rg-discard-banner" role="alert">
+    <span class="rg-discard-text">
+      <mat-icon aria-hidden="true">warning_amber</mat-icon>
+      <span>Ungespeicherte Änderungen am Einsatzplan verwerfen?</span>
+    </span>
+    <div class="rg-discard-actions">
+      <button #discardKeepBtn type="button" class="rg-discard-keep" (click)="cancelDiscard()">
+        Weiter bearbeiten
+      </button>
+      <button type="button" class="rg-discard-confirm" (click)="confirmDiscard()">
+        Änderungen verwerfen
+      </button>
+    </div>
+  </div>
+  } @else {
+    <div class="rg-footer-requirements" aria-live="polite">
+      <span class="req-item" [class.is-met]="planForm.get('name')?.valid">
+        <mat-icon aria-hidden="true">{{ planForm.get('name')?.valid ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+        <span>Name</span>
+      </span>
+      <span class="req-item" [class.is-met]="orderedSelectedMeasures.length > 0">
+        <mat-icon aria-hidden="true">{{ orderedSelectedMeasures.length > 0 ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+        <span>Min. 1 Maßnahme ({{ orderedSelectedMeasures.length }})</span>
+      </span>
+    </div>
+  <button mat-button type="button" class="cancel-btn" (click)="requestClose()" [disabled]="isSaving">Abbrechen</button>
+  <button mat-flat-button type="button" class="submit-btn" (click)="submit()" [disabled]="!isPlanValid() || isSaving">
+    <mat-icon>{{ isSaving ? 'hourglass_top' : (data?.plan ? 'save' : 'check') }}</mat-icon>
+    <span>{{ isSaving ? 'Speichert…' : (data?.plan ? 'Speichern' : 'Plan erstellen') }}</span>
   </button>
+  }
 </mat-dialog-actions>

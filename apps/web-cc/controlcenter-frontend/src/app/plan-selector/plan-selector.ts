@@ -35,7 +35,7 @@ import {
   RemovedStepEntry,
 } from '../services/instruction-flow.service';
 import { environment } from '../../environments/environment';
-import { openDialogFromTrigger } from '../utils/dialog-origin.util';
+import { openDialogFromTrigger, RG_DIALOG_SIZES } from '../utils/dialog-origin.util';
 
 export type FilterCategory = 'all' | 'plans' | 'measures';
 
@@ -815,7 +815,7 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
       this.dialog,
       PreviewPlanDialog,
       {
-        width: '650px',
+        ...RG_DIALOG_SIZES.lg,
         panelClass: 'preview-plan-dialog',
         data,
       },
@@ -836,7 +836,7 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
       this.dialog,
       PreviewMeasureDialog,
       {
-        width: '550px',
+        ...RG_DIALOG_SIZES.md,
         panelClass: 'preview-measure-dialog',
         data,
       },

@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { MatIcon } from '@angular/material/icon';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { AlarmService, AlarmData } from '../services/alarm.service';
 import { AuthService } from '../services/auth.service';
 import { SignalingService } from '../services/signaling.service';
@@ -25,7 +26,7 @@ const ALARM_EXIT_DURATION_MS = 140;
 @Component({
   selector: 'app-alarm-notification',
   standalone: true,
-  imports: [MatIcon],
+  imports: [MatIcon, CdkTrapFocus],
   templateUrl: './alarm-notification.html',
   styleUrls: ['./alarm-notification.scss'],
 })
@@ -43,10 +44,14 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
 
   activeAlarm = signal<AlarmData | null>(null);
   isClosing = signal<boolean>(false);
+  elapsedSeconds = signal<number>(0);
+  isMuted = signal<boolean>(false);
   private audio = new Audio('assets/sounds/alarm_tone.mp3');
   private alarmSub?: Subscription;
   private closeTimer?: ReturnType<typeof setTimeout>;
   private focusTimer?: ReturnType<typeof setTimeout>;
+  private elapsedTimer?: ReturnType<typeof setInterval>;
+  private previousFocusedEl: HTMLElement | null = null;
 
   ngOnInit() {
     // 1. Abonniere den zentralen Alarm-Stream (inkl. GPS-Updates vom Mobile)
@@ -62,6 +67,10 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
         this.playAlarm();
         this.cdr.detectChanges();
         if (!hadAlarm) {
+          this.isMuted.set(false);
+          this.previousFocusedEl =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          this.startElapsedTimer();
           if (this.focusTimer) clearTimeout(this.focusTimer);
           this.focusTimer = setTimeout(() => {
             this.acceptBtn?.nativeElement?.focus();
@@ -69,6 +78,8 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
           }, 0);
         }
       } else {
+        this.stopElapsedTimer();
+        this.isMuted.set(false);
         if (this.focusTimer) {
           clearTimeout(this.focusTimer);
           this.focusTimer = undefined;
@@ -103,6 +114,27 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
     });
   }
 
+  private startElapsedTimer(): void {
+    this.stopElapsedTimer();
+    this.elapsedSeconds.set(0);
+    this.elapsedTimer = setInterval(() => {
+      this.elapsedSeconds.update((s) => s + 1);
+    }, 1000);
+  }
+
+  private stopElapsedTimer(): void {
+    if (this.elapsedTimer) {
+      clearInterval(this.elapsedTimer);
+      this.elapsedTimer = undefined;
+    }
+  }
+
+  formatElapsed(seconds: number): string {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  }
+
   private playAlarm() {
     this.audio.loop = true;
     this.audio.play().catch((err) => console.log('Audio Playback blocked by browser', err));
@@ -114,7 +146,9 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
 
     if (event.key === 'Escape') {
       event.preventDefault();
-      this.onReject();
+      event.stopImmediatePropagation();
+      this.isMuted.set(true);
+      this.audio.pause();
       return;
     }
 
@@ -128,6 +162,16 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
     }
   }
 
+  toggleMute(): void {
+    const nextMuted = !this.isMuted();
+    this.isMuted.set(nextMuted);
+    if (nextMuted) {
+      this.audio.pause();
+    } else {
+      this.playAlarm();
+    }
+  }
+
   isLocationPending(): boolean {
     return this.activeAlarm()?.location === 'Standort wird ermittelt...';
   }
@@ -136,6 +180,7 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
     const alarm = this.activeAlarm();
     if (!alarm || this.isClosing()) return;
 
+    this.stopElapsedTimer();
     this.audio.pause();
     this.isClosing.set(true);
 
@@ -148,6 +193,7 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
         ? ''
         : alarm.location;
     // Neuer Einsatz -> leerer Maßnahmen-Ablauf
+    this.previousFocusedEl = null;
     this.instructionFlow.reset();
     this.callContext.setActiveCallId(alarm.id);
     this.emergencyService.setActiveCallerLocation(alarm.id, alarm.lat, alarm.lng);
@@ -198,6 +244,7 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
     const alarm = this.activeAlarm();
     if (!alarm || this.isClosing()) return;
 
+    this.stopElapsedTimer();
     this.audio.pause();
     this.isClosing.set(true);
 
@@ -209,14 +256,20 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
     });
 
     this.closeTimer = setTimeout(() => {
+      const restoreTarget = this.previousFocusedEl;
+      this.previousFocusedEl = null;
       this.closeTimer = undefined;
       this.isClosing.set(false);
       this.alarmService.clearAlarm();
       this.cdr.detectChanges();
+      if (restoreTarget?.isConnected) {
+        restoreTarget.focus();
+      }
     }, ALARM_EXIT_DURATION_MS);
   }
 
   ngOnDestroy() {
+    this.stopElapsedTimer();
     if (this.closeTimer) {
       clearTimeout(this.closeTimer);
     }

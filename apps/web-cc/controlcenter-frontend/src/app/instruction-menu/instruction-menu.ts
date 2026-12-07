@@ -5,7 +5,6 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { MatListModule } from '@angular/material/list';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
@@ -20,7 +19,7 @@ import { CreatePlanDialog } from './dialogs/create-plan-dialog/create-plan-dialo
 import { PreviewPlanDialog } from './dialogs/preview-plan-dialog/preview-plan-dialog';
 import { PreviewMeasureDialog } from './dialogs/preview-measure-dialog/preview-measure-dialog';
 import { ConfirmDeleteDialog } from './dialogs/confirm-delete-dialog/confirm-delete-dialog';
-import { openDialogFromTrigger } from '../utils/dialog-origin.util';
+import { openDialogFromTrigger, RG_DIALOG_SIZES } from '../utils/dialog-origin.util';
 
 @Component({
   selector: 'app-instruction-menu',
@@ -30,7 +29,6 @@ import { openDialogFromTrigger } from '../utils/dialog-origin.util';
     FormsModule,
     MatCardModule,
     MatIconModule,
-    MatListModule,
     MatButtonModule,
     MatDialogModule,
     MatSnackBarModule
@@ -131,28 +129,19 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       CreateMeasureDialog,
       {
-        width: '840px',
-        maxWidth: '95vw',
+        ...RG_DIALOG_SIZES.xl,
         data: {},
       },
       event,
     );
 
     dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        this.service.createMeasure(result.name, result.description, result.imageUrl, result.tags).subscribe({
-          next: (newMeasure) => {
-            this.addMeasure(newMeasure);
-            this.snackBar.open(`Sofortmaßnahme „${newMeasure.name}“ erstellt`, 'OK', {
-              duration: 3500
-            });
-            this.cdr.markForCheck();
-          },
-          error: (err) => {
-            console.error('Failed to create measure', err);
-            this.snackBar.open('Fehler beim Erstellen der Maßnahme', 'Schließen', { duration: 4000 });
-          }
+      if (result?.saved && result.measure) {
+        this.addMeasure(result.measure);
+        this.snackBar.open(`Sofortmaßnahme „${result.measure.name}“ erstellt`, 'OK', {
+          duration: 3500
         });
+        this.cdr.markForCheck();
       }
     });
   }
@@ -162,27 +151,18 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       CreateMeasureDialog,
       {
-        width: '840px',
-        maxWidth: '95vw',
+        ...RG_DIALOG_SIZES.xl,
         data: { measure },
       },
       event,
     );
 
     dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        this.service.editMeasure(measure, result.name, result.description, result.imageUrl, result.tags).subscribe({
-          next: () => {
-            this.snackBar.open(`Sofortmaßnahme „${result.name}“ gespeichert`, 'OK', {
-              duration: 3500
-            });
-            this.cdr.markForCheck();
-          },
-          error: (err) => {
-            console.error('Failed to edit measure', err);
-            this.snackBar.open('Fehler beim Speichern der Maßnahme', 'Schließen', { duration: 4000 });
-          }
+      if (result?.saved && result.measure) {
+        this.snackBar.open(`Sofortmaßnahme „${result.measure.name}“ gespeichert`, 'OK', {
+          duration: 3500
         });
+        this.cdr.markForCheck();
       }
     });
   }
@@ -194,7 +174,7 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       ConfirmDeleteDialog,
       {
-        width: '460px',
+        ...RG_DIALOG_SIZES.sm,
         data: {
           type: 'measure',
           name: measure.name,
@@ -228,27 +208,18 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       CreatePlanDialog,
       {
-        width: '840px',
-        maxWidth: '95vw',
+        ...RG_DIALOG_SIZES.xl,
         data: { availableMeasures: this.availableMeasures },
       },
       event,
     );
 
     dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        this.service.createPlan(result.name, result.selectedMeasures, result.tags).subscribe({
-          next: (newPlan) => {
-            this.snackBar.open(`Einsatzplan „${newPlan.name}“ erfolgreich erstellt`, 'OK', {
-              duration: 3500
-            });
-            this.cdr.markForCheck();
-          },
-          error: (err) => {
-            console.error('Failed to create plan', err);
-            this.snackBar.open('Fehler beim Erstellen des Plans', 'Schließen', { duration: 4000 });
-          }
+      if (result?.saved && result.plan) {
+        this.snackBar.open(`Einsatzplan „${result.plan.name}“ erfolgreich erstellt`, 'OK', {
+          duration: 3500
         });
+        this.cdr.markForCheck();
       }
     });
   }
@@ -258,27 +229,18 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       CreatePlanDialog,
       {
-        width: '840px',
-        maxWidth: '95vw',
+        ...RG_DIALOG_SIZES.xl,
         data: { availableMeasures: this.availableMeasures, plan },
       },
       event,
     );
 
     dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        this.service.editPlan(plan, result.name, result.selectedMeasures, result.tags).subscribe({
-          next: () => {
-            this.snackBar.open(`Einsatzplan „${result.name}“ aktualisiert`, 'OK', {
-              duration: 3500
-            });
-            this.cdr.markForCheck();
-          },
-          error: (err) => {
-            console.error('Failed to edit plan', err);
-            this.snackBar.open('Fehler beim Aktualisieren des Plans', 'Schließen', { duration: 4000 });
-          }
+      if (result?.saved && result.plan) {
+        this.snackBar.open(`Einsatzplan „${result.plan.name}“ aktualisiert`, 'OK', {
+          duration: 3500
         });
+        this.cdr.markForCheck();
       }
     });
   }
@@ -288,7 +250,7 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       ConfirmDeleteDialog,
       {
-        width: '460px',
+        ...RG_DIALOG_SIZES.sm,
         data: {
           type: 'plan',
           name: plan.name,
@@ -320,7 +282,8 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       PreviewPlanDialog,
       {
-        width: '650px',
+        ...RG_DIALOG_SIZES.lg,
+        panelClass: 'preview-plan-dialog',
         data: { plan },
       },
       event,
@@ -332,7 +295,8 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       PreviewMeasureDialog,
       {
-        width: '550px',
+        ...RG_DIALOG_SIZES.md,
+        panelClass: 'preview-measure-dialog',
         data: { measure },
       },
       event,

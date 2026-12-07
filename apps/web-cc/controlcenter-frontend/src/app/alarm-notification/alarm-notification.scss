@@ -36,10 +36,11 @@ $border-control: rgb(15 23 42 / 0.16);
 
 .alarm-card {
   width: 100%;
-  max-width: 448px;
+  max-width: var(--rg-dialog-sm);
+  max-height: calc(100dvh - 40px);
   background: $surface;
   border: 1px solid $border-subtle;
-  border-radius: 12px;
+  border-radius: var(--rg-radius-md);
   box-shadow: 0 20px 44px rgba(15, 23, 42, 0.28);
   overflow: hidden;
   display: flex;
@@ -53,11 +54,15 @@ $border-control: rgb(15 23 42 / 0.16);
 }
 
 .alarm-header {
-  padding: 14px 20px;
+  padding: 16px 24px;
   background: $surface;
   border-bottom: 1px solid $border-inner;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  gap: 12px;
 
   .header-title-group {
     display: flex;
@@ -88,11 +93,85 @@ $border-control: rgb(15 23 42 / 0.16);
       letter-spacing: -0.01em;
     }
   }
+
+  .header-status-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .btn-mute-alarm {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    padding: 0 9px;
+    border-radius: var(--rg-radius-pill);
+    border: 1px solid $border-subtle;
+    background: $surface;
+    color: $text-muted;
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: var(--rg-transition-ui);
+
+    mat-icon {
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+    }
+
+    &:hover {
+      background: #f8fafc;
+      color: $text;
+      border-color: $border-control;
+    }
+
+    &.is-muted {
+      background: #f1f5f9;
+      color: $text;
+      border-color: $border-control;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $primary;
+      outline-offset: 2px;
+    }
+  }
+
+  .alarm-urgency-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: var(--rg-radius-pill);
+    background: $danger-soft;
+    border: 1px solid $danger-border;
+    color: $danger-dark;
+    font-size: 0.74rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.03em;
+    flex-shrink: 0;
+
+    .urgency-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: $danger;
+      animation: alarmPendingPulse 1200ms ease-in-out infinite;
+    }
+  }
 }
 
 .alarm-body {
-  padding: 16px 20px;
+  padding: 20px 24px;
   background: #f8fafc;
+  overflow-y: auto;
 }
 
 .alarm-content {
@@ -105,8 +184,8 @@ $border-control: rgb(15 23 42 / 0.16);
 .data-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: 14px;
+  padding: 14px 16px;
   border-bottom: 1px solid $border-inner;
 
   &:last-child {
@@ -196,13 +275,14 @@ $border-control: rgb(15 23 42 / 0.16);
 }
 
 .alarm-actions {
-  padding: 14px 20px;
+  padding: 16px 24px;
   background: #ffffff;
   border-top: 1px solid $border-inner;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
+  flex-shrink: 0;
   gap: 10px;
 
   .btn-reject,
@@ -227,8 +307,8 @@ $border-control: rgb(15 23 42 / 0.16);
       transform 120ms ease-out;
 
     &:focus-visible {
-      outline: none;
-      box-shadow: 0 0 0 3px rgb(217 38 50 / 0.28);
+      outline: 2px solid var(--rg-primary);
+      outline-offset: 2px;
     }
 
     &:active:not(:disabled) {
@@ -251,19 +331,15 @@ $border-control: rgb(15 23 42 / 0.16);
       color: $text;
       border-color: rgb(15 23 42 / 0.28);
     }
-
-    &:focus-visible {
-      box-shadow: 0 0 0 3px rgb(35 83 161 / 0.25);
-    }
   }
 
   .btn-accept {
     flex: 1;
     min-width: 190px;
-    background: $danger;
+    background: #15803d;
     color: #ffffff;
-    border: 1px solid $danger-dark;
-    box-shadow: 0 2px 6px rgb(217 38 50 / 0.28);
+    border: 1px solid #166534;
+    box-shadow: 0 2px 6px rgb(21 128 61 / 0.25);
 
     mat-icon {
       font-size: 18px;
@@ -272,12 +348,16 @@ $border-control: rgb(15 23 42 / 0.16);
     }
 
     &:hover:not(:disabled) {
-      background: $danger-dark;
-      box-shadow: 0 4px 12px rgb(217 38 50 / 0.36);
+      background: #166534;
+      box-shadow: 0 4px 12px rgb(21 128 61 / 0.34);
+    }
+
+    &:focus-visible {
+      outline-color: #166534;
     }
 
     &:active:not(:disabled) {
-      box-shadow: 0 1px 3px rgb(217 38 50 / 0.24);
+      box-shadow: 0 1px 3px rgb(21 128 61 / 0.24);
     }
   }
 }
@@ -328,7 +408,7 @@ $border-control: rgb(15 23 42 / 0.16);
     opacity: 1;
   }
   50% {
-    opacity: 0.5;
+    opacity: 0.72;
   }
 }
 
@@ -337,6 +417,7 @@ $border-control: rgb(15 23 42 / 0.16);
   .alarm-overlay.is-closing,
   .alarm-card,
   .alarm-card.is-closing,
+  .alarm-header .alarm-urgency-badge .urgency-dot,
   .data-row .row-text .value.is-pending {
     animation: none;
   }

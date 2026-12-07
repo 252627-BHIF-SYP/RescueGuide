@@ -1,10 +1,7 @@
 <div class="container">
   <!-- Top Unified Header Bar with workspace-centered mode switcher -->
-  <header
-    class="page-header-bar"
-    [class.video-landscape]="videoOrientation() === 'landscape'"
-    [class.video-popped-out]="isVideoPoppedOut()"
-  >
+  <header class="page-header-bar" [class.video-landscape]="videoOrientation() === 'landscape'"
+    [class.video-popped-out]="isVideoPoppedOut()">
     <!-- Zone 1 (Left): Logo + Location & Map -->
     <div class="header-left">
       <img src="assets/logo.png" alt="RescueGuide+" class="header-brand-logo" />
@@ -54,18 +51,20 @@
 
     <!-- Zone 2 (Center): Header Mode Switcher (#158) -->
     <nav class="header-mode-switcher" aria-label="Arbeitsbereich wechseln">
-      <div class="workspace-switcher-capsule" role="tablist" aria-label="Arbeitsbereich Modus">
-        <button id="tab-checklist" type="button" class="capsule-tab-btn" role="tab"
+      <div class="workspace-switcher-capsule" role="tablist" aria-label="Arbeitsbereich Modus"
+        (keydown)="onTabKeydown($event)">
+        <button #tabChecklistBtn id="tab-checklist" type="button" class="capsule-tab-btn" role="tab"
           [attr.aria-selected]="activeTab === 'checklist'" aria-controls="tab-panel-checklist"
           [class.active]="activeTab === 'checklist'" (click)="activeTab = 'checklist'"
-          title="Zwischen Tabs wechseln (Tab)">
+          title="Zum Protokoll wechseln (Alt+1)">
           <mat-icon class="tab-icon" aria-hidden="true">fact_check</mat-icon>
           <span class="tab-label">Protokoll</span>
         </button>
 
-        <button id="tab-plans" type="button" class="capsule-tab-btn" role="tab"
+        <button #tabPlansBtn id="tab-plans" type="button" class="capsule-tab-btn" role="tab"
           [attr.aria-selected]="activeTab === 'plans'" aria-controls="tab-panel-plans"
-          [class.active]="activeTab === 'plans'" (click)="activeTab = 'plans'" title="Zwischen Tabs wechseln (Tab)">
+          [class.active]="activeTab === 'plans'" (click)="activeTab = 'plans'"
+          title="Zu Maßnahmen senden wechseln (Alt+2)">
           <mat-icon class="tab-icon" aria-hidden="true">send</mat-icon>
           <span class="tab-label">Maßnahmen senden</span>
         </button>
@@ -75,49 +74,50 @@
     <!-- Header Right: Shortcuts, Timer & Ende -->
     <div class="header-right">
       <div class="header-shortcuts-wrap" (click)="$event.stopPropagation()">
-        <button
-          type="button"
-          class="btn-header-shortcuts"
-          [class.active]="showShortcutsHelp()"
-          [attr.aria-expanded]="showShortcutsHelp()"
-          aria-controls="header-shortcuts-popover"
-          aria-label="Tastaturkürzel anzeigen"
-          title="Tastaturkürzel anzeigen"
-          (click)="toggleShortcutsHelp($event)"
-        >
+        <button #shortcutsBtn type="button" class="btn-header-shortcuts" [class.active]="showShortcutsHelp()"
+          [attr.aria-expanded]="showShortcutsHelp()" aria-controls="header-shortcuts-popover"
+          aria-label="Tastaturkürzel anzeigen" title="Tastaturkürzel anzeigen" (click)="toggleShortcutsHelp($event)">
           <mat-icon aria-hidden="true">keyboard</mat-icon>
         </button>
 
         @if (showShortcutsHelp()) {
-          <div
-            id="header-shortcuts-popover"
-            class="header-shortcuts-popover"
-            role="region"
-            aria-label="Tastaturkürzel"
-          >
-            <div class="shortcuts-group">
-              <div class="shortcuts-group-title">Notruf &amp; Ansicht</div>
-              <div class="shortcut-row"><span>Tab wechseln</span><kbd>Tab</kbd></div>
-              <div class="shortcut-row"><span>Karte umschalten</span><kbd>M</kbd></div>
-              <div class="shortcut-row"><span>Ansicht schließen</span><kbd>Esc</kbd></div>
+        <div id="header-shortcuts-popover" class="header-shortcuts-popover" cdkTrapFocus role="dialog"
+          aria-label="Tastaturkürzel">
+          <div class="shortcuts-popover-header">
+            <span class="shortcuts-popover-title">Tastaturkürzel</span>
+            <button #shortcutsCloseBtn type="button" class="btn-close-shortcuts" (click)="closeShortcutsHelp(true)"
+              aria-label="Tastaturkürzel schließen" title="Schließen (Esc)">
+              <mat-icon aria-hidden="true">close</mat-icon>
+            </button>
+          </div>
+          <div class="shortcuts-group">
+            <div class="shortcuts-group-title">Notruf &amp; Ansicht</div>
+            <div class="shortcut-row"><span>Protokoll / Maßnahmen</span><span
+                class="kbd-combo"><kbd>Alt</kbd>+<kbd>1</kbd> / <kbd>2</kbd></span></div>
+            <div class="shortcut-row"><span>Karte umschalten</span><kbd>M</kbd></div>
+            <div class="shortcut-row"><span>Ansicht schließen</span><kbd>Esc</kbd></div>
+          </div>
+          <div class="shortcuts-group">
+            <div class="shortcuts-group-title">Maßnahmen senden</div>
+            <div class="shortcut-row"><span>Suche fokussieren</span><kbd>/</kbd></div>
+            <div class="shortcut-row">
+              <span>Eintrag übergeben</span>
+              <span class="kbd-combo"><kbd>↑</kbd><kbd>↓</kbd> + <kbd>Enter</kbd></span>
             </div>
-            <div class="shortcuts-group">
-              <div class="shortcuts-group-title">Maßnahmen senden</div>
-              <div class="shortcut-row"><span>Suche fokussieren</span><kbd>/</kbd></div>
-              <div class="shortcut-row">
-                <span>Eintrag übergeben</span>
-                <span class="kbd-combo"><kbd>↑</kbd><kbd>↓</kbd> + <kbd>Enter</kbd></span>
-              </div>
-              <div class="shortcut-row">
-                <span>Schritt steuern</span>
-                <span class="kbd-combo"><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>←/→</kbd></span>
-              </div>
-              <div class="shortcut-row">
-                <span>Löschen rückgängig</span>
-                <span class="kbd-combo"><kbd>Strg</kbd>+<kbd>Z</kbd></span>
-              </div>
+            <div class="shortcut-row">
+              <span>Eintrag-Vorschau</span>
+              <span class="kbd-combo"><kbd>Umschalt</kbd>+<kbd>Enter</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span>Schritt steuern</span>
+              <span class="kbd-combo"><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>←/→</kbd></span>
+            </div>
+            <div class="shortcut-row">
+              <span>Löschen rückgängig</span>
+              <span class="kbd-combo"><kbd>Strg</kbd>+<kbd>Z</kbd></span>
             </div>
           </div>
+        </div>
         }
       </div>
 
@@ -168,7 +168,8 @@
       <div class="workspace-tab-content">
         <div id="tab-panel-checklist" class="tab-pane" role="tabpanel" aria-labelledby="tab-checklist"
           [class.tab-hidden]="activeTab !== 'checklist'">
-          <app-emergency-checklist [emergencyData]="emergencyData()" [meta]="reviewMeta()"></app-emergency-checklist>
+          <app-emergency-checklist [emergencyData]="emergencyData()" [meta]="reviewMeta()"
+            [syncActiveSession]="true"></app-emergency-checklist>
         </div>
         <div id="tab-panel-plans" class="tab-pane" role="tabpanel" aria-labelledby="tab-plans"
           [class.tab-hidden]="activeTab !== 'plans'">
@@ -191,9 +192,11 @@
           <span class="map-addr-hint" [title]="displayAddress()">{{ displayAddress() }}</span>
         </div>
         <div class="map-controls">
-          <button type="button" class="map-header-btn" (click)="toggleMapFullscreen()" aria-label="Vollbild"
-            title="Vollbild">
-            <mat-icon>fullscreen</mat-icon>
+          <button type="button" class="map-header-btn" (click)="toggleMapFullscreen()"
+            [attr.aria-pressed]="isMapFullscreen()"
+            [attr.aria-label]="isMapFullscreen() ? 'Vollbild beenden' : 'Vollbild'"
+            [title]="isMapFullscreen() ? 'Vollbild beenden' : 'Vollbild'">
+            <mat-icon>{{ isMapFullscreen() ? 'fullscreen_exit' : 'fullscreen' }}</mat-icon>
           </button>
           <button type="button" class="map-header-btn close-btn" (click)="closeMap()" aria-label="Schließen"
             title="Karte schließen">
@@ -202,8 +205,14 @@
         </div>
       </div>
       <div class="map-frame-wrapper">
-        <iframe #mapIframe [src]="mapUrl!" width="100%" height="100%" style="border:0; display:block;"
-          loading="lazy"></iframe>
+        @if (!mapLoaded()) {
+        <div class="map-loading-overlay" role="status">
+          <mat-icon aria-hidden="true">map</mat-icon>
+          <span>Karte wird geladen…</span>
+        </div>
+        }
+        <iframe #mapIframe title="Einsatzort auf Google Maps" [src]="mapUrl!" width="100%" height="100%"
+          style="border:0; display:block;" loading="lazy" (load)="onMapLoad()"></iframe>
       </div>
     </div>
   </div>
@@ -212,10 +221,10 @@
   <!-- End Call Confirmation Modal (P0 Safety Barrier) -->
   @if (showEndConfirm()) {
   <div class="confirm-modal-backdrop rg-origin-backdrop" [class.is-closing]="isEndConfirmClosing()"
-    (click)="cancelEndCall()" role="alertdialog" aria-modal="true" aria-labelledby="end-call-confirm-title"
-    aria-describedby="end-call-confirm-desc">
+    (click)="cancelEndCall()">
     <div class="confirm-modal-card rg-origin-modal" [class.is-closing]="isEndConfirmClosing()"
-      [ngStyle]="endConfirmOriginStyle()" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+      [ngStyle]="endConfirmOriginStyle()" role="alertdialog" aria-modal="true" aria-labelledby="end-call-confirm-title"
+      aria-describedby="end-call-confirm-desc" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
       (click)="$event.stopPropagation()">
       <div class="confirm-modal-header">
         <div class="confirm-icon-ring">
@@ -243,8 +252,8 @@
 
   <!-- ── PROTOKOLL-NACHBEARBEITUNGS-MODAL (Issue 133 & 97) ── -->
   @if (isPostEmergencyReview()) {
-  <div class="modal-backdrop" (click)="finishReviewAndExit()">
-    <div class="protocol-modal animate-scale-up" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog"
+  <div class="modal-backdrop rg-origin-backdrop">
+    <div class="protocol-modal rg-origin-modal" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog"
       aria-modal="true" aria-labelledby="review-modal-title" (click)="$event.stopPropagation()">
       <!-- Modal Header -->
       <header class="modal-header">
@@ -253,9 +262,12 @@
             <mat-icon>edit_document</mat-icon>
           </div>
           <div class="title-text">
-            <h2 id="review-modal-title">Einsatzprotokoll</h2>
-            <p>
-              Status: Beendet &bull; Einsatzdauer: {{ formatTime(durationSeconds()) }}
+            <div class="title-primary-row">
+              <h2 id="review-modal-title">Einsatzprotokoll</h2>
+              <span class="modal-status-pill is-completed">Beendet</span>
+            </div>
+            <p class="title-meta-row">
+              Einsatzdauer: {{ formatTime(durationSeconds()) }}
               @if (authService.userName()) {
               &bull; Bearbeiter: {{ authService.userName() }}
               }
@@ -264,8 +276,8 @@
         </div>
 
         <div class="modal-header-actions">
-          <button type="button" class="btn-close-modal" (click)="finishReviewAndExit()" aria-label="Schließen"
-            title="Nachbearbeitung beenden und zum Dashboard wechseln">
+          <button type="button" class="btn-close-modal" (click)="requestCloseReview()" [disabled]="isFinishingReview()"
+            aria-label="Nachbearbeitung schließen" title="Nachbearbeitung beenden">
             <mat-icon>close</mat-icon>
           </button>
         </div>
@@ -273,16 +285,50 @@
 
       <!-- Modal Body: Checklist -->
       <div class="modal-body">
+        @if (reviewSaveError()) {
+        <div class="rg-modal-inline-error" role="alert">
+          <mat-icon aria-hidden="true">error_outline</mat-icon>
+          <span class="error-text">{{ reviewSaveError() }}</span>
+          <button type="button" class="btn-force-exit-review" (click)="forceExitReviewToDashboard()">
+            Trotzdem zum Dashboard
+          </button>
+          <button type="button" class="btn-dismiss-inline-error" (click)="dismissReviewSaveError()"
+            aria-label="Fehlermeldung schließen">
+            <mat-icon aria-hidden="true">close</mat-icon>
+          </button>
+        </div>
+        }
         <div class="modal-form-container">
           <app-emergency-checklist [emergencyData]="emergencyData()" [meta]="reviewMeta()" [showExportButton]="false"
-            [defaultShowDetails]="true" (protocolChange)="onReviewProtocolChanged($event)"></app-emergency-checklist>
+            [defaultShowDetails]="true" [modalLayout]="true"
+            (protocolChange)="onReviewProtocolChanged($event)"></app-emergency-checklist>
         </div>
       </div>
 
       <!-- Modal Footer -->
       <footer class="modal-footer">
+        @if (showReviewExitConfirm()) {
+        <div class="rg-discard-banner rg-confirm-banner--primary" role="region"
+          aria-label="Nachbearbeitung abschließen">
+          <span class="rg-discard-text">
+            <mat-icon aria-hidden="true">info</mat-icon>
+            <span>
+              {{ hasUnsavedChanges() ? 'Änderungen speichern, Einsatz abschließen und zum Dashboard wechseln?' :
+              'Nachbearbeitung beenden und zum Dashboard wechseln?' }}
+            </span>
+          </span>
+          <div class="rg-discard-actions">
+            <button #reviewKeepBtn type="button" class="rg-discard-keep" (click)="cancelCloseReview()">
+              Weiter prüfen
+            </button>
+            <button type="button" class="rg-confirm-primary" (click)="finishReviewAndExit()">
+              {{ hasUnsavedChanges() ? 'Speichern & abschließen' : 'Zum Dashboard' }}
+            </button>
+          </div>
+        </div>
+        } @else {
         <div class="footer-left">
-          <button type="button" class="btn-export-pdf" (click)="exportPdf()"
+          <button type="button" class="btn-export-pdf" (click)="exportPdf()" [disabled]="isFinishingReview()"
             title="Vollständiges Einsatzprotokoll als PDF exportieren">
             <mat-icon>picture_as_pdf</mat-icon>
             <span>Protokoll exportieren</span>
@@ -291,11 +337,16 @@
 
         <div class="footer-right">
           <button type="button" class="btn-finish-dashboard" (click)="finishReviewAndExit()"
+            [disabled]="isFinishingReview()"
             [title]="hasUnsavedChanges() ? 'Änderungen speichern, Notfall abschließen und zum Dashboard wechseln' : 'Notfall abschließen und zum Dashboard wechseln'">
-            <mat-icon>dashboard</mat-icon>
-            <span>{{ hasUnsavedChanges() ? 'Speichern & abschließen' : 'Notfall abschließen' }}</span>
+            <mat-icon>{{ isFinishingReview() ? 'hourglass_top' : 'dashboard' }}</mat-icon>
+            <span>
+              {{ isFinishingReview() ? 'Speichert…' : (hasUnsavedChanges() ? 'Speichern & abschließen' : 'Notfall
+              abschließen') }}
+            </span>
           </button>
         </div>
+        }
       </footer>
     </div>
   </div>

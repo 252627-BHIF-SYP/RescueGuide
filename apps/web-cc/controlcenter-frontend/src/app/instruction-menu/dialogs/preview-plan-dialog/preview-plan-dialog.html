@@ -1,39 +1,50 @@
 <h2 mat-dialog-title class="dialog-title">
   <mat-icon class="title-icon">playlist_play</mat-icon>
   <span>Vorschau: {{ data.plan.name }}</span>
+  <button
+    type="button"
+    class="rg-dialog-close-btn"
+    mat-dialog-close
+    aria-label="Vorschau schließen"
+    title="Schließen (Esc)"
+  >
+    <mat-icon aria-hidden="true">close</mat-icon>
+  </button>
 </h2>
 
 <mat-dialog-content class="custom-dialog-content">
   <div class="preview-dialog-body">
-  <div class="plan-meta-banner">
-    @if (data.plan.author) {
+  <div class="plan-meta-strip">
+    <div class="plan-meta-items">
+      @if (data.plan.author) {
+        <div class="meta-item">
+          <mat-icon>person</mat-icon>
+          <span><strong>Ersteller:</strong> {{ data.plan.author }}</span>
+        </div>
+      }
+      @if (data.plan.createdAt) {
+        <div class="meta-item">
+          <mat-icon>calendar_today</mat-icon>
+          <span><strong>Erstellt am:</strong> {{ data.plan.createdAt | date:'medium' }}</span>
+        </div>
+      }
       <div class="meta-item">
-        <mat-icon>person</mat-icon>
-        <span><strong>Ersteller:</strong> {{ data.plan.author }}</span>
+        <mat-icon>checklist</mat-icon>
+        <span><strong>Schritte:</strong> {{ data.plan.measures?.length || 0 }}</span>
       </div>
-    }
-    @if (data.plan.createdAt) {
-      <div class="meta-item">
-        <mat-icon>calendar_today</mat-icon>
-        <span><strong>Erstellt am:</strong> {{ data.plan.createdAt | date:'medium' }}</span>
-      </div>
-    }
-    <div class="meta-item">
-      <mat-icon>checklist</mat-icon>
-      <span><strong>Schritte:</strong> {{ data.plan.measures?.length || 0 }}</span>
     </div>
-  </div>
 
-  @if (data.plan.tags?.length) {
-    <div class="plan-tags-banner">
-      <mat-icon class="tags-icon" aria-hidden="true">sell</mat-icon>
-      <div class="tags-row">
-        @for (tag of data.plan.tags; track tag) {
-          <span class="preview-tag-pill">{{ tag }}</span>
-        }
+    @if (data.plan.tags?.length) {
+      <div class="plan-tags-inline">
+        <mat-icon class="tags-icon" aria-hidden="true">sell</mat-icon>
+        <div class="tags-row">
+          @for (tag of data.plan.tags; track tag) {
+            <span class="preview-tag-pill">{{ tag }}</span>
+          }
+        </div>
       </div>
-    </div>
-  }
+    }
+  </div>
 
   <div class="plan-detail-card">
     <div class="section-heading">
@@ -84,13 +95,19 @@
 
 <mat-dialog-actions align="end" class="dialog-actions-row">
   @if (data.onDispatch && data.plan?.measures?.length) {
+    @if (data.isSelected) {
+      <span class="queue-active-pill" role="status">
+        <mat-icon aria-hidden="true">schedule</mat-icon>
+        <span>Bereits in der Warteschlange</span>
+      </span>
+    }
     <button mat-stroked-button mat-dialog-close class="close-btn" type="button">
       <mat-icon aria-hidden="true">close</mat-icon>
       <span>Schließen</span>
     </button>
     <button mat-flat-button color="primary" type="button" class="dispatch-plan-btn primary-action" (click)="onDispatchAction()">
       <mat-icon aria-hidden="true">send</mat-icon>
-      <span>{{ data.actionLabel || 'Einsatzplan übergeben' }}</span>
+      <span>{{ data.isSelected ? 'Erneut übergeben' : (data.actionLabel || 'Einsatzplan übergeben') }}</span>
     </button>
   } @else {
     <button mat-flat-button color="primary" mat-dialog-close class="close-btn primary-action" type="button">

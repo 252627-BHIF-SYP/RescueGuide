@@ -1,13 +1,21 @@
-import { Component, Inject, ChangeDetectorRef, ViewChild, ElementRef } from '@angular/core';
+import {
+  Component,
+  Inject,
+  ChangeDetectorRef,
+  ViewChild,
+  ElementRef,
+  HostListener,
+  OnInit,
+  OnDestroy,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormsModule } from '@angular/forms';
+import { ReactiveFormsModule, FormBuilder, FormGroup, AbstractControl, ValidationErrors, FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
 import { InstructionMenuService } from '../../../services/instruction-menu.service';
+import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'create-measure-dialog',
@@ -20,22 +28,27 @@ import { InstructionMenuService } from '../../../services/instruction-menu.servi
     MatDialogModule,
     ReactiveFormsModule,
     MatButtonModule,
-    MatFormFieldModule,
-    MatInputModule,
     MatIconModule,
     MatAutocompleteModule
   ]
 })
-export class CreateMeasureDialog {
+export class CreateMeasureDialog implements OnInit, OnDestroy {
   @ViewChild('fileInput') fileInput!: ElementRef<HTMLInputElement>;
+  @ViewChild('discardKeepBtn') discardKeepBtn?: ElementRef<HTMLButtonElement>;
   measureForm: FormGroup;
   imagePreview?: string;
   isDraggingOver = false;
   fileError?: string;
+  showDiscardConfirm = false;
+  isSaving = false;
+  saveError: string | null = null;
 
   tags: string[] = [];
   customTagInput: string = '';
   tagError?: string;
+
+  private initialSnapshot = '';
+  private dialogSubs = new Subscription();
 
   get allKnownTags(): string[] {
     return this.service.getAllKnownTags();
@@ -56,13 +69,87 @@ export class CreateMeasureDialog {
     public service: InstructionMenuService,
     @Inject(MAT_DIALOG_DATA) public data: any
   ) {
+    const trimmedRequired = (ctrl: AbstractControl): ValidationErrors | null =>
+      (ctrl.value || '').trim().length > 0 ? null : { required: true };
+
     this.measureForm = this.fb.group({
-      name: [data?.measure?.name || '', Validators.required],
+      name: [data?.measure?.name || '', trimmedRequired],
       description: [data?.measure?.description || ''],
       imageUrl: [data?.measure?.imageUrl || '']
     });
     this.imagePreview = data?.measure?.imageUrl;
     this.tags = Array.isArray(data?.measure?.tags) ? [...data.measure.tags] : [];
+    this.initialSnapshot = this.buildSnapshot();
+    this.dialogRef.disableClose = true;
+  }
+
+  ngOnInit(): void {
+    this.dialogSubs.add(
+      this.dialogRef.backdropClick().subscribe(() => this.requestClose()),
+    );
+    this.dialogSubs.add(
+      this.dialogRef.keydownEvents().subscribe((event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          if (this.showDiscardConfirm) {
+            this.cancelDiscard();
+          } else {
+            this.requestClose();
+          }
+        }
+      }),
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.dialogSubs.unsubscribe();
+  }
+
+  private buildSnapshot(): string {
+    return JSON.stringify({
+      name: (this.measureForm.get('name')?.value || '').trim(),
+      description: (this.measureForm.get('description')?.value || '').trim(),
+      imageUrl: this.measureForm.get('imageUrl')?.value || '',
+      tags: this.tags,
+    });
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.buildSnapshot() !== this.initialSnapshot;
+  }
+
+  hasContent(): boolean {
+    const desc = (this.measureForm.get('description')?.value || '').trim();
+    return Boolean(desc || this.imagePreview);
+  }
+
+  isMeasureValid(): boolean {
+    return Boolean(this.measureForm.valid && this.hasContent());
+  }
+
+  requestClose(): void {
+    if (this.isSaving) return;
+    if (this.hasUnsavedChanges()) {
+      this.showDiscardConfirm = true;
+      this.cdr.markForCheck();
+      setTimeout(() => this.discardKeepBtn?.nativeElement?.focus(), 0);
+      return;
+    }
+    this.dialogRef.close();
+  }
+
+  dismissSaveError(): void {
+    this.saveError = null;
+    this.cdr.markForCheck();
+  }
+
+  cancelDiscard(): void {
+    this.showDiscardConfirm = false;
+    this.cdr.markForCheck();
+  }
+
+  confirmDiscard(): void {
+    this.dialogRef.close();
   }
 
   triggerFileSelect() {
@@ -98,6 +185,7 @@ export class CreateMeasureDialog {
     }
   }
 
+  @HostListener('window:paste', ['$event'])
   onPaste(event: ClipboardEvent) {
     const items = event.clipboardData?.items;
     if (!items) return;
@@ -196,11 +284,54 @@ export class CreateMeasureDialog {
   }
 
   submit() {
-    this.dialogRef.close({
-      name: this.measureForm.get('name')?.value,
-      description: this.measureForm.get('description')?.value,
-      imageUrl: this.measureForm.get('imageUrl')?.value,
-      tags: this.tags
+    if (!this.isMeasureValid() || this.isSaving) return;
+
+    const name = (this.measureForm.get('name')?.value || '').trim();
+    const description = this.measureForm.get('description')?.value || '';
+    const imageUrl = this.measureForm.get('imageUrl')?.value || '';
+
+    this.isSaving = true;
+    this.saveError = null;
+    this.cdr.markForCheck();
+
+    if (this.data?.measure) {
+      this.service.editMeasure(this.data.measure, name, description, imageUrl, this.tags).subscribe({
+        next: () => {
+          this.isSaving = false;
+          this.dialogRef.close({
+            saved: true,
+            measure: {
+              ...this.data.measure,
+              name,
+              description,
+              imageUrl,
+              tags: [...this.tags],
+            },
+          });
+        },
+        error: (err) => {
+          console.error('Failed to edit measure', err);
+          this.isSaving = false;
+          this.saveError =
+            'Änderungen konnten nicht gespeichert werden. Ihre Eingaben bleiben erhalten – bitte erneut versuchen.';
+          this.cdr.markForCheck();
+        },
+      });
+      return;
+    }
+
+    this.service.createMeasure(name, description, imageUrl, this.tags).subscribe({
+      next: (newMeasure) => {
+        this.isSaving = false;
+        this.dialogRef.close({ saved: true, measure: newMeasure });
+      },
+      error: (err) => {
+        console.error('Failed to create measure', err);
+        this.isSaving = false;
+        this.saveError =
+          'Maßnahme konnte nicht erstellt werden. Ihre Eingaben bleiben erhalten – bitte erneut versuchen.';
+        this.cdr.markForCheck();
+      },
     });
   }
 }

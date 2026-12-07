@@ -16,11 +16,22 @@ $shadow-sm:    0 1px 3px rgba(35, 83, 161, 0.06);
 $shadow-md:    0 3px 10px rgba(35, 83, 161, 0.10);
 
 // ── Page Shell ────────────────────────────────────────────────────────
+:host {
+  display: block;
+  height: 100%;
+}
+
 .container {
   min-height: 100%;
   display: flex;
   flex-direction: column;
   background: $bg;
+
+  @media (min-width: 993px) and (min-height: 561px) {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
 }
 
 // ── Top Toolbar ───────────────────────────────────────────────────────
@@ -77,15 +88,17 @@ $shadow-md:    0 3px 10px rgba(35, 83, 161, 0.10);
 .content {
   display: flex;
   flex: 1;
+  min-height: 0;
   padding: 20px clamp(14px, 3vw, 40px);
   gap: 20px;
   background: $bg;
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .left-column, .right-column {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
@@ -93,6 +106,7 @@ $shadow-md:    0 3px 10px rgba(35, 83, 161, 0.10);
 // ── Cards ─────────────────────────────────────────────────────────────
 .plan-card, .measures-card {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   border: 1px solid $border;
@@ -176,14 +190,16 @@ $shadow-md:    0 3px 10px rgba(35, 83, 161, 0.10);
   }
 
   .search-icon {
-    color: #94a3b8;
+    color: var(--rg-text-muted);
     font-size: 18px;
     width: 18px;
     height: 18px;
+    flex-shrink: 0;
   }
 
   .card-search-input {
     flex: 1;
+    min-width: 0;
     border: none;
     outline: none;
     background: transparent;
@@ -191,7 +207,7 @@ $shadow-md:    0 3px 10px rgba(35, 83, 161, 0.10);
     color: $text;
 
     &::placeholder {
-      color: #94a3b8;
+      color: var(--rg-text-muted);
     }
   }
 
@@ -225,43 +241,49 @@ $shadow-md:    0 3px 10px rgba(35, 83, 161, 0.10);
 
 // ── List Items ────────────────────────────────────────────────────────
 .styled-list {
-  padding: 0 !important;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 
   .custom-list-item {
-    height: auto !important;
     min-height: 52px;
-    margin-bottom: 8px;
-    border: 1px solid $border !important;
-    border-radius: $radius !important;
+    padding: 8px 14px;
+    border: 1px solid $border;
+    border-radius: $radius;
     background: $surface;
-    overflow: hidden !important;
     box-sizing: border-box;
-    transition: background-color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out, transform 100ms ease-out;
-
-    .mdc-list-item__content {
-      width: 100% !important;
-      padding: 10px 14px !important;
-      box-sizing: border-box;
-    }
+    display: flex;
+    align-items: center;
+    transition: background-color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out;
 
     &:hover {
-      background: #f8fafc !important;
-      border-color: rgba(35, 83, 161, 0.35) !important;
-      box-shadow: 0 2px 6px rgba(35, 83, 161, 0.08) !important;
+      background: #f8fafc;
+      border-color: rgba(35, 83, 161, 0.35);
+      box-shadow: 0 2px 6px rgba(35, 83, 161, 0.08);
     }
 
-    &.clickable-row {
+    .row-preview-btn {
+      flex: 1;
+      min-width: 0;
+      appearance: none;
+      -webkit-appearance: none;
+      border: none;
+      background: transparent;
+      padding: 6px 4px;
+      margin: 0;
+      text-align: left;
+      font: inherit;
       cursor: pointer;
-      user-select: none;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
 
       &:focus-visible {
         outline: 2px solid $accent;
-        outline-offset: 1px;
-      }
-
-      &:active {
-        background: #f1f5f9 !important;
-        transform: scale(0.998);
+        outline-offset: 2px;
       }
     }
   }
@@ -273,6 +295,7 @@ $shadow-md:    0 3px 10px rgba(35, 83, 161, 0.10);
   justify-content: space-between;
   align-items: center;
   width: 100%;
+  min-width: 0;
   gap: 12px;
 }
 
@@ -281,17 +304,20 @@ $shadow-md:    0 3px 10px rgba(35, 83, 161, 0.10);
   flex-direction: column;
   gap: 4px;
   flex: 1;
+  min-width: 0;
 
   .plan-title-row {
     display: flex;
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
+    min-width: 0;
 
     .plan-name {
       font-weight: 600;
       font-size: 0.92rem;
       color: $text;
+      overflow-wrap: anywhere;
     }
 
     .step-count-badge {
@@ -302,6 +328,7 @@ $shadow-md:    0 3px 10px rgba(35, 83, 161, 0.10);
       border: 1px solid $accent-border;
       padding: 1px 7px;
       border-radius: 999px;
+      flex-shrink: 0;
     }
   }
 
@@ -314,6 +341,7 @@ $shadow-md:    0 3px 10px rgba(35, 83, 161, 0.10);
 // ── Measure row ───────────────────────────────────────────────────────
 .measure-item {
   width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
 }
@@ -323,6 +351,7 @@ $shadow-md:    0 3px 10px rgba(35, 83, 161, 0.10);
   justify-content: space-between;
   align-items: center;
   width: 100%;
+  min-width: 0;
   gap: 12px;
 }
 
@@ -331,16 +360,20 @@ $shadow-md:    0 3px 10px rgba(35, 83, 161, 0.10);
   flex-direction: column;
   gap: 4px;
   flex: 1;
+  min-width: 0;
 
   .measure-title-row {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
+    min-width: 0;
 
     .measure-name {
       font-weight: 600;
       font-size: 0.92rem;
       color: $text;
+      overflow-wrap: anywhere;
     }
   }
 
@@ -406,13 +439,12 @@ $shadow-md:    0 3px 10px rgba(35, 83, 161, 0.10);
   flex-shrink: 0;
 
   button[mat-icon-button] {
-    width: 32px !important;
-    height: 32px !important;
-    min-width: 32px !important;
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
     padding: 0 !important;
     border-radius: 50% !important;
     border: none !important;
-    outline: none !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -421,6 +453,11 @@ $shadow-md:    0 3px 10px rgba(35, 83, 161, 0.10);
     overflow: visible !important;
     box-sizing: border-box !important;
     transition: color 150ms ease-out, background-color 150ms ease-out;
+
+    &:focus-visible {
+      outline: 2px solid $accent !important;
+      outline-offset: 2px;
+    }
 
     mat-icon {
       font-size: 18px !important;
@@ -477,8 +514,16 @@ $shadow-md:    0 3px 10px rgba(35, 83, 161, 0.10);
 }
 
 // ── Responsive ────────────────────────────────────────────────────────
-@media (max-width: 992px) {
-  .content { flex-direction: column; }
+@media (max-width: 992px), (max-height: 560px) {
+  .container {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .content {
+    flex-direction: column;
+    overflow: visible;
+  }
   .left-column, .right-column {
     flex: none;
     min-height: 420px;

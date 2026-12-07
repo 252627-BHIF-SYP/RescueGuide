@@ -7,8 +7,7 @@ $muted: oklch(0.4455 0.0374 257.28);
 $border: var(--rg-border);
 
 .confirm-dialog-shell {
-  padding: 0;
-  max-width: 480px;
+  display: contents;
 }
 
 .confirm-header {
@@ -17,6 +16,7 @@ $border: var(--rg-border);
   gap: 14px;
   padding: 20px 24px 14px;
   border-bottom: 1px solid $border;
+  flex-shrink: 0;
 
   .warning-icon-bubble {
     width: 44px;
@@ -38,6 +38,8 @@ $border: var(--rg-border);
   }
 
   .title-group {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
 
@@ -58,12 +60,18 @@ $border: var(--rg-border);
 }
 
 .confirm-body {
-  padding: 20px 24px !important;
+  padding: 22px 26px !important;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
 
   .main-prompt {
     font-size: 0.95rem;
     color: $text;
     line-height: 1.5;
+    max-width: 52ch;
+    overflow-wrap: anywhere;
     margin: 0 0 16px;
 
     .target-name {
@@ -96,7 +104,7 @@ $border: var(--rg-border);
     color: #7f1d1d;
     line-height: 1.45;
 
-    strong {
+    > strong {
       display: block;
       margin-bottom: 4px;
     }
@@ -106,12 +114,39 @@ $border: var(--rg-border);
     }
 
     .plan-list {
-      margin: 4px 0 0;
+      margin: 6px 0 0;
       padding-left: 18px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 2px 18px;
+
+      @media (min-width: 480px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
 
       li {
         margin-bottom: 2px;
         font-weight: 600;
+      }
+    }
+
+    .btn-toggle-plans {
+      margin-top: 8px;
+      appearance: none;
+      -webkit-appearance: none;
+      border: 1px solid $danger-border;
+      background: #ffffff;
+      color: $danger-dark;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 700;
+      min-height: 32px;
+      padding: 0 10px;
+      border-radius: 4px;
+      cursor: pointer;
+
+      &:hover {
+        background: $danger-soft;
       }
     }
   }
@@ -122,6 +157,7 @@ $border: var(--rg-border);
   border-top: 1px solid $border;
   gap: 10px;
   background: #fafbfc;
+  flex-shrink: 0;
 
   .btn-cancel {
     color: $muted;

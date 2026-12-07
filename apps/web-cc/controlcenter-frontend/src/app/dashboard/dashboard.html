@@ -1,7 +1,6 @@
 <main class="dashboard">
   <header class="dashboard-header">
     <div>
-      <span class="eyebrow">Leitstelle</span>
       <h1>Notruf-Dashboard</h1>
     </div>
     <button
@@ -133,7 +132,7 @@
                       <span class="timeframe-range" [class.is-ongoing]="tf.isOngoing">{{ tf.range }}</span>
                     </div>
                   </td>
-                  <td class="col-actions">
+                  <td class="col-actions" (click)="$event.stopPropagation()">
                     <div class="row-status-and-actions">
                       <span class="status active-status">Aktiv</span>
                       <div class="row-actions">
@@ -335,7 +334,7 @@
                         <span class="timeframe-range" [class.is-ongoing]="tf.isOngoing">{{ tf.range }}</span>
                       </div>
                     </td>
-                    <td class="col-actions">
+                    <td class="col-actions" (click)="$event.stopPropagation()">
                       <div class="row-status-and-actions">
                         @if (emergency.isArchived) {
                           <span class="status archived-status">Archiviert</span>
@@ -554,15 +553,25 @@
               <mat-icon>edit_document</mat-icon>
             </div>
             <div class="title-text">
-              <h2 id="protocol-modal-title">Einsatzprotokoll #{{ selectedEmergency()!.id }}</h2>
-              <p>
-                Status: {{ selectedEmergency()!.status === 'Active' ? 'Aktiv' : 'Abgeschlossen' }}
-                &bull; Notrufbeginn: {{ selectedEmergency()!.startedAt | date: 'dd.MM.yyyy, HH:mm' }} Uhr
+              <div class="title-primary-row">
+                <h2 id="protocol-modal-title">Einsatzprotokoll #{{ selectedEmergency()!.id }}</h2>
+                <span
+                  class="modal-status-pill"
+                  [class.is-active]="selectedEmergency()!.status === 'Active'"
+                  [class.is-completed]="selectedEmergency()!.status !== 'Active' && !selectedEmergency()!.isArchived"
+                  [class.is-archived]="selectedEmergency()!.isArchived"
+                >
+                  {{
+                    selectedEmergency()!.isArchived
+                      ? 'Archiviert'
+                      : (selectedEmergency()!.status === 'Active' ? 'Aktiv' : 'Abgeschlossen')
+                  }}
+                </span>
+              </div>
+              <p class="title-meta-row">
+                Notrufbeginn: {{ selectedEmergency()!.startedAt | date: 'dd.MM.yyyy, HH:mm' }} Uhr
                 @if (selectedEmergency()!.handlerName) {
                   &bull; Bearbeiter: {{ selectedEmergency()!.handlerName }}
-                }
-                @if (selectedEmergency()!.isArchived) {
-                  &bull; Archiviert
                 }
               </p>
             </div>
@@ -595,21 +604,37 @@
                 </div>
               }
             </div>
-          } @else if (protocolError()) {
+          } @else if (protocolLoadError()) {
             <div class="modal-status-box error">
               <mat-icon>error_outline</mat-icon>
-              <span>{{ protocolError() }}</span>
+              <span>{{ protocolLoadError() }}</span>
               <button mat-stroked-button (click)="openProtocolDialog(selectedEmergency()!)">
                 Erneut versuchen
               </button>
             </div>
           } @else if (selectedProtocol()) {
+            @if (protocolActionError()) {
+              <div class="rg-modal-inline-error" role="alert">
+                <mat-icon aria-hidden="true">error_outline</mat-icon>
+                <span class="error-text">{{ protocolActionError() }}</span>
+                <button
+                  type="button"
+                  class="btn-dismiss-inline-error"
+                  (click)="dismissProtocolActionError()"
+                  aria-label="Fehlermeldung schließen"
+                >
+                  <mat-icon aria-hidden="true">close</mat-icon>
+                </button>
+              </div>
+            }
             <div class="modal-form-container">
               <app-emergency-checklist
                 [emergencyData]="selectedProtocol()!"
                 [meta]="currentSelectedMeta"
                 [showExportButton]="false"
                 [defaultShowDetails]="true"
+                [modalLayout]="true"
+                [readOnly]="!isEditingProtocol()"
                 (protocolChange)="onProtocolChanged($event)"
               ></app-emergency-checklist>
             </div>
@@ -618,6 +643,22 @@
 
         <!-- Modal Footer -->
         <footer class="modal-footer">
+          @if (showDiscardConfirm()) {
+            <div class="rg-discard-banner" role="alert">
+              <span class="rg-discard-text">
+                <mat-icon aria-hidden="true">warning_amber</mat-icon>
+                <span>Es gibt ungespeicherte Änderungen am Einsatzprotokoll. Wirklich verwerfen?</span>
+              </span>
+              <div class="rg-discard-actions">
+                <button #discardKeepBtn type="button" class="rg-discard-keep" (click)="cancelDiscardProtocolChanges()">
+                  Weiter bearbeiten
+                </button>
+                <button type="button" class="rg-discard-confirm" (click)="confirmDiscardProtocolChanges()">
+                  Änderungen verwerfen
+                </button>
+              </div>
+            </div>
+          } @else {
           <div class="footer-left">
             <button
               type="button"
@@ -634,8 +675,14 @@
               type="button"
               class="btn-archive-protocol"
               (click)="toggleArchiveSelectedEmergency()"
-              [disabled]="isArchivingProtocol() || loadingProtocol()"
-              [title]="selectedEmergency()!.isArchived ? 'Diesen Notfall aus dem Archiv wiederherstellen' : 'Diesen Notfall archivieren (bleibt erhalten)'"
+              [disabled]="isArchivingProtocol() || loadingProtocol() || (!selectedEmergency()!.isArchived && hasUnsavedChanges())"
+              [title]="
+                !selectedEmergency()!.isArchived && hasUnsavedChanges()
+                  ? 'Bitte Änderungen zuerst speichern, bevor der Notfall archiviert wird'
+                  : (selectedEmergency()!.isArchived
+                      ? 'Diesen Notfall aus dem Archiv wiederherstellen'
+                      : 'Diesen Notfall archivieren (bleibt erhalten)')
+              "
             >
               <mat-icon>{{ selectedEmergency()!.isArchived ? 'unarchive' : 'archive' }}</mat-icon>
               <span>
@@ -646,6 +693,9 @@
                 }
               </span>
             </button>
+            @if (!selectedEmergency()!.isArchived && hasUnsavedChanges()) {
+              <span class="archive-dirty-hint">Bitte Änderungen zuerst speichern</span>
+            }
           </div>
 
           <div class="footer-right">
@@ -655,22 +705,43 @@
               </span>
             }
 
-            <button
-              type="button"
-              class="btn-save-changes"
-              [class.saved]="saveSuccess()"
-              (click)="saveSelectedProtocol()"
-              [disabled]="isSavingProtocol() || loadingProtocol() || !selectedProtocol() || !hasUnsavedChanges()"
-              title="Änderungen im Einsatzprotokoll speichern"
-            >
-              @if (saveSuccess()) {
-                <mat-icon class="rg-icon-swap">check</mat-icon>
-              } @else {
-                <mat-icon class="rg-icon-swap">save</mat-icon>
-              }
-              <span>{{ isSavingProtocol() ? 'Speichern...' : (saveSuccess() ? 'Gespeichert' : 'Änderungen speichern') }}</span>
-            </button>
+            @if (!isEditingProtocol()) {
+              <button
+                type="button"
+                class="btn-edit-protocol"
+                (click)="startEditingProtocol()"
+                [disabled]="loadingProtocol() || !selectedProtocol()"
+              >
+                <mat-icon>edit</mat-icon>
+                <span>Protokoll bearbeiten</span>
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="btn-cancel-edit"
+                (click)="cancelEditingProtocol()"
+                [disabled]="isSavingProtocol()"
+              >
+                <span>Abbrechen</span>
+              </button>
+              <button
+                type="button"
+                class="btn-save-changes"
+                [class.saved]="saveSuccess()"
+                (click)="saveSelectedProtocol()"
+                [disabled]="isSavingProtocol() || loadingProtocol() || !selectedProtocol() || !hasUnsavedChanges()"
+                title="Änderungen im Einsatzprotokoll speichern"
+              >
+                @if (saveSuccess()) {
+                  <mat-icon class="rg-icon-swap">check</mat-icon>
+                } @else {
+                  <mat-icon class="rg-icon-swap">save</mat-icon>
+                }
+                <span>{{ isSavingProtocol() ? 'Speichern...' : (saveSuccess() ? 'Gespeichert' : 'Änderungen speichern') }}</span>
+              </button>
+            }
           </div>
+          }
         </footer>
       </div>
     </div>

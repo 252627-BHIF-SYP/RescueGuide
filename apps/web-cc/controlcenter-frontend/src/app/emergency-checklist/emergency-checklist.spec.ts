@@ -2,7 +2,7 @@ import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { EmergencyChecklist } from './emergency-checklist';
 import { provideHttpClient } from '@angular/common/http';
 import { provideZonelessChangeDetection } from '@angular/core';
-import { EmergencyProtocol } from '../services/emergency.service';
+import { EmergencyProtocol, EmergencyService } from '../services/emergency.service';
 
 describe('EmergencyChecklist', () => {
   let component: EmergencyChecklist;
@@ -195,5 +195,62 @@ describe('EmergencyChecklist', () => {
     const rdBg = getComputedStyle(rdChip).backgroundColor;
     expect(naBg).toBe(typeBg);
     expect(rdBg).toBe(typeBg);
+  });
+
+  it('should render two-column modal layout when modalLayout is true (F13)', () => {
+    fixture.componentRef.setInput('modalLayout', true);
+    fixture.componentRef.setInput('defaultShowDetails', true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.protocol-form.is-modal-layout')).toBeTruthy();
+    expect(compiled.querySelector('.modal-side-column .modal-details-card')).toBeTruthy();
+    expect(compiled.querySelector('#caller-details-panel')).toBeTruthy();
+  });
+
+  it('should not mutate active EmergencyService session when syncActiveSession is false (F1)', () => {
+    const emergencyService = TestBed.inject(EmergencyService);
+    const updateSpy = spyOn(emergencyService, 'updateProtocol');
+    const emitSpy = spyOn(component.protocolChange, 'emit');
+
+    expect(component.syncActiveSession()).toBeFalse();
+    component.onFieldChange();
+
+    expect(updateSpy).not.toHaveBeenCalled();
+    expect(emitSpy).toHaveBeenCalled();
+  });
+
+  it('should update active EmergencyService session when syncActiveSession is true (F1)', () => {
+    const emergencyService = TestBed.inject(EmergencyService);
+    const updateSpy = spyOn(emergencyService, 'updateProtocol');
+    const emitSpy = spyOn(component.protocolChange, 'emit');
+
+    fixture.componentRef.setInput('syncActiveSession', true);
+    fixture.detectChanges();
+    component.onFieldChange();
+
+    expect(updateSpy).toHaveBeenCalled();
+    expect(emitSpy).toHaveBeenCalled();
+  });
+
+  it('should render summary strip and static caller section without accordion toggle in modalLayout (Critique #4)', () => {
+    fixture.componentRef.setInput('modalLayout', true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.protocol-summary-strip')).toBeTruthy();
+    expect(compiled.querySelector('.details-toggle-btn')).toBeNull();
+    expect(compiled.querySelector('#caller-details-panel.modal-details-open')).toBeTruthy();
+    expect(compiled.querySelector('.history-empty-state')).toBeTruthy();
+  });
+
+  it('should render Read-Only Dossier instead of form controls when readOnly is true (Critique #4)', () => {
+    fixture.componentRef.setInput('modalLayout', true);
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.dossier-grid')).toBeTruthy();
+    expect(compiled.querySelector('.protocol-form')).toBeNull();
   });
 });
