@@ -1,2 +1,4 @@
-<app-alarm-notification></app-alarm-notification>
+@if (auth.isLoggedIn()) {
+  <app-alarm-notification></app-alarm-notification>
+}
 <router-outlet></router-outlet>

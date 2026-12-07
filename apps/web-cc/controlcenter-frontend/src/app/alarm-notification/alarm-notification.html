@@ -38,6 +38,21 @@
             <span>NOTRUF &bull; {{ formatElapsed(elapsedSeconds()) }}</span>
           </span>
         </div>
+        @if (audioBlocked() && !isMuted()) {
+          <div class="alarm-audio-banner" role="alert">
+            <div class="audio-banner-text">
+              <mat-icon aria-hidden="true">volume_off</mat-icon>
+              <span>Browser hat den Alarmton blockiert.</span>
+            </div>
+            <button
+              type="button"
+              class="btn-enable-audio"
+              (click)="enableAlarmAudio()"
+            >
+              Alarmton aktivieren
+            </button>
+          </div>
+        }
       </header>
 
       <div class="alarm-body">
@@ -77,14 +92,40 @@
       </div>
 
       <footer class="alarm-actions">
-        <button
-          type="button"
-          class="btn-reject"
-          [disabled]="isClosing()"
-          (click)="onReject()"
-        >
-          Ablehnen
-        </button>
+        @if (confirmingReject()) {
+          <div
+            class="reject-confirm-group"
+            role="group"
+            aria-label="Notruf ablehnen bestätigen"
+          >
+            <span class="reject-confirm-hint">Notruf wirklich ablehnen?</span>
+            <button
+              type="button"
+              class="btn-reject-back"
+              [disabled]="isClosing()"
+              (click)="cancelReject()"
+            >
+              Zurück
+            </button>
+            <button
+              type="button"
+              class="btn-reject-confirm"
+              [disabled]="isClosing()"
+              (click)="onReject()"
+            >
+              Ablehnen bestätigen
+            </button>
+          </div>
+        } @else {
+          <button
+            type="button"
+            class="btn-reject"
+            [disabled]="isClosing()"
+            (click)="requestReject()"
+          >
+            Ablehnen
+          </button>
+        }
         <button
           #acceptBtn
           type="button"

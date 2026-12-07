@@ -186,9 +186,30 @@
     height: 16px;
   }
 
-  &:hover {
+  &:hover:not(:disabled) {
     background: #fef2f2;
     color: #d92632;
     border-color: var(--rg-danger-border);
   }
+
+  &:focus-visible {
+    outline: 2px solid var(--rg-primary);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    background: #f8fafc;
+    color: #64748b;
+  }
+}
+
+.logout-blocked-hint {
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--rg-danger-dark);
+  text-align: center;
 }

@@ -166,6 +166,59 @@ $border-control: rgb(15 23 42 / 0.16);
       animation: alarmPendingPulse 1200ms ease-in-out infinite;
     }
   }
+
+  .alarm-audio-banner {
+    flex-basis: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: #fef3c7;
+    border: 1px solid #d97706;
+    color: #92400e;
+    font-size: 0.8rem;
+    font-weight: 700;
+
+    .audio-banner-text {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+
+      mat-icon {
+        font-size: 18px;
+        width: 18px;
+        height: 18px;
+      }
+    }
+
+    .btn-enable-audio {
+      appearance: none;
+      -webkit-appearance: none;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 6px;
+      border: 1px solid #92400e;
+      background: #92400e;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: var(--rg-transition-ui);
+
+      &:hover {
+        background: #78350f;
+      }
+
+      &:focus-visible {
+        outline: 2px solid $primary;
+        outline-offset: 2px;
+      }
+    }
+  }
 }
 
 .alarm-body {
@@ -286,6 +339,8 @@ $border-control: rgb(15 23 42 / 0.16);
   gap: 10px;
 
   .btn-reject,
+  .btn-reject-back,
+  .btn-reject-confirm,
   .btn-accept {
     appearance: none;
     -webkit-appearance: none;
@@ -321,7 +376,8 @@ $border-control: rgb(15 23 42 / 0.16);
     }
   }
 
-  .btn-reject {
+  .btn-reject,
+  .btn-reject-back {
     background: #ffffff;
     color: $text-muted;
     border: 1px solid $border-control;
@@ -330,6 +386,40 @@ $border-control: rgb(15 23 42 / 0.16);
       background: #f8fafc;
       color: $text;
       border-color: rgb(15 23 42 / 0.28);
+    }
+  }
+
+  .reject-confirm-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    flex: 1 1 100%;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: $danger-soft;
+    border: 1px solid $danger-border;
+
+    .reject-confirm-hint {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: $danger-dark;
+      margin-right: auto;
+    }
+
+    .btn-reject-confirm {
+      background: $danger-dark;
+      color: #ffffff;
+      border: 1px solid $danger-dark;
+
+      &:hover:not(:disabled) {
+        background: #991b1b;
+        border-color: #991b1b;
+      }
+
+      &:focus-visible {
+        outline-color: $danger-dark;
+      }
     }
   }
 

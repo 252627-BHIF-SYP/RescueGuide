@@ -1,6 +1,7 @@
 import { Routes, Router } from '@angular/router';
 import { inject } from '@angular/core';
 import { AuthService } from './services/auth.service';
+import { EmergencyService } from './services/emergency.service';
 import { Login } from './login/login';
 import { Signup } from './signup/signup';
 import { Logout } from './logout/logout';
@@ -15,11 +16,23 @@ const authGuard = () => {
   return auth.isLoggedIn() ? true : router.parseUrl('/login');
 };
 
+const logoutGuard = () => {
+  const auth = inject(AuthService);
+  const emergencyService = inject(EmergencyService);
+  const router = inject(Router);
+
+  if (emergencyService.isActive()) {
+    return router.parseUrl('/emergency-page');
+  }
+  auth.logout(false);
+  return router.parseUrl('/login');
+};
+
 export const routes: Routes = [
   // Fullscreen standalone pages (No sidebar navigation)
   { path: 'login', component: Login },
   { path: 'signup', component: Signup },
-  { path: 'logout', component: Logout },
+  { path: 'logout', component: Logout, canActivate: [logoutGuard] },
   { path: 'emergency-page', component: EmergencyPage, canActivate: [authGuard] },
 
   // Dispatched operational pages (with Dispatcher Sidebar Navigation Rail)
