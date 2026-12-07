@@ -12,10 +12,10 @@ import {
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { MatIcon } from '@angular/material/icon';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { VideoCall } from '../video-call/video-call';
+import { EmergencyMap } from '../emergency-map/emergency-map';
 import { EmergencyChecklist } from '../emergency-checklist/emergency-checklist';
 import { PlanSelector } from '../plan-selector/plan-selector';
 import { LocationService, Notruf } from '../services/location.service';
@@ -32,13 +32,13 @@ import {
 @Component({
   selector: 'app-emergency-page',
   standalone: true,
-  imports: [CommonModule, MatIcon, CdkTrapFocus, VideoCall, EmergencyChecklist, PlanSelector],
+  imports: [CommonModule, MatIcon, CdkTrapFocus, VideoCall, EmergencyMap, EmergencyChecklist, PlanSelector],
   templateUrl: './emergency-page.html',
   styleUrl: './emergency-page.scss',
 })
 export class EmergencyPage implements OnInit, OnDestroy {
   @ViewChild(VideoCall) videoCallComponent!: VideoCall;
-  @ViewChild('mapIframe') mapIframe?: ElementRef<HTMLIFrameElement>;
+  @ViewChild(EmergencyMap) emergencyMapComponent?: EmergencyMap;
   @ViewChild('mapToggleBtn') mapToggleBtn?: ElementRef<HTMLElement>;
   @ViewChild('endCallBtn', { read: ElementRef }) endCallBtn?: ElementRef<HTMLElement>;
   @ViewChild('shortcutsBtn') shortcutsBtn?: ElementRef<HTMLButtonElement>;
@@ -53,19 +53,14 @@ export class EmergencyPage implements OnInit, OnDestroy {
   isVideoPoppedOut = signal<boolean>(false);
 
   // Karten & Standort-Zustände
-  showMap = signal<boolean>(false);
-  mapLoaded = signal<boolean>(false);
-  isMapFullscreen = signal<boolean>(false);
+  isMapPoppedOut = signal<boolean>(false);
   showShortcutsHelp = signal<boolean>(false);
-  isMapClosing = signal<boolean>(false);
-  mapOriginStyle = signal<Record<string, string>>({});
   geocodedAddress = signal<string | null>(null);
   copiedCoords = signal<boolean>(false);
   showEndConfirm = signal<boolean>(false);
   isEndConfirmClosing = signal<boolean>(false);
   endConfirmOriginStyle = signal<Record<string, string>>({});
 
-  private mapCloseTimer?: ReturnType<typeof setTimeout>;
   private endConfirmCloseTimer?: ReturnType<typeof setTimeout>;
 
   // Nachbearbeitungs-Zustand (Issue 133)
@@ -80,7 +75,6 @@ export class EmergencyPage implements OnInit, OnDestroy {
 
   private http = inject(HttpClient);
   private router = inject(Router);
-  private sanitizer = inject(DomSanitizer);
   public locationService = inject(LocationService);
   public emergencyService = inject(EmergencyService);
   public pdfExportService = inject(PdfExportService);
@@ -104,7 +98,7 @@ export class EmergencyPage implements OnInit, OnDestroy {
   private pollingInterval: any;
   private lastLat: number | null = null;
   private lastLng: number | null = null;
-  private _mapUrl: SafeResourceUrl | null = null;
+  mapRawUrl = signal<string | null>(null);
 
   // Formatierte Koordinaten für die Anzeige
   formattedCoordinates = computed(() => {
@@ -141,9 +135,6 @@ export class EmergencyPage implements OnInit, OnDestroy {
   ngOnDestroy() {
     if (this.pollingInterval) {
       clearInterval(this.pollingInterval);
-    }
-    if (this.mapCloseTimer) {
-      clearTimeout(this.mapCloseTimer);
     }
     if (this.endConfirmCloseTimer) {
       clearTimeout(this.endConfirmCloseTimer);
@@ -194,11 +185,6 @@ export class EmergencyPage implements OnInit, OnDestroy {
     }
   }
 
-  @HostListener('document:fullscreenchange')
-  onFullscreenChange(): void {
-    this.isMapFullscreen.set(Boolean(document.fullscreenElement));
-  }
-
   @HostListener('document:click')
   onDocumentClick(): void {
     if (this.showShortcutsHelp()) {
@@ -206,42 +192,24 @@ export class EmergencyPage implements OnInit, OnDestroy {
     }
   }
 
-  toggleMap(event?: Event) {
-    if (this.showMap()) {
-      this.closeMap();
+  onMapPopoutChange(poppedOut: boolean): void {
+    this.isMapPoppedOut.set(poppedOut);
+  }
+
+  focusExternalMap(): void {
+    this.emergencyMapComponent?.focusMapPopout();
+  }
+
+  closeExternalMap(): void {
+    this.emergencyMapComponent?.closeMapPopout();
+  }
+
+  toggleMap(): void {
+    if (this.isMapPoppedOut()) {
+      this.focusExternalMap();
       return;
     }
-
-    if (this.mapCloseTimer) {
-      clearTimeout(this.mapCloseTimer);
-      this.mapCloseTimer = undefined;
-    }
-
-    const triggerEl = resolveTriggerElement(event) ?? this.mapToggleBtn?.nativeElement ?? null;
-    this.mapOriginStyle.set(computeOriginVars(triggerEl));
-    this.isMapClosing.set(false);
-    this.mapLoaded.set(false);
-    this.showMap.set(true);
-  }
-
-  onMapLoad(): void {
-    this.mapLoaded.set(true);
-  }
-
-  closeMap() {
-    if (!this.showMap() || this.isMapClosing()) return;
-
-    const triggerEl = this.mapToggleBtn?.nativeElement ?? null;
-    this.mapOriginStyle.set(computeOriginVars(triggerEl));
-    this.isMapClosing.set(true);
-    this.mapCloseTimer = setTimeout(() => {
-      this.showMap.set(false);
-      this.isMapClosing.set(false);
-      this.mapCloseTimer = undefined;
-      if (triggerEl?.isConnected) {
-        triggerEl.focus();
-      }
-    }, ORIGIN_CLOSE_DURATION_MS);
+    this.emergencyMapComponent?.openMapPopout();
   }
 
   copyCoordinates() {
@@ -291,12 +259,6 @@ export class EmergencyPage implements OnInit, OnDestroy {
       return;
     }
 
-    if (this.showMap() && event.key === 'Escape') {
-      event.preventDefault();
-      this.closeMap();
-      return;
-    }
-
     if (this.isPostEmergencyReview()) {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -329,7 +291,7 @@ export class EmergencyPage implements OnInit, OnDestroy {
       !event.metaKey &&
       !event.altKey &&
       (event.key === 'm' || event.key === 'M') &&
-      this.mapUrl !== null
+      this.mapRawUrl() !== null
     ) {
       event.preventDefault();
       this.toggleMap();
@@ -378,6 +340,8 @@ export class EmergencyPage implements OnInit, OnDestroy {
     const activeId = this.emergencyService.activeEmergencyId();
     this.endedEmergencyId.set(activeId);
     this.emergencyEndedAt.set(new Date());
+
+    this.emergencyMapComponent?.closeMapPopout();
 
     if (this.videoCallComponent) {
       this.videoCallComponent.endCall(false);
@@ -483,14 +447,14 @@ export class EmergencyPage implements OnInit, OnDestroy {
           this.applyLocation(locations[locations.length - 1]);
         } else {
           this.lastLocation.set(null);
-          this._mapUrl = null;
+          this.mapRawUrl.set(null);
           this.lastLat = null;
           this.lastLng = null;
         }
       },
       error: () => {
         this.lastLocation.set(null);
-        this._mapUrl = null;
+        this.mapRawUrl.set(null);
         this.lastLat = null;
         this.lastLng = null;
       },
@@ -502,8 +466,7 @@ export class EmergencyPage implements OnInit, OnDestroy {
     if (location.latitude !== this.lastLat || location.longitude !== this.lastLng) {
       this.lastLat = location.latitude;
       this.lastLng = location.longitude;
-      this.mapLoaded.set(false);
-      this._mapUrl = this.createMapUrl(location.latitude, location.longitude);
+      this.mapRawUrl.set(this.buildMapRawUrl(location.latitude, location.longitude));
       this.reverseGeocode(location.latitude, location.longitude);
     }
   }
@@ -541,31 +504,13 @@ export class EmergencyPage implements OnInit, OnDestroy {
     });
   }
 
-  get mapUrl(): SafeResourceUrl | null {
-    return this._mapUrl;
-  }
-
-  private createMapUrl(lat: number, lng: number): SafeResourceUrl {
-    const url = `https://maps.google.com/maps?q=${lat},${lng}&z=16&output=embed`;
-    return this.sanitizer.bypassSecurityTrustResourceUrl(url);
+  private buildMapRawUrl(lat: number, lng: number): string {
+    return `https://maps.google.com/maps?q=${lat},${lng}&z=16&output=embed`;
   }
 
   formatTime(seconds: number): string {
     const m = Math.floor(seconds / 60);
     const s = seconds % 60;
     return `${m}:${s.toString().padStart(2, '0')}`;
-  }
-
-  toggleMapFullscreen() {
-    if (this.mapIframe && this.mapIframe.nativeElement) {
-      const elem = this.mapIframe.nativeElement;
-      if (!document.fullscreenElement) {
-        elem.requestFullscreen().catch((err: any) => {
-          console.error(`Error attempting to enable fullscreen mode: ${err.message}`);
-        });
-      } else {
-        document.exitFullscreen();
-      }
-    }
   }
 }

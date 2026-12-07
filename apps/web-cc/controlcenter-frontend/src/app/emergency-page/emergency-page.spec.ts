@@ -152,13 +152,86 @@ describe('EmergencyPage', () => {
     expect(component.showReviewExitConfirm()).toBeTrue();
   });
 
-  it('should sync map fullscreen state with document fullscreenchange event (F26)', () => {
-    expect(component.isMapFullscreen()).toBeFalse();
-    component.onFullscreenChange();
-    expect(component.isMapFullscreen()).toBe(Boolean(document.fullscreenElement));
+  it('should open map pop-out directly from header Karte button without modal and close cleanly (#168)', () => {
+    (component as any).applyLocation({ userId: 'u1', latitude: 48.2082, longitude: 16.3738 });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const mapBtn = compiled.querySelector('.loc-map-toggle') as HTMLButtonElement;
+    expect(mapBtn).toBeTruthy();
+    expect(mapBtn.disabled).toBeFalse();
+
+    const popoutDoc = document.implementation.createHTMLDocument('MapPopout');
+    const listeners: Record<string, Array<() => void>> = {};
+    let isPopupClosed = false;
+    const mockPopup = {
+      document: popoutDoc,
+      get closed() {
+        return isPopupClosed;
+      },
+      focus: jasmine.createSpy('focus'),
+      close: jasmine.createSpy('close').and.callFake(() => {
+        isPopupClosed = true;
+      }),
+      addEventListener: jasmine.createSpy('addEventListener').and.callFake((ev: string, cb: () => void) => {
+        listeners[ev] = listeners[ev] ?? [];
+        listeners[ev].push(cb);
+      }),
+    } as unknown as Window;
+
+    const openSpy = spyOn(window, 'open').and.returnValue(mockPopup);
+    mapBtn.click();
+    fixture.detectChanges();
+
+    expect(openSpy).toHaveBeenCalled();
+    expect(compiled.querySelector('.map-modal-backdrop')).toBeNull();
+    expect(component.isMapPoppedOut()).toBeTrue();
+    expect(compiled.querySelector('.loc-map-popout-group')).toBeTruthy();
+    expect(compiled.querySelector('.loc-map-return-btn mat-icon')?.textContent?.trim()).toBe('close_fullscreen');
+    expect(compiled.querySelector('.loc-map-toggle.is-popped-out')?.textContent).toContain('Karte extern');
+
+    // Clicking close_fullscreen in header closes pop-out cleanly without opening a modal
+    const headerCloseBtn = compiled.querySelector('.loc-map-return-btn') as HTMLButtonElement;
+    headerCloseBtn.click();
+    fixture.detectChanges();
+
+    expect((mockPopup as any).close).toHaveBeenCalled();
+    expect(component.isMapPoppedOut()).toBeFalse();
+    expect(compiled.querySelector('.map-modal-backdrop')).toBeNull();
+    expect(compiled.querySelector('.loc-map-toggle')?.textContent).toContain('Karte');
   });
 
-  it('should place role="alertdialog" on confirm-modal-card, add map iframe title, and style review exit primary banner (F5, F10)', () => {
+  it('should close an open map pop-out window when ending the emergency call (#168)', () => {
+    (component as any).applyLocation({ userId: 'u1', latitude: 48.2082, longitude: 16.3738 });
+    fixture.detectChanges();
+
+    const popoutDoc = document.implementation.createHTMLDocument('MapPopout');
+    let isPopupClosed = false;
+    const mockPopup = {
+      document: popoutDoc,
+      get closed() {
+        return isPopupClosed;
+      },
+      focus: jasmine.createSpy('focus'),
+      close: jasmine.createSpy('close').and.callFake(() => {
+        isPopupClosed = true;
+      }),
+      addEventListener: jasmine.createSpy('addEventListener'),
+    } as unknown as Window;
+
+    spyOn(window, 'open').and.returnValue(mockPopup);
+    (fixture.nativeElement.querySelector('.loc-map-toggle') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(component.isMapPoppedOut()).toBeTrue();
+
+    component.endCall();
+    fixture.detectChanges();
+
+    expect((mockPopup as any).close).toHaveBeenCalled();
+    expect(component.isMapPoppedOut()).toBeFalse();
+  });
+
+  it('should place role="alertdialog" on confirm-modal-card and style review exit primary banner (F5, F10)', () => {
     component.showEndConfirm.set(true);
     fixture.detectChanges();
 
@@ -174,16 +247,6 @@ describe('EmergencyPage', () => {
     fixture.detectChanges();
 
     expect(compiled.querySelector('.rg-confirm-banner--primary .rg-confirm-primary')).toBeTruthy();
-
-    component.isPostEmergencyReview.set(false);
-    component.showReviewExitConfirm.set(false);
-    (component as any).applyLocation({ userId: 'u1', latitude: 48.2082, longitude: 16.3738 });
-    component.showMap.set(true);
-    fixture.detectChanges();
-
-    const iframe = compiled.querySelector('.map-frame-wrapper iframe') as HTMLIFrameElement;
-    expect(iframe).toBeTruthy();
-    expect(iframe.getAttribute('title')).toBe('Einsatzort auf Google Maps');
   });
 
   it('should ignore Escape key when an incoming alarm overlay is active (F2)', () => {
