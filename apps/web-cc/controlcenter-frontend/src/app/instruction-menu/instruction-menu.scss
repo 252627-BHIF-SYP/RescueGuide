@@ -250,18 +250,25 @@ $shadow-md:    0 3px 10px rgba(35, 83, 161, 0.10);
       box-shadow: 0 2px 6px rgba(35, 83, 161, 0.08) !important;
     }
 
-    &.clickable-row {
+    .row-preview-btn {
+      flex: 1;
+      min-width: 0;
+      appearance: none;
+      -webkit-appearance: none;
+      border: none;
+      background: transparent;
+      padding: 4px 2px;
+      margin: 0;
+      text-align: left;
+      font: inherit;
       cursor: pointer;
-      user-select: none;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
 
       &:focus-visible {
         outline: 2px solid $accent;
-        outline-offset: 1px;
-      }
-
-      &:active {
-        background: #f1f5f9 !important;
-        transform: scale(0.998);
+        outline-offset: 2px;
       }
     }
   }

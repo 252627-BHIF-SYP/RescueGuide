@@ -42,6 +42,7 @@ export class EmergencyPage implements OnInit, OnDestroy {
   @ViewChild('mapToggleBtn') mapToggleBtn?: ElementRef<HTMLElement>;
   @ViewChild('endCallBtn', { read: ElementRef }) endCallBtn?: ElementRef<HTMLElement>;
   @ViewChild('shortcutsBtn') shortcutsBtn?: ElementRef<HTMLButtonElement>;
+  @ViewChild('reviewKeepBtn') reviewKeepBtn?: ElementRef<HTMLButtonElement>;
 
   // Tab State & Video Orientation
   activeTab: 'checklist' | 'plans' = 'checklist';
@@ -50,6 +51,7 @@ export class EmergencyPage implements OnInit, OnDestroy {
 
   // Karten & Standort-Zustände
   showMap = signal<boolean>(false);
+  mapLoaded = signal<boolean>(false);
   isMapFullscreen = signal<boolean>(false);
   showShortcutsHelp = signal<boolean>(false);
   isMapClosing = signal<boolean>(false);
@@ -200,7 +202,12 @@ export class EmergencyPage implements OnInit, OnDestroy {
     const triggerEl = resolveTriggerElement(event) ?? this.mapToggleBtn?.nativeElement ?? null;
     this.mapOriginStyle.set(computeOriginVars(triggerEl));
     this.isMapClosing.set(false);
+    this.mapLoaded.set(false);
     this.showMap.set(true);
+  }
+
+  onMapLoad(): void {
+    this.mapLoaded.set(true);
   }
 
   closeMap() {
@@ -240,7 +247,7 @@ export class EmergencyPage implements OnInit, OnDestroy {
 
   @HostListener('window:keydown', ['$event'])
   handleKeyboardEvent(event: KeyboardEvent): void {
-    if (document.fullscreenElement) {
+    if (document.fullscreenElement || document.querySelector('.alarm-overlay')) {
       return;
     }
 
@@ -379,6 +386,7 @@ export class EmergencyPage implements OnInit, OnDestroy {
   }
 
   onReviewProtocolChanged(updated: EmergencyProtocol): void {
+    this.emergencyService.protocol.set(updated);
     this.reviewSaveError.set('');
     this.showReviewExitConfirm.set(false);
     this.hasUnsavedChanges.set(JSON.stringify(updated) !== this.initialReviewProtocolSnapshot);
@@ -387,6 +395,7 @@ export class EmergencyPage implements OnInit, OnDestroy {
   requestCloseReview(): void {
     if (this.isFinishingReview()) return;
     this.showReviewExitConfirm.set(true);
+    setTimeout(() => this.reviewKeepBtn?.nativeElement?.focus(), 0);
   }
 
   cancelCloseReview(): void {
@@ -471,6 +480,7 @@ export class EmergencyPage implements OnInit, OnDestroy {
     if (location.latitude !== this.lastLat || location.longitude !== this.lastLng) {
       this.lastLat = location.latitude;
       this.lastLng = location.longitude;
+      this.mapLoaded.set(false);
       this._mapUrl = this.createMapUrl(location.latitude, location.longitude);
       this.reverseGeocode(location.latitude, location.longitude);
     }

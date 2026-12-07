@@ -49,30 +49,29 @@
         <mat-card-content>
           <mat-list class="styled-list">
             @for (plan of filteredPlans; track plan.id) {
-              <mat-list-item
-                class="custom-list-item clickable-row"
-                role="button"
-                tabindex="0"
-                (click)="previewPlan(plan, $event)"
-                (keydown.enter)="previewPlan(plan, $event)"
-                (keydown.space)="previewPlan(plan, $event); $event.preventDefault()"
-                aria-label="Einsatzplan Vorschau anzeigen"
-              >
+              <mat-list-item class="custom-list-item">
                 <div class="plan-item">
-                  <div class="plan-header">
-                    <div class="plan-title-row">
-                      <span class="plan-name">{{ plan.name }}</span>
-                      <span class="step-count-badge" title="Anzahl der Maßnahmen">
-                        {{ plan.measures.length || 0 }} {{ (plan.measures.length === 1) ? 'Schritt' : 'Schritte' }}
-                      </span>
+                  <button
+                    type="button"
+                    class="row-preview-btn"
+                    (click)="previewPlan(plan, $event)"
+                    [attr.aria-label]="'Vorschau für Einsatzplan ' + plan.name"
+                  >
+                    <div class="plan-header">
+                      <div class="plan-title-row">
+                        <span class="plan-name">{{ plan.name }}</span>
+                        <span class="step-count-badge" title="Anzahl der Maßnahmen">
+                          {{ plan.measures.length || 0 }} {{ (plan.measures.length === 1) ? 'Schritt' : 'Schritte' }}
+                        </span>
+                      </div>
                     </div>
-                  </div>
+                  </button>
 
                   <div class="actions">
-                    <button mat-icon-button (click)="$event.stopPropagation(); editPlan(plan, $event)" title="Bearbeiten" aria-label="Plan bearbeiten" type="button">
+                    <button mat-icon-button (click)="editPlan(plan, $event)" title="Bearbeiten" aria-label="Plan bearbeiten" type="button">
                       <mat-icon>edit</mat-icon>
                     </button>
-                    <button mat-icon-button class="btn-delete" (click)="$event.stopPropagation(); deletePlan(plan, $event)" title="Löschen" aria-label="Plan löschen" type="button">
+                    <button mat-icon-button class="btn-delete" (click)="deletePlan(plan, $event)" title="Löschen" aria-label="Plan löschen" type="button">
                       <mat-icon>delete</mat-icon>
                     </button>
                   </div>
@@ -139,28 +138,27 @@
         <mat-card-content>
           <mat-list class="styled-list">
             @for (measure of filteredMeasures; track measure.id) {
-              <mat-list-item
-                class="custom-list-item clickable-row"
-                role="button"
-                tabindex="0"
-                (click)="previewMeasure(measure, $event)"
-                (keydown.enter)="previewMeasure(measure, $event)"
-                (keydown.space)="previewMeasure(measure, $event); $event.preventDefault()"
-                aria-label="Sofortmaßnahme Vorschau anzeigen"
-              >
+              <mat-list-item class="custom-list-item">
                 <div class="measure-item">
                   <div class="measure-main-row">
-                    <div class="measure-header">
-                      <div class="measure-title-row">
-                        <span class="measure-name">{{ measure.name }}</span>
+                    <button
+                      type="button"
+                      class="row-preview-btn"
+                      (click)="previewMeasure(measure, $event)"
+                      [attr.aria-label]="'Vorschau für Sofortmaßnahme ' + measure.name"
+                    >
+                      <div class="measure-header">
+                        <div class="measure-title-row">
+                          <span class="measure-name">{{ measure.name }}</span>
+                        </div>
                       </div>
-                    </div>
+                    </button>
 
                     <div class="actions">
-                      <button mat-icon-button (click)="$event.stopPropagation(); editMeasure(measure, $event)" title="Bearbeiten" aria-label="Maßnahme bearbeiten" type="button">
+                      <button mat-icon-button (click)="editMeasure(measure, $event)" title="Bearbeiten" aria-label="Maßnahme bearbeiten" type="button">
                         <mat-icon>edit</mat-icon>
                       </button>
-                      <button mat-icon-button class="btn-delete" (click)="$event.stopPropagation(); deleteMeasure(measure, $event)" title="Löschen" aria-label="Maßnahme löschen" type="button">
+                      <button mat-icon-button class="btn-delete" (click)="deleteMeasure(measure, $event)" title="Löschen" aria-label="Maßnahme löschen" type="button">
                         <mat-icon>delete</mat-icon>
                       </button>
                     </div>

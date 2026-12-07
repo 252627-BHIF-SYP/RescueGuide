@@ -25,6 +25,11 @@ $border:        var(--rg-border);
     font-size: 24px;
     height: 24px;
     width: 24px;
+    flex-shrink: 0;
+  }
+
+  > span {
+    min-width: 0;
   }
 }
 
@@ -32,13 +37,15 @@ $border:        var(--rg-border);
 .custom-dialog-content {
   padding: 20px 26px !important;
   flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
   min-height: 0;
   max-height: none;
   height: min(72dvh, 720px);
   overflow: hidden !important;
   box-sizing: border-box;
 
-  @media (max-width: 860px), (max-height: 760px) {
+  @media (max-width: 860px), (max-height: 600px) {
     height: auto;
     overflow-y: auto !important;
     scrollbar-gutter: stable;
@@ -50,14 +57,20 @@ $border:        var(--rg-border);
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
   gap: 24px;
   align-items: stretch;
-  height: 100%;
+  flex: 1 1 0%;
   min-height: 0;
   width: 100%;
   box-sizing: border-box;
 
-  @media (max-width: 860px), (max-height: 760px) {
+  @media (max-width: 860px) {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
+    flex: 0 0 auto;
+    height: auto;
+  }
+
+  @media (max-height: 600px) {
+    flex: 0 0 auto;
     height: auto;
   }
 }
@@ -99,7 +112,7 @@ $border:        var(--rg-border);
     &::-webkit-scrollbar { width: 4px; }
     &::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
 
-    @media (max-width: 860px), (max-height: 760px) {
+    @media (max-width: 860px), (max-height: 600px) {
       height: auto;
       overflow-y: visible;
       padding-right: 0;
@@ -112,10 +125,36 @@ $border:        var(--rg-border);
   margin-top: 4px;
 }
 
-.meta-info-box {
+.edit-meta-strip {
   display: flex;
-  gap: 12px;
-  margin-bottom: 2px;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid $border;
+
+  .edit-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    color: $muted;
+    min-width: 0;
+
+    mat-icon {
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+      color: $accent;
+      flex-shrink: 0;
+    }
+
+    strong {
+      color: $text;
+      font-weight: 600;
+    }
+  }
 }
 
 // ── Read-only fields ──────────────────────────────────────────────────
@@ -238,9 +277,12 @@ $border:        var(--rg-border);
       outline: none;
       transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
 
-      &:focus {
+      &:focus,
+      &:focus-visible {
+        outline: 2px solid $accent;
+        outline-offset: 1px;
         border-color: $accent;
-        box-shadow: 0 0 0 2px rgba(35, 83, 161, 0.12);
+        box-shadow: 0 0 0 2px rgba(35, 83, 161, 0.16);
       }
     }
 
@@ -541,6 +583,12 @@ $border:        var(--rg-border);
         height: 15px;
       }
     }
+  }
+
+  .media-replace-hint {
+    font-size: 0.72rem;
+    color: var(--rg-text-muted);
+    flex-shrink: 0;
   }
 }
 

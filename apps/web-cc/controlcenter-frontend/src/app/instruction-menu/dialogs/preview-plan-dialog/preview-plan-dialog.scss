@@ -21,6 +21,11 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
     font-size: 24px;
     height: 24px;
     width: 24px;
+    flex-shrink: 0;
+  }
+
+  > span {
+    min-width: 0;
   }
 }
 

@@ -21,6 +21,11 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
     font-size: 24px;
     height: 24px;
     width: 24px;
+    flex-shrink: 0;
+  }
+
+  > span {
+    min-width: 0;
   }
 }
 
@@ -29,15 +34,21 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
   background-color: #fafbfc;
 }
 
-.measure-meta-banner {
+.plan-meta-strip {
   display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
+  flex-direction: column;
+  gap: 8px;
   background-color: #ffffff;
   border: 1px solid $border;
-  padding: 10px 14px;
+  padding: 12px 16px;
   border-radius: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 14px;
+
+  .plan-meta-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+  }
 
   .meta-item {
     display: flex;
@@ -58,38 +69,39 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
       font-weight: 600;
     }
   }
-}
 
-.measure-tags-banner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: #ffffff;
-  border: 1px solid $border;
-  border-radius: 8px;
-  padding: 8px 12px;
-  margin-bottom: 16px;
-
-  .tags-icon {
-    font-size: 16px;
-    width: 16px;
-    height: 16px;
-    color: $accent;
-  }
-
-  .tags-row {
+  .plan-tags-inline {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+    align-items: center;
+    gap: 8px;
 
-    .preview-tag-pill {
-      font-size: 0.74rem;
-      font-weight: 600;
+    &.has-meta-above {
+      padding-top: 8px;
+      border-top: 1px solid oklch(0.95 0.01 255);
+    }
+
+    .tags-icon {
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
       color: $accent;
-      background: $accent-soft;
-      border: 1px solid oklch(0.8670 0.0505 257.68);
-      padding: 2px 8px;
-      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .tags-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+
+      .preview-tag-pill {
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: $accent;
+        background: $accent-soft;
+        border: 1px solid oklch(0.8670 0.0505 257.68);
+        padding: 2px 8px;
+        border-radius: 4px;
+      }
     }
   }
 }

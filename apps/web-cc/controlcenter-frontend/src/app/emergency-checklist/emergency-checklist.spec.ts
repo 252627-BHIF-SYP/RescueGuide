@@ -2,7 +2,7 @@ import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { EmergencyChecklist } from './emergency-checklist';
 import { provideHttpClient } from '@angular/common/http';
 import { provideZonelessChangeDetection } from '@angular/core';
-import { EmergencyProtocol } from '../services/emergency.service';
+import { EmergencyProtocol, EmergencyService } from '../services/emergency.service';
 
 describe('EmergencyChecklist', () => {
   let component: EmergencyChecklist;
@@ -206,5 +206,30 @@ describe('EmergencyChecklist', () => {
     expect(compiled.querySelector('.protocol-form.is-modal-layout')).toBeTruthy();
     expect(compiled.querySelector('.modal-side-column .modal-details-card')).toBeTruthy();
     expect(compiled.querySelector('#caller-details-panel')).toBeTruthy();
+  });
+
+  it('should not mutate active EmergencyService session when syncActiveSession is false (F1)', () => {
+    const emergencyService = TestBed.inject(EmergencyService);
+    const updateSpy = spyOn(emergencyService, 'updateProtocol');
+    const emitSpy = spyOn(component.protocolChange, 'emit');
+
+    expect(component.syncActiveSession()).toBeFalse();
+    component.onFieldChange();
+
+    expect(updateSpy).not.toHaveBeenCalled();
+    expect(emitSpy).toHaveBeenCalled();
+  });
+
+  it('should update active EmergencyService session when syncActiveSession is true (F1)', () => {
+    const emergencyService = TestBed.inject(EmergencyService);
+    const updateSpy = spyOn(emergencyService, 'updateProtocol');
+    const emitSpy = spyOn(component.protocolChange, 'emit');
+
+    fixture.componentRef.setInput('syncActiveSession', true);
+    fixture.detectChanges();
+    component.onFieldChange();
+
+    expect(updateSpy).toHaveBeenCalled();
+    expect(emitSpy).toHaveBeenCalled();
   });
 });

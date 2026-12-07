@@ -5,6 +5,7 @@
     type="button"
     class="rg-dialog-close-btn"
     (click)="requestClose()"
+    [disabled]="isSaving"
     aria-label="Dialog schließen"
     title="Schließen (Esc)"
   >
@@ -13,23 +14,34 @@
 </h2>
 
 <mat-dialog-content class="custom-dialog-content">
+  @if (saveError) {
+    <div class="rg-modal-inline-error" role="alert">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span class="error-text">{{ saveError }}</span>
+      <button
+        type="button"
+        class="btn-dismiss-inline-error"
+        (click)="dismissSaveError()"
+        aria-label="Fehlermeldung schließen"
+      >
+        <mat-icon aria-hidden="true">close</mat-icon>
+      </button>
+    </div>
+  }
   <form [formGroup]="measureForm" class="dialog-form-grid">
 
     <!-- LINKE SPALTE: Stammdaten & Tags (analog zum Einsatzplan) -->
     <div class="form-column main-info">
       @if (data?.measure) {
-        <div class="meta-info-box">
-          <mat-form-field appearance="outline" class="full-width read-only-field">
-            <mat-label>Ersteller</mat-label>
-            <mat-icon matPrefix>person</mat-icon>
-            <input matInput [value]="data.measure.author || 'System'" readonly>
-          </mat-form-field>
-
-          <mat-form-field appearance="outline" class="full-width read-only-field">
-            <mat-label>Erstellt am</mat-label>
-            <mat-icon matPrefix>calendar_today</mat-icon>
-            <input matInput [value]="data.measure.createdAt | date:'short'" readonly>
-          </mat-form-field>
+        <div class="edit-meta-strip">
+          <div class="edit-meta-item">
+            <mat-icon aria-hidden="true">person</mat-icon>
+            <span><strong>Ersteller:</strong> {{ data.measure.author || 'System' }}</span>
+          </div>
+          <div class="edit-meta-item">
+            <mat-icon aria-hidden="true">calendar_today</mat-icon>
+            <span><strong>Erstellt am:</strong> {{ data.measure.createdAt | date:'short' }}</span>
+          </div>
         </div>
       }
 
@@ -164,6 +176,7 @@
                 <span>Grafik verknüpft</span>
               </span>
             </div>
+            <span class="media-replace-hint">Tipp: Neues Bild jederzeit per Strg+V oder Drag &amp; Drop ersetzen</span>
           } @else {
             <button type="button" class="empty-dropzone" (click)="triggerFileSelect()">
               <mat-icon class="drop-icon" aria-hidden="true">cloud_upload</mat-icon>
@@ -188,7 +201,7 @@
         <span>Ungespeicherte Änderungen verwerfen?</span>
       </span>
       <div class="rg-discard-actions">
-        <button type="button" class="rg-discard-keep" (click)="cancelDiscard()">
+        <button #discardKeepBtn type="button" class="rg-discard-keep" (click)="cancelDiscard()">
           Weiter bearbeiten
         </button>
         <button type="button" class="rg-discard-confirm" (click)="confirmDiscard()">
@@ -197,14 +210,14 @@
       </div>
     </div>
   } @else {
-    <button mat-button type="button" class="cancel-btn" (click)="requestClose()">Abbrechen</button>
+    <button mat-button type="button" class="cancel-btn" (click)="requestClose()" [disabled]="isSaving">Abbrechen</button>
     <button mat-flat-button
             type="button"
             class="submit-btn"
             (click)="submit()"
-            [disabled]="!isMeasureValid()">
-      <mat-icon>{{ data?.measure ? 'save' : 'check' }}</mat-icon>
-      <span>{{ data?.measure ? 'Speichern' : 'Maßnahme erstellen' }}</span>
+            [disabled]="!isMeasureValid() || isSaving">
+      <mat-icon>{{ isSaving ? 'hourglass_top' : (data?.measure ? 'save' : 'check') }}</mat-icon>
+      <span>{{ isSaving ? 'Speichert…' : (data?.measure ? 'Speichern' : 'Maßnahme erstellen') }}</span>
     </button>
   }
 </mat-dialog-actions>

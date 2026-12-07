@@ -138,20 +138,12 @@ export class InstructionMenu implements OnInit, OnDestroy {
     );
 
     dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        this.service.createMeasure(result.name, result.description, result.imageUrl, result.tags).subscribe({
-          next: (newMeasure) => {
-            this.addMeasure(newMeasure);
-            this.snackBar.open(`Sofortmaßnahme „${newMeasure.name}“ erstellt`, 'OK', {
-              duration: 3500
-            });
-            this.cdr.markForCheck();
-          },
-          error: (err) => {
-            console.error('Failed to create measure', err);
-            this.snackBar.open('Fehler beim Erstellen der Maßnahme', 'Schließen', { duration: 4000 });
-          }
+      if (result?.saved && result.measure) {
+        this.addMeasure(result.measure);
+        this.snackBar.open(`Sofortmaßnahme „${result.measure.name}“ erstellt`, 'OK', {
+          duration: 3500
         });
+        this.cdr.markForCheck();
       }
     });
   }
@@ -168,19 +160,11 @@ export class InstructionMenu implements OnInit, OnDestroy {
     );
 
     dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        this.service.editMeasure(measure, result.name, result.description, result.imageUrl, result.tags).subscribe({
-          next: () => {
-            this.snackBar.open(`Sofortmaßnahme „${result.name}“ gespeichert`, 'OK', {
-              duration: 3500
-            });
-            this.cdr.markForCheck();
-          },
-          error: (err) => {
-            console.error('Failed to edit measure', err);
-            this.snackBar.open('Fehler beim Speichern der Maßnahme', 'Schließen', { duration: 4000 });
-          }
+      if (result?.saved && result.measure) {
+        this.snackBar.open(`Sofortmaßnahme „${result.measure.name}“ gespeichert`, 'OK', {
+          duration: 3500
         });
+        this.cdr.markForCheck();
       }
     });
   }
@@ -233,19 +217,11 @@ export class InstructionMenu implements OnInit, OnDestroy {
     );
 
     dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        this.service.createPlan(result.name, result.selectedMeasures, result.tags).subscribe({
-          next: (newPlan) => {
-            this.snackBar.open(`Einsatzplan „${newPlan.name}“ erfolgreich erstellt`, 'OK', {
-              duration: 3500
-            });
-            this.cdr.markForCheck();
-          },
-          error: (err) => {
-            console.error('Failed to create plan', err);
-            this.snackBar.open('Fehler beim Erstellen des Plans', 'Schließen', { duration: 4000 });
-          }
+      if (result?.saved && result.plan) {
+        this.snackBar.open(`Einsatzplan „${result.plan.name}“ erfolgreich erstellt`, 'OK', {
+          duration: 3500
         });
+        this.cdr.markForCheck();
       }
     });
   }
@@ -262,19 +238,11 @@ export class InstructionMenu implements OnInit, OnDestroy {
     );
 
     dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        this.service.editPlan(plan, result.name, result.selectedMeasures, result.tags).subscribe({
-          next: () => {
-            this.snackBar.open(`Einsatzplan „${result.name}“ aktualisiert`, 'OK', {
-              duration: 3500
-            });
-            this.cdr.markForCheck();
-          },
-          error: (err) => {
-            console.error('Failed to edit plan', err);
-            this.snackBar.open('Fehler beim Aktualisieren des Plans', 'Schließen', { duration: 4000 });
-          }
+      if (result?.saved && result.plan) {
+        this.snackBar.open(`Einsatzplan „${result.plan.name}“ aktualisiert`, 'OK', {
+          duration: 3500
         });
+        this.cdr.markForCheck();
       }
     });
   }

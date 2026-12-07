@@ -640,7 +640,7 @@
                 <span>Es gibt ungespeicherte Änderungen am Einsatzprotokoll. Wirklich verwerfen?</span>
               </span>
               <div class="rg-discard-actions">
-                <button type="button" class="rg-discard-keep" (click)="cancelDiscardProtocolChanges()">
+                <button #discardKeepBtn type="button" class="rg-discard-keep" (click)="cancelDiscardProtocolChanges()">
                   Weiter bearbeiten
                 </button>
                 <button type="button" class="rg-discard-confirm" (click)="confirmDiscardProtocolChanges()">
@@ -665,8 +665,14 @@
               type="button"
               class="btn-archive-protocol"
               (click)="toggleArchiveSelectedEmergency()"
-              [disabled]="isArchivingProtocol() || loadingProtocol()"
-              [title]="selectedEmergency()!.isArchived ? 'Diesen Notfall aus dem Archiv wiederherstellen' : 'Diesen Notfall archivieren (bleibt erhalten)'"
+              [disabled]="isArchivingProtocol() || loadingProtocol() || (!selectedEmergency()!.isArchived && hasUnsavedChanges())"
+              [title]="
+                !selectedEmergency()!.isArchived && hasUnsavedChanges()
+                  ? 'Bitte Änderungen zuerst speichern, bevor der Notfall archiviert wird'
+                  : (selectedEmergency()!.isArchived
+                      ? 'Diesen Notfall aus dem Archiv wiederherstellen'
+                      : 'Diesen Notfall archivieren (bleibt erhalten)')
+              "
             >
               <mat-icon>{{ selectedEmergency()!.isArchived ? 'unarchive' : 'archive' }}</mat-icon>
               <span>

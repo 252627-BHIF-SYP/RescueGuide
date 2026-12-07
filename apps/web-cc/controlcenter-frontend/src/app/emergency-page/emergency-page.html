@@ -123,6 +123,10 @@
                 <span class="kbd-combo"><kbd>↑</kbd><kbd>↓</kbd> + <kbd>Enter</kbd></span>
               </div>
               <div class="shortcut-row">
+                <span>Eintrag-Vorschau</span>
+                <span class="kbd-combo"><kbd>Umschalt</kbd>+<kbd>Enter</kbd></span>
+              </div>
+              <div class="shortcut-row">
                 <span>Schritt steuern</span>
                 <span class="kbd-combo"><kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>←/→</kbd></span>
               </div>
@@ -182,7 +186,7 @@
       <div class="workspace-tab-content">
         <div id="tab-panel-checklist" class="tab-pane" role="tabpanel" aria-labelledby="tab-checklist"
           [class.tab-hidden]="activeTab !== 'checklist'">
-          <app-emergency-checklist [emergencyData]="emergencyData()" [meta]="reviewMeta()"></app-emergency-checklist>
+          <app-emergency-checklist [emergencyData]="emergencyData()" [meta]="reviewMeta()" [syncActiveSession]="true"></app-emergency-checklist>
         </div>
         <div id="tab-panel-plans" class="tab-pane" role="tabpanel" aria-labelledby="tab-plans"
           [class.tab-hidden]="activeTab !== 'plans'">
@@ -218,8 +222,22 @@
         </div>
       </div>
       <div class="map-frame-wrapper">
-        <iframe #mapIframe [src]="mapUrl!" width="100%" height="100%" style="border:0; display:block;"
-          loading="lazy"></iframe>
+        @if (!mapLoaded()) {
+          <div class="map-loading-overlay" role="status">
+            <mat-icon aria-hidden="true">map</mat-icon>
+            <span>Karte wird geladen…</span>
+          </div>
+        }
+        <iframe
+          #mapIframe
+          title="Einsatzort auf Google Maps"
+          [src]="mapUrl!"
+          width="100%"
+          height="100%"
+          style="border:0; display:block;"
+          loading="lazy"
+          (load)="onMapLoad()"
+        ></iframe>
       </div>
     </div>
   </div>
@@ -228,10 +246,11 @@
   <!-- End Call Confirmation Modal (P0 Safety Barrier) -->
   @if (showEndConfirm()) {
   <div class="confirm-modal-backdrop rg-origin-backdrop" [class.is-closing]="isEndConfirmClosing()"
-    (click)="cancelEndCall()" role="alertdialog" aria-modal="true" aria-labelledby="end-call-confirm-title"
-    aria-describedby="end-call-confirm-desc">
+    (click)="cancelEndCall()">
     <div class="confirm-modal-card rg-origin-modal" [class.is-closing]="isEndConfirmClosing()"
-      [ngStyle]="endConfirmOriginStyle()" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+      [ngStyle]="endConfirmOriginStyle()" role="alertdialog" aria-modal="true"
+      aria-labelledby="end-call-confirm-title" aria-describedby="end-call-confirm-desc"
+      cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
       (click)="$event.stopPropagation()">
       <div class="confirm-modal-header">
         <div class="confirm-icon-ring">
@@ -312,7 +331,7 @@
       <!-- Modal Footer -->
       <footer class="modal-footer">
         @if (showReviewExitConfirm()) {
-          <div class="rg-discard-banner" role="alert">
+          <div class="rg-discard-banner rg-confirm-banner--primary" role="region" aria-label="Nachbearbeitung abschließen">
             <span class="rg-discard-text">
               <mat-icon aria-hidden="true">info</mat-icon>
               <span>
@@ -320,10 +339,10 @@
               </span>
             </span>
             <div class="rg-discard-actions">
-              <button type="button" class="rg-discard-keep" (click)="cancelCloseReview()">
+              <button #reviewKeepBtn type="button" class="rg-discard-keep" (click)="cancelCloseReview()">
                 Weiter prüfen
               </button>
-              <button type="button" class="rg-discard-confirm" (click)="finishReviewAndExit()">
+              <button type="button" class="rg-confirm-primary" (click)="finishReviewAndExit()">
                 {{ hasUnsavedChanges() ? 'Speichern & abschließen' : 'Zum Dashboard' }}
               </button>
             </div>

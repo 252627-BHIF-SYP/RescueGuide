@@ -1054,200 +1054,34 @@ h2 {
   }
 }
 
-// ── Protokoll-Modal Styling ──────────────────────────────────────────
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.65);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 12px 16px;
-  box-sizing: border-box;
-}
-
-.protocol-modal {
-  width: var(--rg-modal-wide);
-  max-width: 100%;
-  height: auto;
-  max-height: min(var(--rg-dialog-max-height), calc(100dvh - 24px));
-  background: #ffffff;
-  border-radius: 8px;
-  border: 1px solid oklch(0.8690 0.0198 252.89);
-  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.25);
+// ── Protokoll-Modal Dashboard-spezifische Elemente ───────────────────
+.modal-status-box {
+  margin: auto;
+  padding: 30px;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-}
-
-.modal-header {
-  padding: 12px 20px;
-  background: #ffffff;
-  border-bottom: 1px solid oklch(0.9160 0.0173 256.28);
-  display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-shrink: 0;
+  gap: 12px;
+  color: #475569;
+  font-size: 0.9rem;
 
-  .modal-title-left {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .title-icon-bubble {
-    width: 34px;
-    height: 34px;
-    border-radius: 6px;
-    background: $rg-blue-soft;
-    color: $rg-blue;
-    border: 1px solid $rg-blue-border;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    mat-icon {
-      font-size: 20px;
-      width: 20px;
-      height: 20px;
-    }
-  }
-
-  .title-text {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-    flex-wrap: wrap;
-
-    h2 {
-      margin: 0;
-      font-size: 1.05rem;
-      font-weight: 800;
-      color: $rg-blue;
-      white-space: nowrap;
-    }
-
-    p {
-      margin: 0;
-      font-size: 0.78rem;
-      color: $text-muted;
-      font-weight: 500;
-    }
-  }
-
-  .modal-header-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .btn-close-modal {
-    position: relative;
-    appearance: none;
-    border: none;
-    background: transparent;
-    color: $text-muted;
+  mat-icon {
+    font-size: 32px;
     width: 32px;
     height: 32px;
-    border-radius: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: var(--rg-transition-ui);
+    color: $rg-blue;
+  }
 
-    &::after {
-      content: '';
-      position: absolute;
-      inset: -6px;
-    }
+  &.error {
+    color: $rg-red-dark;
 
     mat-icon {
-      font-size: 20px;
-      width: 20px;
-      height: 20px;
-    }
-
-    &:hover {
-      background: $rg-red-soft;
       color: $rg-red;
     }
   }
 }
 
-.modal-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  background: #f8fafc;
-  padding: 16px 22px;
-  display: flex;
-  flex-direction: column;
-
-  .modal-status-box {
-    margin: auto;
-    padding: 30px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-    color: #475569;
-    font-size: 0.9rem;
-
-    mat-icon {
-      font-size: 32px;
-      width: 32px;
-      height: 32px;
-      color: $rg-blue;
-    }
-
-    &.error {
-      color: $rg-red-dark;
-
-      mat-icon {
-        color: $rg-red;
-      }
-    }
-  }
-
-  .modal-form-container {
-    --rg-protocol-form-max-width: 1260px;
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-
-    app-emergency-checklist {
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-    }
-  }
-}
-
-.modal-footer {
-  padding: 12px 20px;
-  background: #ffffff;
-  border-top: 1px solid oklch(0.9160 0.0173 256.28);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-shrink: 0;
-
-  .footer-left,
-  .footer-right {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-  }
-
+.protocol-modal .modal-footer {
   .save-toast-msg {
     display: inline-flex;
     align-items: center;
@@ -1270,7 +1104,6 @@ h2 {
     }
   }
 
-  .btn-export-pdf,
   .btn-archive-protocol,
   .btn-save-changes {
     position: relative;
@@ -1282,13 +1115,8 @@ h2 {
     gap: 6px;
     font-size: 0.82rem;
     font-family: inherit;
+    min-height: 36px;
     transition: var(--rg-transition-ui);
-
-    &::after {
-      content: '';
-      position: absolute;
-      inset: -7px -5px;
-    }
 
     mat-icon {
       font-size: 16px;
@@ -1299,20 +1127,6 @@ h2 {
     &:disabled {
       opacity: 0.5;
       cursor: not-allowed;
-    }
-  }
-
-  .btn-export-pdf {
-    border: 1px solid $border-alpha;
-    background: $surface;
-    color: $text;
-    font-weight: 700;
-    padding: 7px 15px;
-
-    &:hover:not(:disabled) {
-      background: $rg-blue-soft;
-      color: $rg-blue;
-      border-color: $rg-blue-border;
     }
   }
 

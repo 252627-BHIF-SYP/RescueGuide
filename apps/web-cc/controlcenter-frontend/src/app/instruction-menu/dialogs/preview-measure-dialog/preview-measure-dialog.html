@@ -14,29 +14,35 @@
 
 <mat-dialog-content class="custom-dialog-content">
   <div class="preview-dialog-body">
-  <div class="measure-meta-banner">
-    @if (data.measure.author) {
-      <div class="meta-item">
-        <mat-icon>person</mat-icon>
-        <span><strong>Ersteller:</strong> {{ data.measure.author }}</span>
-      </div>
-    }
-    @if (data.measure.createdAt) {
-      <div class="meta-item">
-        <mat-icon>calendar_today</mat-icon>
-        <span><strong>Erstellt am:</strong> {{ data.measure.createdAt | date:'medium' }}</span>
-      </div>
-    }
-  </div>
+  @if (data.measure.author || data.measure.createdAt || data.measure.tags?.length) {
+    <div class="plan-meta-strip">
+      @if (data.measure.author || data.measure.createdAt) {
+        <div class="plan-meta-items">
+          @if (data.measure.author) {
+            <div class="meta-item">
+              <mat-icon>person</mat-icon>
+              <span><strong>Ersteller:</strong> {{ data.measure.author }}</span>
+            </div>
+          }
+          @if (data.measure.createdAt) {
+            <div class="meta-item">
+              <mat-icon>calendar_today</mat-icon>
+              <span><strong>Erstellt am:</strong> {{ data.measure.createdAt | date:'medium' }}</span>
+            </div>
+          }
+        </div>
+      }
 
-  @if (data.measure.tags?.length) {
-    <div class="measure-tags-banner">
-      <mat-icon class="tags-icon" aria-hidden="true">sell</mat-icon>
-      <div class="tags-row">
-        @for (tag of data.measure.tags; track tag) {
-          <span class="preview-tag-pill">{{ tag }}</span>
-        }
-      </div>
+      @if (data.measure.tags?.length) {
+        <div class="plan-tags-inline" [class.has-meta-above]="data.measure.author || data.measure.createdAt">
+          <mat-icon class="tags-icon" aria-hidden="true">sell</mat-icon>
+          <div class="tags-row">
+            @for (tag of data.measure.tags; track tag) {
+              <span class="preview-tag-pill">{{ tag }}</span>
+            }
+          </div>
+        </div>
+      }
     </div>
   }
 

@@ -1,6 +1,6 @@
-import { Component, Inject, ChangeDetectorRef, OnInit, OnDestroy } from '@angular/core';
+import { Component, Inject, ChangeDetectorRef, OnInit, OnDestroy, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormsModule } from '@angular/forms';
+import { ReactiveFormsModule, FormBuilder, FormGroup, AbstractControl, ValidationErrors, FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule, MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -11,6 +11,7 @@ import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/ma
 import { CdkDragDrop, moveItemInArray, CdkDropList, CdkDrag, CdkDragPlaceholder, CdkDragPreview } from '@angular/cdk/drag-drop';
 import { InstructionMenuService, Measure } from '../../../services/instruction-menu.service';
 import { CreateMeasureDialog } from '../create-measure-dialog/create-measure-dialog';
+import { PreviewMeasureDialog } from '../preview-measure-dialog/preview-measure-dialog';
 import { openDialogFromTrigger, RG_DIALOG_SIZES } from '../../../utils/dialog-origin.util';
 import { Subscription } from 'rxjs';
 
@@ -37,6 +38,7 @@ import { Subscription } from 'rxjs';
   ]
 })
 export class CreatePlanDialog implements OnInit, OnDestroy {
+  @ViewChild('discardKeepBtn') discardKeepBtn?: ElementRef<HTMLButtonElement>;
   planForm: FormGroup;
   availableMeasures: Measure[] = [];
   filteredAvailableMeasures: Measure[] = [];
@@ -48,6 +50,8 @@ export class CreatePlanDialog implements OnInit, OnDestroy {
   measureSearch = '';
   inlineMeasureError: string | null = null;
   showDiscardConfirm = false;
+  isSaving = false;
+  saveError: string | null = null;
 
   private initialSnapshot = '';
   private dialogSubs = new Subscription();
@@ -124,8 +128,11 @@ export class CreatePlanDialog implements OnInit, OnDestroy {
     this.orderedSelectedMeasures = [...(data?.plan?.measures || [])];
     this.tags = Array.isArray(data?.plan?.tags) ? [...data.plan.tags] : [];
 
+    const trimmedRequired = (ctrl: AbstractControl): ValidationErrors | null =>
+      (ctrl.value || '').trim().length > 0 ? null : { required: true };
+
     this.planForm = this.fb.group({
-      name: [data?.plan?.name || '', Validators.required],
+      name: [data?.plan?.name || '', trimmedRequired],
       selectedMeasures: [this.orderedSelectedMeasures]
     });
     this.initialSnapshot = this.buildSnapshot();
@@ -203,12 +210,19 @@ export class CreatePlanDialog implements OnInit, OnDestroy {
   }
 
   requestClose(): void {
+    if (this.isSaving) return;
     if (this.hasUnsavedChanges()) {
       this.showDiscardConfirm = true;
       this.cdr.detectChanges();
+      setTimeout(() => this.discardKeepBtn?.nativeElement?.focus(), 0);
       return;
     }
     this.dialogRef.close();
+  }
+
+  dismissSaveError(): void {
+    this.saveError = null;
+    this.cdr.detectChanges();
   }
 
   cancelDiscard(): void {
@@ -310,22 +324,28 @@ export class CreatePlanDialog implements OnInit, OnDestroy {
     );
 
     dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        this.service.createMeasure(result.name, result.description, result.imageUrl, result.tags).subscribe({
-          next: (newMeasure) => {
-            this.tempMeasureIds.push(newMeasure.id);
-            const currentSelected = this.planForm.get('selectedMeasures')?.value || [];
-            this.planForm.get('selectedMeasures')?.setValue([...currentSelected, newMeasure]);
-            this.cdr.detectChanges();
-          },
-          error: (err) => {
-            console.error('Failed to create new measure from plan dialog', err);
-            this.inlineMeasureError = 'Die neue Maßnahme konnte nicht erstellt werden. Bitte erneut versuchen.';
-            this.cdr.detectChanges();
-          }
-        });
+      if (result?.saved && result.measure) {
+        const newMeasure: Measure = result.measure;
+        this.tempMeasureIds.push(newMeasure.id);
+        const currentSelected = this.planForm.get('selectedMeasures')?.value || [];
+        this.planForm.get('selectedMeasures')?.setValue([...currentSelected, newMeasure]);
+        this.cdr.detectChanges();
       }
     });
+  }
+
+  previewMeasure(measure: Measure, event: Event): void {
+    event.stopPropagation();
+    openDialogFromTrigger(
+      this.dialog,
+      PreviewMeasureDialog,
+      {
+        ...RG_DIALOG_SIZES.md,
+        panelClass: 'preview-measure-dialog',
+        data: { measure },
+      },
+      event,
+    );
   }
 
   moveSelectedMeasure(index: number, delta: -1 | 1, event: Event): void {
@@ -346,12 +366,52 @@ export class CreatePlanDialog implements OnInit, OnDestroy {
   }
 
   submit() {
-    if (!this.isPlanValid()) return;
-    this.isSubmitted = true;
-    this.dialogRef.close({
-      name: this.planForm.get('name')?.value,
-      selectedMeasures: this.orderedSelectedMeasures,
-      tags: this.tags
+    if (!this.isPlanValid() || this.isSaving) return;
+
+    const name = (this.planForm.get('name')?.value || '').trim();
+    this.isSaving = true;
+    this.saveError = null;
+    this.cdr.detectChanges();
+
+    if (this.data?.plan) {
+      this.service.editPlan(this.data.plan, name, this.orderedSelectedMeasures, this.tags).subscribe({
+        next: () => {
+          this.isSaving = false;
+          this.isSubmitted = true;
+          this.dialogRef.close({
+            saved: true,
+            plan: {
+              ...this.data.plan,
+              name,
+              measures: [...this.orderedSelectedMeasures],
+              tags: [...this.tags],
+            },
+          });
+        },
+        error: (err) => {
+          console.error('Failed to edit plan', err);
+          this.isSaving = false;
+          this.saveError =
+            'Einsatzplan konnte nicht aktualisiert werden. Ihre Eingaben bleiben erhalten – bitte erneut versuchen.';
+          this.cdr.detectChanges();
+        },
+      });
+      return;
+    }
+
+    this.service.createPlan(name, this.orderedSelectedMeasures, this.tags).subscribe({
+      next: (newPlan) => {
+        this.isSaving = false;
+        this.isSubmitted = true;
+        this.dialogRef.close({ saved: true, plan: newPlan });
+      },
+      error: (err) => {
+        console.error('Failed to create plan', err);
+        this.isSaving = false;
+        this.saveError =
+          'Einsatzplan konnte nicht erstellt werden. Ihre Eingaben bleiben erhalten – bitte erneut versuchen.';
+        this.cdr.detectChanges();
+      },
     });
   }
 

@@ -5,6 +5,7 @@
     type="button"
     class="rg-dialog-close-btn"
     (click)="requestClose()"
+    [disabled]="isSaving"
     aria-label="Dialog schließen"
     title="Schließen (Esc)"
   >
@@ -13,23 +14,34 @@
 </h2>
 
 <mat-dialog-content class="custom-dialog-content">
+  @if (saveError) {
+    <div class="rg-modal-inline-error" role="alert">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span class="error-text">{{ saveError }}</span>
+      <button
+        type="button"
+        class="btn-dismiss-inline-error"
+        (click)="dismissSaveError()"
+        aria-label="Fehlermeldung schließen"
+      >
+        <mat-icon aria-hidden="true">close</mat-icon>
+      </button>
+    </div>
+  }
   <form [formGroup]="planForm" class="dialog-form-grid">
 
     <!-- LINKE SPALTE: Plan-Stammdaten & Tags -->
     <div class="form-column main-info">
       @if (data?.plan) {
-        <div class="meta-info-box">
-          <mat-form-field appearance="outline" class="full-width read-only-field">
-            <mat-label>Ersteller</mat-label>
-            <mat-icon matPrefix>person</mat-icon>
-            <input matInput [value]="data.plan.author || 'System'" readonly>
-          </mat-form-field>
-
-          <mat-form-field appearance="outline" class="full-width read-only-field">
-            <mat-label>Erstellt am</mat-label>
-            <mat-icon matPrefix>calendar_today</mat-icon>
-            <input matInput [value]="data.plan.createdAt | date:'short'" readonly>
-          </mat-form-field>
+        <div class="edit-meta-strip">
+          <div class="edit-meta-item">
+            <mat-icon aria-hidden="true">person</mat-icon>
+            <span><strong>Ersteller:</strong> {{ data.plan.author || 'System' }}</span>
+          </div>
+          <div class="edit-meta-item">
+            <mat-icon aria-hidden="true">calendar_today</mat-icon>
+            <span><strong>Erstellt am:</strong> {{ data.plan.createdAt | date:'short' }}</span>
+          </div>
         </div>
       }
 
@@ -180,10 +192,21 @@
         <div class="selection-list-container">
           <mat-selection-list formControlName="selectedMeasures" [compareWith]="compareMeasures" color="primary">
             @for (measure of filteredAvailableMeasures; track measure.id) {
-              <mat-list-option [value]="measure" class="custom-select-option">
-                <mat-icon matListItemIcon class="option-icon">medical_services</mat-icon>
-                <span matListItemTitle class="measure-title">{{ measure.name }}</span>
-              </mat-list-option>
+              <div class="catalog-option-row">
+                <mat-list-option [value]="measure" class="custom-select-option">
+                  <mat-icon matListItemIcon class="option-icon">medical_services</mat-icon>
+                  <span matListItemTitle class="measure-title">{{ measure.name }}</span>
+                </mat-list-option>
+                <button
+                  type="button"
+                  class="btn-preview-measure"
+                  (click)="previewMeasure(measure, $event)"
+                  [attr.aria-label]="'Vorschau für ' + measure.name"
+                  title="Maßnahme ansehen"
+                >
+                  <mat-icon aria-hidden="true">visibility</mat-icon>
+                </button>
+              </div>
             }
             @if (filteredAvailableMeasures.length === 0) {
               <div class="empty-state-nested">
@@ -307,7 +330,7 @@
         <span>Ungespeicherte Änderungen am Einsatzplan verwerfen?</span>
       </span>
       <div class="rg-discard-actions">
-        <button type="button" class="rg-discard-keep" (click)="cancelDiscard()">
+        <button #discardKeepBtn type="button" class="rg-discard-keep" (click)="cancelDiscard()">
           Weiter bearbeiten
         </button>
         <button type="button" class="rg-discard-confirm" (click)="confirmDiscard()">
@@ -316,10 +339,10 @@
       </div>
     </div>
   } @else {
-    <button mat-button type="button" class="cancel-btn" (click)="requestClose()">Abbrechen</button>
-    <button mat-flat-button type="button" class="submit-btn" (click)="submit()" [disabled]="!isPlanValid()">
-      <mat-icon>{{ data?.plan ? 'save' : 'check' }}</mat-icon>
-      <span>{{ data?.plan ? 'Speichern' : 'Plan erstellen' }}</span>
+    <button mat-button type="button" class="cancel-btn" (click)="requestClose()" [disabled]="isSaving">Abbrechen</button>
+    <button mat-flat-button type="button" class="submit-btn" (click)="submit()" [disabled]="!isPlanValid() || isSaving">
+      <mat-icon>{{ isSaving ? 'hourglass_top' : (data?.plan ? 'save' : 'check') }}</mat-icon>
+      <span>{{ isSaving ? 'Speichert…' : (data?.plan ? 'Speichern' : 'Plan erstellen') }}</span>
     </button>
   }
 </mat-dialog-actions>

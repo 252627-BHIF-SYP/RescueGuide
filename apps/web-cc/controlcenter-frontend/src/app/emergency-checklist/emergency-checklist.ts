@@ -22,6 +22,7 @@ export class EmergencyChecklist {
   meta = input<PdfExportMetadata | null>(null);
   defaultShowDetails = input<boolean>(false);
   modalLayout = input<boolean>(false);
+  syncActiveSession = input<boolean>(false);
 
   protocolChange = output<EmergencyProtocol>();
 
@@ -215,7 +216,9 @@ export class EmergencyChecklist {
   }
 
   onFieldChange() {
-    this.emergencyService.updateProtocol(this.emergencyData());
+    if (this.syncActiveSession()) {
+      this.emergencyService.updateProtocol(this.emergencyData());
+    }
     this.protocolChange.emit(this.emergencyData());
   }
 

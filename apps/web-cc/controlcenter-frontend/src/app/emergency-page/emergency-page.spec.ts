@@ -156,4 +156,49 @@ describe('EmergencyPage', () => {
     component.onFullscreenChange();
     expect(component.isMapFullscreen()).toBe(Boolean(document.fullscreenElement));
   });
+
+  it('should place role="alertdialog" on confirm-modal-card, add map iframe title, and style review exit primary banner (F5, F10)', () => {
+    component.showEndConfirm.set(true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const confirmBackdrop = compiled.querySelector('.confirm-modal-backdrop') as HTMLElement;
+    const confirmCard = compiled.querySelector('.confirm-modal-card') as HTMLElement;
+    expect(confirmBackdrop.getAttribute('role')).toBeNull();
+    expect(confirmCard.getAttribute('role')).toBe('alertdialog');
+
+    component.showEndConfirm.set(false);
+    component.isPostEmergencyReview.set(true);
+    component.showReviewExitConfirm.set(true);
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.rg-confirm-banner--primary .rg-confirm-primary')).toBeTruthy();
+
+    component.isPostEmergencyReview.set(false);
+    component.showReviewExitConfirm.set(false);
+    (component as any).applyLocation({ userId: 'u1', latitude: 48.2082, longitude: 16.3738 });
+    component.showMap.set(true);
+    fixture.detectChanges();
+
+    const iframe = compiled.querySelector('.map-frame-wrapper iframe') as HTMLIFrameElement;
+    expect(iframe).toBeTruthy();
+    expect(iframe.getAttribute('title')).toBe('Einsatzort auf Google Maps');
+  });
+
+  it('should ignore Escape key when an incoming alarm overlay is active (F2)', () => {
+    component.showEndConfirm.set(true);
+    fixture.detectChanges();
+
+    const alarmOverlay = document.createElement('div');
+    alarmOverlay.className = 'alarm-overlay';
+    document.body.appendChild(alarmOverlay);
+
+    try {
+      const escEv = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+      component.handleKeyboardEvent(escEv);
+      expect(component.showEndConfirm()).toBeTrue();
+    } finally {
+      alarmOverlay.remove();
+    }
+  });
 });

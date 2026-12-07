@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, HostListener, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, ElementRef, HostListener, inject, OnDestroy, OnInit, signal, ViewChild } from '@angular/core';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -80,6 +80,7 @@ export class Dashboard implements OnInit, OnDestroy {
 
   // Protokoll-Bearbeitung & Dialog (Issue 133 & 97)
   readonly selectedEmergency = signal<DashboardEmergency | null>(null);
+  @ViewChild('discardKeepBtn') discardKeepBtn?: ElementRef<HTMLButtonElement>;
   readonly selectedProtocol = signal<EmergencyProtocol | null>(null);
   readonly loadingProtocol = signal<boolean>(false);
   readonly protocolLoadError = signal<string>('');
@@ -346,6 +347,7 @@ export class Dashboard implements OnInit, OnDestroy {
 
   @HostListener('window:keydown.escape')
   onEscapeKey(): void {
+    if (document.querySelector('.alarm-overlay')) return;
     if (!this.selectedEmergency()) return;
     if (this.showDiscardConfirm()) {
       this.cancelDiscardProtocolChanges();
@@ -420,6 +422,7 @@ export class Dashboard implements OnInit, OnDestroy {
     if (!this.selectedEmergency() || this.isClosingProtocolModal()) return;
     if (!force && this.hasUnsavedChanges()) {
       this.showDiscardConfirm.set(true);
+      setTimeout(() => this.discardKeepBtn?.nativeElement?.focus(), 0);
       return;
     }
 
@@ -437,8 +440,11 @@ export class Dashboard implements OnInit, OnDestroy {
       this.initialProtocolSnapshot = '';
       this.isClosingProtocolModal.set(false);
       this.closeModalTimer = undefined;
-      if (triggerEl?.isConnected) {
-        triggerEl.focus();
+      const focusTarget = triggerEl?.matches('tr')
+        ? (triggerEl.querySelector<HTMLElement>('.incident-link, button') ?? triggerEl)
+        : triggerEl;
+      if (focusTarget?.isConnected) {
+        focusTarget.focus();
       }
     }, ORIGIN_CLOSE_DURATION_MS);
   }
@@ -607,6 +613,12 @@ export class Dashboard implements OnInit, OnDestroy {
   toggleArchiveSelectedEmergency(): void {
     const emergency = this.selectedEmergency();
     if (!emergency) return;
+    if (!emergency.isArchived && this.hasUnsavedChanges()) {
+      this.protocolActionError.set(
+        'Bitte speichern Sie Ihre Änderungen, bevor Sie den Notfall archivieren.',
+      );
+      return;
+    }
     if (emergency.isArchived) {
       this.unarchiveEmergency(emergency);
     } else {
