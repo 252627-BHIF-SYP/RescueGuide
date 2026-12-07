@@ -1,26 +1,26 @@
 // ── RG+ Design Tokens (Control Center Dashboard) ────────────────────────
-$rg-blue:        var(--rg-primary);
-$rg-blue-dark:   var(--rg-primary-dark);
-$rg-blue-hover:  var(--rg-primary-hover);
-$rg-blue-soft:   var(--rg-primary-soft);
+$rg-blue: var(--rg-primary);
+$rg-blue-dark: var(--rg-primary-dark);
+$rg-blue-hover: var(--rg-primary-hover);
+$rg-blue-soft: var(--rg-primary-soft);
 $rg-blue-border: var(--rg-primary-border);
 
-$rg-red:         var(--rg-danger);
-$rg-red-dark:    var(--rg-danger-dark);
-$rg-red-soft:    var(--rg-danger-soft);
-$rg-red-border:  var(--rg-danger-border);
+$rg-red: var(--rg-danger);
+$rg-red-dark: var(--rg-danger-dark);
+$rg-red-soft: var(--rg-danger-soft);
+$rg-red-border: var(--rg-danger-border);
 
-$surface:        var(--rg-surface);
-$canvas:         var(--rg-bg);
-$border:         var(--rg-border);
-$border-light:   var(--rg-border-light);
-$border-alpha:        oklch(0.2077 0.0398 265.75 / 0.14);
+$surface: var(--rg-surface);
+$canvas: var(--rg-bg);
+$border: var(--rg-border);
+$border-light: var(--rg-border-light);
+$border-alpha: oklch(0.2077 0.0398 265.75 / 0.14);
 $border-alpha-strong: oklch(0.2077 0.0398 265.75 / 0.26);
-$border-light-alpha:  oklch(0.2077 0.0398 265.75 / 0.08);
-$text:           var(--rg-text);
-$text-muted:     oklch(0.4455 0.0374 257.28);
-$success:        var(--rg-success);
-$success-soft:   var(--rg-success-soft);
+$border-light-alpha: oklch(0.2077 0.0398 265.75 / 0.08);
+$text: var(--rg-text);
+$text-muted: oklch(0.4455 0.0374 257.28);
+$success: var(--rg-success);
+$success-soft: var(--rg-success-soft);
 
 :host {
   display: block;
@@ -70,7 +70,7 @@ h1 {
   line-height: 1.15;
 }
 
-section + section {
+section+section {
   margin-top: 16px;
 }
 
@@ -652,7 +652,7 @@ h2 {
     bottom: 84px;
   }
 
-  > mat-icon {
+  >mat-icon {
     font-size: 18px;
     width: 18px;
     height: 18px;
@@ -670,7 +670,7 @@ h2 {
     border-color: $rg-red-border;
     color: $rg-red-dark;
 
-    > mat-icon {
+    >mat-icon {
       color: $rg-red;
     }
   }
@@ -1095,10 +1095,12 @@ h2 {
   }
 
   .btn-archive-protocol,
-  .btn-save-changes {
+  .btn-save-changes,
+  .btn-edit-protocol,
+  .btn-cancel-edit {
     position: relative;
     appearance: none;
-    border-radius: 4px;
+    border-radius: 6px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -1117,6 +1119,37 @@ h2 {
     &:disabled {
       opacity: 0.5;
       cursor: not-allowed;
+    }
+  }
+
+  .archive-dirty-hint {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--rg-text-muted);
+  }
+
+  .btn-cancel-edit {
+    background: var(--rg-surface);
+    border: 1px solid oklch(0.8690 0.0198 252.89);
+    color: var(--rg-text);
+    font-weight: 600;
+    padding: 7px 14px;
+
+    &:hover:not(:disabled) {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+  }
+
+  .btn-edit-protocol {
+    background: var(--rg-primary);
+    border: 1px solid var(--rg-primary);
+    color: #ffffff;
+    font-weight: 700;
+    padding: 7px 16px;
+
+    &:hover:not(:disabled) {
+      filter: brightness(0.92);
     }
   }
 
@@ -1216,14 +1249,15 @@ h2 {
 
 .modal-skeleton {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: 1fr;
+  gap: 18px;
   width: 100%;
-  max-width: 1160px;
+  max-width: 1260px;
   margin: 0 auto;
 
-  @media (max-width: 1059px) {
-    grid-template-columns: 1fr;
+  @media (min-width: 1060px) {
+    grid-template-columns: minmax(0, 1.32fr) minmax(340px, 0.92fr);
+    align-items: start;
   }
 
   .sk-panel {
@@ -1254,11 +1288,19 @@ h2 {
 }
 
 @keyframes rgSkeletonPulse {
-  0%, 100% { opacity: 1; }
-  50%      { opacity: 0.55; }
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .skeleton-row .sk,
   .modal-skeleton .sk,
   .spinning,
@@ -1273,6 +1315,7 @@ h2 {
     opacity: 0;
     transform: translateY(10px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -1284,13 +1327,15 @@ h2 {
     opacity: 0;
     transform: translateY(10px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
   }
 }
 
-@media (max-height: 560px), (max-width: 700px) {
+@media (max-height: 560px),
+(max-width: 700px) {
   .dashboard {
     height: auto;
     max-height: none;
@@ -1309,6 +1354,7 @@ h2 {
 
 @media (max-width: 600px) {
   .emergency-table {
+
     thead th,
     tbody td {
       padding-left: 12px;

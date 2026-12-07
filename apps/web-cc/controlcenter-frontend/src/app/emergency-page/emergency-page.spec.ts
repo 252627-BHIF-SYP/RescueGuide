@@ -145,6 +145,7 @@ describe('EmergencyPage', () => {
     expect(component.showReviewExitConfirm()).toBeFalse();
 
     const closeBtn = compiled.querySelector('.protocol-modal .btn-close-modal') as HTMLButtonElement;
+    component.hasUnsavedChanges.set(true);
     closeBtn.click();
     fixture.detectChanges();
     expect(component.isPostEmergencyReview()).toBeTrue();
@@ -214,5 +215,27 @@ describe('EmergencyPage', () => {
     tablist.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', cancelable: true }));
     fixture.detectChanges();
     expect(component.activeTab).toBe('checklist');
+  });
+
+  it('should finish review directly when requestCloseReview is called without unsaved changes (Critique #4)', () => {
+    const exitSpy = spyOn(component, 'finishReviewAndExit');
+    component.hasUnsavedChanges.set(false);
+    component.showReviewExitConfirm.set(false);
+
+    component.requestCloseReview();
+
+    expect(exitSpy).toHaveBeenCalledTimes(1);
+    expect(component.showReviewExitConfirm()).toBeFalse();
+  });
+
+  it('should prompt exit confirmation when requestCloseReview is called with unsaved changes (Critique #4)', () => {
+    const exitSpy = spyOn(component, 'finishReviewAndExit');
+    component.hasUnsavedChanges.set(true);
+    component.showReviewExitConfirm.set(false);
+
+    component.requestCloseReview();
+
+    expect(exitSpy).not.toHaveBeenCalled();
+    expect(component.showReviewExitConfirm()).toBeTrue();
   });
 });

@@ -23,8 +23,25 @@ export class EmergencyChecklist {
   defaultShowDetails = input<boolean>(false);
   modalLayout = input<boolean>(false);
   syncActiveSession = input<boolean>(false);
+  readOnly = input<boolean>(false);
 
   protocolChange = output<EmergencyProtocol>();
+
+  get activeAlarms(): Array<{ code: string; label: string; cssClass: string }> {
+    const data = this.emergencyData();
+    const alarms: Array<{ code: string; label: string; cssClass: string }> = [];
+    if (data.alarmedRD) alarms.push({ code: 'RD', label: 'Rettungsdienst', cssClass: 'rd' });
+    if (data.alarmedNA) alarms.push({ code: 'NA', label: 'Notarzt', cssClass: 'na' });
+    if (data.alarmedPol) alarms.push({ code: 'Pol', label: 'Polizei', cssClass: 'pol' });
+    if (data.alarmedFW) alarms.push({ code: 'FW', label: 'Feuerwehr', cssClass: 'fw' });
+    return alarms;
+  }
+
+  get alarmSummaryText(): string {
+    return this.activeAlarms.length > 0
+      ? this.activeAlarms.map((a) => a.code).join(', ')
+      : 'Keine';
+  }
 
   private emergencyService = inject(EmergencyService);
   public pdfExportService = inject(PdfExportService);

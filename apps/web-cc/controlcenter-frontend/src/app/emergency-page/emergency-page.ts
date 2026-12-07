@@ -412,6 +412,10 @@ export class EmergencyPage implements OnInit, OnDestroy {
 
   requestCloseReview(): void {
     if (this.isFinishingReview()) return;
+    if (!this.hasUnsavedChanges()) {
+      this.finishReviewAndExit();
+      return;
+    }
     this.showReviewExitConfirm.set(true);
     setTimeout(() => this.reviewKeepBtn?.nativeElement?.focus(), 0);
   }

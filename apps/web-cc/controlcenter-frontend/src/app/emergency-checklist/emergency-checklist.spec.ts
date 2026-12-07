@@ -232,4 +232,25 @@ describe('EmergencyChecklist', () => {
     expect(updateSpy).toHaveBeenCalled();
     expect(emitSpy).toHaveBeenCalled();
   });
+
+  it('should render summary strip and static caller section without accordion toggle in modalLayout (Critique #4)', () => {
+    fixture.componentRef.setInput('modalLayout', true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.protocol-summary-strip')).toBeTruthy();
+    expect(compiled.querySelector('.details-toggle-btn')).toBeNull();
+    expect(compiled.querySelector('#caller-details-panel.modal-details-open')).toBeTruthy();
+    expect(compiled.querySelector('.history-empty-state')).toBeTruthy();
+  });
+
+  it('should render Read-Only Dossier instead of form controls when readOnly is true (Critique #4)', () => {
+    fixture.componentRef.setInput('modalLayout', true);
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.dossier-grid')).toBeTruthy();
+    expect(compiled.querySelector('.protocol-form')).toBeNull();
+  });
 });

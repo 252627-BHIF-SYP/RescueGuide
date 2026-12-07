@@ -3,8 +3,6 @@ import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, AbstractControl, ValidationErrors, FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule, MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
 import { CdkDragDrop, moveItemInArray, CdkDropList, CdkDrag, CdkDragPlaceholder, CdkDragPreview } from '@angular/cdk/drag-drop';
@@ -25,8 +23,6 @@ import { Subscription } from 'rxjs';
     ReactiveFormsModule,
     MatDialogModule,
     MatButtonModule,
-    MatFormFieldModule,
-    MatInputModule,
     MatIconModule,
     MatAutocompleteModule,
     CdkDropList,
@@ -311,12 +307,13 @@ export class CreatePlanDialog implements OnInit, OnDestroy {
 
   createNewMeasure(event?: Event) {
     this.inlineMeasureError = null;
+    const planName = (this.planForm.get('name')?.value || '').trim();
     const dialogRef = openDialogFromTrigger(
       this.dialog,
       CreateMeasureDialog,
       {
-        ...RG_DIALOG_SIZES.xl,
-        data: {},
+        ...RG_DIALOG_SIZES.lg,
+        data: { planContextName: planName || 'Neuer Einsatzplan' },
       },
       event,
     );

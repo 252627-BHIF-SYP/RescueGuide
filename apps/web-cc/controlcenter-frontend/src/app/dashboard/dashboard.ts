@@ -86,12 +86,14 @@ export class Dashboard implements OnInit, OnDestroy {
   readonly protocolLoadError = signal<string>('');
   readonly protocolActionError = signal<string>('');
   readonly showDiscardConfirm = signal<boolean>(false);
+  readonly isEditingProtocol = signal<boolean>(false);
   readonly isSavingProtocol = signal<boolean>(false);
   readonly saveSuccess = signal<boolean>(false);
   readonly hasUnsavedChanges = signal<boolean>(false);
   readonly isClosingProtocolModal = signal<boolean>(false);
   readonly protocolOriginStyle = signal<Record<string, string>>({});
   private initialProtocolSnapshot = '';
+  private discardIntent: 'close' | 'cancel-edit' = 'close';
   private lastProtocolTriggerEl: HTMLElement | null = null;
   private closeModalTimer?: ReturnType<typeof setTimeout>;
 
@@ -401,7 +403,9 @@ export class Dashboard implements OnInit, OnDestroy {
     this.protocolLoadError.set('');
     this.protocolActionError.set('');
     this.showDiscardConfirm.set(false);
+    this.isEditingProtocol.set(false);
     this.saveSuccess.set(false);
+    this.discardIntent = 'close';
 
     this.emergencyService.getProtocolByEmergencyId(emergency.id).subscribe({
       next: (protocol) => {
@@ -421,6 +425,7 @@ export class Dashboard implements OnInit, OnDestroy {
   closeProtocolDialog(force = false): void {
     if (!this.selectedEmergency() || this.isClosingProtocolModal()) return;
     if (!force && this.hasUnsavedChanges()) {
+      this.discardIntent = 'close';
       this.showDiscardConfirm.set(true);
       setTimeout(() => this.discardKeepBtn?.nativeElement?.focus(), 0);
       return;
@@ -437,7 +442,9 @@ export class Dashboard implements OnInit, OnDestroy {
       this.protocolActionError.set('');
       this.saveSuccess.set(false);
       this.hasUnsavedChanges.set(false);
+      this.isEditingProtocol.set(false);
       this.initialProtocolSnapshot = '';
+      this.discardIntent = 'close';
       this.isClosingProtocolModal.set(false);
       this.closeModalTimer = undefined;
       const focusTarget = triggerEl?.matches('tr')
@@ -449,7 +456,35 @@ export class Dashboard implements OnInit, OnDestroy {
     }, ORIGIN_CLOSE_DURATION_MS);
   }
 
+  startEditingProtocol(): void {
+    if (!this.selectedProtocol() || this.loadingProtocol()) return;
+    this.protocolActionError.set('');
+    this.saveSuccess.set(false);
+    this.isEditingProtocol.set(true);
+  }
+
+  cancelEditingProtocol(): void {
+    if (this.hasUnsavedChanges()) {
+      this.discardIntent = 'cancel-edit';
+      this.showDiscardConfirm.set(true);
+      setTimeout(() => this.discardKeepBtn?.nativeElement?.focus(), 0);
+      return;
+    }
+    this.showDiscardConfirm.set(false);
+    this.isEditingProtocol.set(false);
+  }
+
   confirmDiscardProtocolChanges(): void {
+    if (this.discardIntent === 'cancel-edit') {
+      if (this.initialProtocolSnapshot) {
+        this.selectedProtocol.set(JSON.parse(this.initialProtocolSnapshot));
+      }
+      this.hasUnsavedChanges.set(false);
+      this.showDiscardConfirm.set(false);
+      this.isEditingProtocol.set(false);
+      this.discardIntent = 'close';
+      return;
+    }
     this.closeProtocolDialog(true);
   }
 
@@ -486,6 +521,7 @@ export class Dashboard implements OnInit, OnDestroy {
         this.initialProtocolSnapshot = JSON.stringify(this.selectedProtocol());
         this.hasUnsavedChanges.set(false);
         this.showDiscardConfirm.set(false);
+        this.isEditingProtocol.set(false);
         this.saveSuccess.set(true);
         setTimeout(() => this.saveSuccess.set(false), 3000);
         // Dashboard im Hintergrund aktualisieren, falls Art oder Adresse angepasst wurden

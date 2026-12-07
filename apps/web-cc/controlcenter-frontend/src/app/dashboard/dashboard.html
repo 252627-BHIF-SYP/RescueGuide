@@ -553,15 +553,25 @@
               <mat-icon>edit_document</mat-icon>
             </div>
             <div class="title-text">
-              <h2 id="protocol-modal-title">Einsatzprotokoll #{{ selectedEmergency()!.id }}</h2>
-              <p>
-                Status: {{ selectedEmergency()!.status === 'Active' ? 'Aktiv' : 'Abgeschlossen' }}
-                &bull; Notrufbeginn: {{ selectedEmergency()!.startedAt | date: 'dd.MM.yyyy, HH:mm' }} Uhr
+              <div class="title-primary-row">
+                <h2 id="protocol-modal-title">Einsatzprotokoll #{{ selectedEmergency()!.id }}</h2>
+                <span
+                  class="modal-status-pill"
+                  [class.is-active]="selectedEmergency()!.status === 'Active'"
+                  [class.is-completed]="selectedEmergency()!.status !== 'Active' && !selectedEmergency()!.isArchived"
+                  [class.is-archived]="selectedEmergency()!.isArchived"
+                >
+                  {{
+                    selectedEmergency()!.isArchived
+                      ? 'Archiviert'
+                      : (selectedEmergency()!.status === 'Active' ? 'Aktiv' : 'Abgeschlossen')
+                  }}
+                </span>
+              </div>
+              <p class="title-meta-row">
+                Notrufbeginn: {{ selectedEmergency()!.startedAt | date: 'dd.MM.yyyy, HH:mm' }} Uhr
                 @if (selectedEmergency()!.handlerName) {
                   &bull; Bearbeiter: {{ selectedEmergency()!.handlerName }}
-                }
-                @if (selectedEmergency()!.isArchived) {
-                  &bull; Archiviert
                 }
               </p>
             </div>
@@ -624,6 +634,7 @@
                 [showExportButton]="false"
                 [defaultShowDetails]="true"
                 [modalLayout]="true"
+                [readOnly]="!isEditingProtocol()"
                 (protocolChange)="onProtocolChanged($event)"
               ></app-emergency-checklist>
             </div>
@@ -682,6 +693,9 @@
                 }
               </span>
             </button>
+            @if (!selectedEmergency()!.isArchived && hasUnsavedChanges()) {
+              <span class="archive-dirty-hint">Bitte Änderungen zuerst speichern</span>
+            }
           </div>
 
           <div class="footer-right">
@@ -691,21 +705,41 @@
               </span>
             }
 
-            <button
-              type="button"
-              class="btn-save-changes"
-              [class.saved]="saveSuccess()"
-              (click)="saveSelectedProtocol()"
-              [disabled]="isSavingProtocol() || loadingProtocol() || !selectedProtocol() || !hasUnsavedChanges()"
-              title="Änderungen im Einsatzprotokoll speichern"
-            >
-              @if (saveSuccess()) {
-                <mat-icon class="rg-icon-swap">check</mat-icon>
-              } @else {
-                <mat-icon class="rg-icon-swap">save</mat-icon>
-              }
-              <span>{{ isSavingProtocol() ? 'Speichern...' : (saveSuccess() ? 'Gespeichert' : 'Änderungen speichern') }}</span>
-            </button>
+            @if (!isEditingProtocol()) {
+              <button
+                type="button"
+                class="btn-edit-protocol"
+                (click)="startEditingProtocol()"
+                [disabled]="loadingProtocol() || !selectedProtocol()"
+              >
+                <mat-icon>edit</mat-icon>
+                <span>Protokoll bearbeiten</span>
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="btn-cancel-edit"
+                (click)="cancelEditingProtocol()"
+                [disabled]="isSavingProtocol()"
+              >
+                <span>Abbrechen</span>
+              </button>
+              <button
+                type="button"
+                class="btn-save-changes"
+                [class.saved]="saveSuccess()"
+                (click)="saveSelectedProtocol()"
+                [disabled]="isSavingProtocol() || loadingProtocol() || !selectedProtocol() || !hasUnsavedChanges()"
+                title="Änderungen im Einsatzprotokoll speichern"
+              >
+                @if (saveSuccess()) {
+                  <mat-icon class="rg-icon-swap">check</mat-icon>
+                } @else {
+                  <mat-icon class="rg-icon-swap">save</mat-icon>
+                }
+                <span>{{ isSavingProtocol() ? 'Speichern...' : (saveSuccess() ? 'Gespeichert' : 'Änderungen speichern') }}</span>
+              </button>
+            }
           </div>
           }
         </footer>
