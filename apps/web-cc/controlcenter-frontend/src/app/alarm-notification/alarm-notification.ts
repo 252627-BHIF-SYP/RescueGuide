@@ -254,7 +254,7 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, now + offset);
       gain.gain.setValueAtTime(0.0001, now + offset);
-      gain.gain.exponentialRampToValueAtTime(0.15, now + offset + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.35, now + offset + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + duration);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -398,12 +398,8 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
 
   private mapAlarmTypeToProtocolType(rawType: string): string {
     const trimmed = rawType?.trim() ?? '';
-    if (!trimmed) return '';
     if (PROTOCOL_ALARM_TYPES.has(trimmed)) {
       return trimmed;
-    }
-    if (trimmed === 'Notfall (App)' || trimmed.toLowerCase() === 'emergency') {
-      return 'Medizinischer Notfall';
     }
     return '';
   }

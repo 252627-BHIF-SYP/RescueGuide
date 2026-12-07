@@ -308,7 +308,24 @@ describe('AlarmNotificationComponent', () => {
           date: '2026-12-08',
           time: '00:30',
           address: 'Karlsplatz 1',
-          type: 'Medizinischer Notfall',
+          type: '',
+        }),
+      );
+      jasmine.clock().tick(150);
+
+      alarmStream$.next({
+        id: 'caller-explicit-type',
+        caller: 'Lukas',
+        location: 'Stephansplatz 2',
+        type: 'Brand',
+      });
+      fixture.detectChanges();
+
+      component.onAccept();
+      expect(createEmergencySpy).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          address: 'Stephansplatz 2',
+          type: 'Brand',
         }),
       );
       jasmine.clock().tick(150);
