@@ -37,15 +37,26 @@
 
         <div class="loc-pill-divider" aria-hidden="true"></div>
 
-        <button #mapToggleBtn type="button" class="loc-map-toggle" [class.active]="showMap()"
-          (click)="toggleMap($event)" [disabled]="mapUrl === null" title="Einsatzort-Karte umschalten (Taste M)">
-          @if (showMap()) {
-          <mat-icon class="rg-icon-swap" aria-hidden="true">layers_clear</mat-icon>
-          } @else {
-          <mat-icon class="rg-icon-swap" aria-hidden="true">map</mat-icon>
-          }
-          <span>{{ showMap() ? 'Karte schließen' : 'Karte' }}</span>
+        @if (isMapPoppedOut()) {
+        <div class="loc-map-popout-group" role="group" aria-label="Ausgelagerte Einsatzort-Karte">
+          <button type="button" class="loc-map-return-btn" (click)="closeExternalMap()"
+            aria-label="Karten-Fenster schließen" title="Karten-Fenster schließen">
+            <mat-icon aria-hidden="true">close_fullscreen</mat-icon>
+          </button>
+          <button #mapToggleBtn type="button" class="loc-map-toggle is-popped-out" (click)="focusExternalMap()"
+            aria-label="Separates Karten-Fenster fokussieren"
+            title="Karten-Fenster in den Vordergrund holen (Taste M)">
+            <mat-icon class="rg-icon-swap" aria-hidden="true">map</mat-icon>
+            <span>Karte extern</span>
+          </button>
+        </div>
+        } @else {
+        <button #mapToggleBtn type="button" class="loc-map-toggle" (click)="toggleMap()"
+          [disabled]="mapRawUrl() === null" title="Einsatzort-Karte in neuem Fenster öffnen (Taste M)">
+          <mat-icon class="rg-icon-swap" aria-hidden="true">open_in_new</mat-icon>
+          <span>Karte</span>
         </button>
+        }
       </div>
     </div>
 
@@ -94,7 +105,7 @@
             <div class="shortcuts-group-title">Notruf &amp; Ansicht</div>
             <div class="shortcut-row"><span>Protokoll / Maßnahmen</span><span
                 class="kbd-combo"><kbd>Alt</kbd>+<kbd>1</kbd> / <kbd>2</kbd></span></div>
-            <div class="shortcut-row"><span>Karte umschalten</span><kbd>M</kbd></div>
+            <div class="shortcut-row"><span>Karte öffnen / fokussieren</span><kbd>M</kbd></div>
             <div class="shortcut-row"><span>Ansicht schließen</span><kbd>Esc</kbd></div>
           </div>
           <div class="shortcuts-group">
@@ -179,44 +190,13 @@
     </section>
   </main>
 
-  <!-- Google Maps Modal Overlay -->
-  @if (showMap() && mapUrl !== null) {
-  <div class="map-modal-backdrop rg-origin-backdrop" [class.is-closing]="isMapClosing()" (click)="closeMap()">
-    <div class="map-modal-window rg-origin-modal" [class.is-closing]="isMapClosing()" [ngStyle]="mapOriginStyle()"
-      cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-labelledby="map-modal-title"
-      (click)="$event.stopPropagation()">
-      <div class="map-modal-header">
-        <div class="map-title-left">
-          <mat-icon class="map-icon">map</mat-icon>
-          <span class="map-heading" id="map-modal-title">Einsatzort-Karte</span>
-          <span class="map-addr-hint" [title]="displayAddress()">{{ displayAddress() }}</span>
-        </div>
-        <div class="map-controls">
-          <button type="button" class="map-header-btn" (click)="toggleMapFullscreen()"
-            [attr.aria-pressed]="isMapFullscreen()"
-            [attr.aria-label]="isMapFullscreen() ? 'Vollbild beenden' : 'Vollbild'"
-            [title]="isMapFullscreen() ? 'Vollbild beenden' : 'Vollbild'">
-            <mat-icon>{{ isMapFullscreen() ? 'fullscreen_exit' : 'fullscreen' }}</mat-icon>
-          </button>
-          <button type="button" class="map-header-btn close-btn" (click)="closeMap()" aria-label="Schließen"
-            title="Karte schließen">
-            <mat-icon>close</mat-icon>
-          </button>
-        </div>
-      </div>
-      <div class="map-frame-wrapper">
-        @if (!mapLoaded()) {
-        <div class="map-loading-overlay" role="status">
-          <mat-icon aria-hidden="true">map</mat-icon>
-          <span>Karte wird geladen…</span>
-        </div>
-        }
-        <iframe #mapIframe title="Einsatzort auf Google Maps" [src]="mapUrl!" width="100%" height="100%"
-          style="border:0; display:block;" loading="lazy" (load)="onMapLoad()"></iframe>
-      </div>
-    </div>
-  </div>
-  }
+  <!-- Google Maps Pop-out -->
+  <app-emergency-map
+    [rawMapUrl]="mapRawUrl()"
+    [displayAddress]="displayAddress()"
+    [formattedCoordinates]="formattedCoordinates()"
+    (popoutChange)="onMapPopoutChange($event)"
+  ></app-emergency-map>
 
   <!-- End Call Confirmation Modal (P0 Safety Barrier) -->
   @if (showEndConfirm()) {
