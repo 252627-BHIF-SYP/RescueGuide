@@ -41,8 +41,7 @@ body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }
 .preview-plan-dialog .mat-dialog-container,
 .preview-measure-dialog .mat-mdc-dialog-container,
 .preview-measure-dialog .mat-dialog-container {
-  max-height: 85dvh;
-  width: min(90vw, 650px);
+  max-height: var(--rg-dialog-max-height);
 }
 
 .preview-plan-dialog .mat-mdc-dialog-content,
@@ -51,7 +50,7 @@ body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }
 .preview-measure-dialog .mat-dialog-content {
   display: flex;
   flex-direction: column;
-  max-height: calc(85dvh - 96px);
+  max-height: calc(var(--rg-dialog-max-height) - 124px);
   overflow: hidden;
 }
 
@@ -63,7 +62,9 @@ body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }
   padding-right: 6px;
 }
 
+.preview-plan-dialog .mat-mdc-dialog-actions,
 .preview-plan-dialog .mat-dialog-actions,
+.preview-measure-dialog .mat-mdc-dialog-actions,
 .preview-measure-dialog .mat-dialog-actions {
   flex-shrink: 0;
 }
@@ -91,6 +92,16 @@ body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }
   --rg-border-light: oklch(0.9475 0.0149 260.73);
   --rg-text: oklch(0.2077 0.0398 265.75);
   --rg-text-muted: oklch(0.3717 0.0392 257.29);
+
+  --mat-dialog-container-max-width: 94vw;
+
+  --rg-dialog-max-width: 94vw;
+  --rg-dialog-max-height: 92dvh;
+  --rg-dialog-sm: min(92vw, 560px);
+  --rg-dialog-md: min(94vw, 780px);
+  --rg-dialog-lg: min(94vw, 960px);
+  --rg-dialog-xl: min(94vw, 1120px);
+  --rg-modal-wide: min(94vw, 1320px);
 
   --rg-radius-sm: 4px;
   --rg-radius-md: 8px;

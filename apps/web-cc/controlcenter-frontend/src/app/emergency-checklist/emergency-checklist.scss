@@ -42,7 +42,7 @@ $pending-text: oklch(0.4455 0.0374 257.28);
   flex-direction: column;
   gap: 12px;
   width: 100%;
-  max-width: 860px;
+  max-width: var(--rg-protocol-form-max-width, 860px);
   margin: 0 auto;
 }
 

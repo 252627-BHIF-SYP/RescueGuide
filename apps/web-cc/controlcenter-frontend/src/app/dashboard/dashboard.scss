@@ -1065,13 +1065,15 @@ h2 {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 12px 16px;
+  box-sizing: border-box;
 }
 
 .protocol-modal {
-  width: 95vw;
-  max-width: 1100px;
-  height: 90dvh;
+  width: var(--rg-modal-wide);
+  max-width: 100%;
+  height: var(--rg-dialog-max-height);
+  max-height: calc(100dvh - 24px);
   background: #ffffff;
   border-radius: 8px;
   border: 1px solid oklch(0.8690 0.0198 252.89);
@@ -1182,7 +1184,7 @@ h2 {
   min-height: 0;
   overflow-y: auto;
   background: #f8fafc;
-  padding: 12px 16px;
+  padding: 16px 22px;
   display: flex;
   flex-direction: column;
 
@@ -1213,6 +1215,7 @@ h2 {
   }
 
   .modal-form-container {
+    --rg-protocol-form-max-width: 1160px;
     flex: 1;
     min-height: 0;
     display: flex;
@@ -1410,7 +1413,7 @@ h2 {
   grid-template-columns: 1fr 1fr;
   gap: 12px;
   width: 100%;
-  max-width: 1020px;
+  max-width: 1160px;
   margin: 0 auto;
 
   @media (max-width: 800px) {

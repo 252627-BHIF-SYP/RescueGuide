@@ -25,8 +25,8 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
 }
 
 .custom-dialog-content {
-  padding: 18px 24px !important;
-  max-height: 72dvh;
+  padding: 20px 26px !important;
+  max-height: calc(var(--rg-dialog-max-height) - 124px);
   background-color: #fafbfc;
   overflow-y: auto;
 }
@@ -100,7 +100,7 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
   background-color: #ffffff;
   border: 1px solid $border;
   border-radius: 8px;
-  padding: 16px;
+  padding: 18px 20px;
   box-shadow: 0 1px 3px rgba(35, 83, 161, 0.05);
 
   .section-heading {
@@ -127,9 +127,9 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
   }
 
   .measure-description {
-    font-size: 0.86rem;
+    font-size: 0.92rem;
     color: #334155;
-    line-height: 1.6;
+    line-height: 1.65;
     margin-bottom: 16px;
     white-space: pre-wrap;
   }
@@ -149,7 +149,7 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
 
     .measure-image {
       max-width: 100%;
-      max-height: 240px;
+      max-height: min(46dvh, 420px);
       object-fit: contain;
       border-radius: 4px;
     }

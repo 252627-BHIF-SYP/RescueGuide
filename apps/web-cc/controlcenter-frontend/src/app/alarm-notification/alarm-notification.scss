@@ -36,7 +36,8 @@ $border-control: rgb(15 23 42 / 0.16);
 
 .alarm-card {
   width: 100%;
-  max-width: 448px;
+  max-width: 560px;
+  max-height: calc(100dvh - 40px);
   background: $surface;
   border: 1px solid $border-subtle;
   border-radius: 12px;
@@ -53,7 +54,7 @@ $border-control: rgb(15 23 42 / 0.16);
 }
 
 .alarm-header {
-  padding: 14px 20px;
+  padding: 16px 24px;
   background: $surface;
   border-bottom: 1px solid $border-inner;
   display: flex;
@@ -91,8 +92,9 @@ $border-control: rgb(15 23 42 / 0.16);
 }
 
 .alarm-body {
-  padding: 16px 20px;
+  padding: 20px 24px;
   background: #f8fafc;
+  overflow-y: auto;
 }
 
 .alarm-content {
@@ -105,8 +107,8 @@ $border-control: rgb(15 23 42 / 0.16);
 .data-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: 14px;
+  padding: 14px 16px;
   border-bottom: 1px solid $border-inner;
 
   &:last-child {
@@ -196,7 +198,7 @@ $border-control: rgb(15 23 42 / 0.16);
 }
 
 .alarm-actions {
-  padding: 14px 20px;
+  padding: 16px 24px;
   background: #ffffff;
   border-top: 1px solid $border-inner;
   display: flex;

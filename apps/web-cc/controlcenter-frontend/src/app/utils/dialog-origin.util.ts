@@ -82,6 +82,8 @@ export function openDialogFromTrigger<T, D = any, R = any>(
 
   const dialogRef = dialog.open<T, D, R>(component, {
     ...config,
+    maxWidth: config.maxWidth ?? '94vw',
+    maxHeight: config.maxHeight ?? '92dvh',
     panelClass,
     enterAnimationDuration: config.enterAnimationDuration ?? '180ms',
     exitAnimationDuration: config.exitAnimationDuration ?? `${ORIGIN_CLOSE_DURATION_MS}ms`,

@@ -366,8 +366,30 @@ describe('PlanSelector', () => {
     } as any);
     component.previewMeasure(catalogMeasures[1]);
     expect(dialogSpy).toHaveBeenCalled();
-    const config = dialogSpy.calls.mostRecent().args[1] as { data?: { toggleSelection?: unknown } };
-    expect(typeof config.data?.toggleSelection).toBe('function');
+    const measureConfig = dialogSpy.calls.mostRecent().args[1] as {
+      width?: string;
+      maxWidth?: string;
+      maxHeight?: string;
+      panelClass?: string[];
+      data?: { toggleSelection?: unknown };
+    };
+    expect(typeof measureConfig.data?.toggleSelection).toBe('function');
+    expect(measureConfig.width).toBe('780px');
+    expect(measureConfig.maxWidth).toBe('94vw');
+    expect(measureConfig.maxHeight).toBe('92dvh');
+    expect(measureConfig.panelClass).toContain('preview-measure-dialog');
+
+    component.previewPlan(catalogPlans[0]);
+    const planConfig = dialogSpy.calls.mostRecent().args[1] as {
+      width?: string;
+      maxWidth?: string;
+      maxHeight?: string;
+      panelClass?: string[];
+    };
+    expect(planConfig.width).toBe('960px');
+    expect(planConfig.maxWidth).toBe('94vw');
+    expect(planConfig.maxHeight).toBe('92dvh');
+    expect(planConfig.panelClass).toContain('preview-plan-dialog');
 
     // Suche + Enter übergibt gewählten Katalog-Eintrag direkt (F5)
     const inputEl = component.catalogSearchInput!.nativeElement;

@@ -815,7 +815,9 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
       this.dialog,
       PreviewPlanDialog,
       {
-        width: '650px',
+        width: '960px',
+        maxWidth: '94vw',
+        maxHeight: '92dvh',
         panelClass: 'preview-plan-dialog',
         data,
       },
@@ -836,7 +838,9 @@ export class PlanSelector implements OnInit, AfterViewInit, OnDestroy {
       this.dialog,
       PreviewMeasureDialog,
       {
-        width: '550px',
+        width: '780px',
+        maxWidth: '94vw',
+        maxHeight: '92dvh',
         panelClass: 'preview-measure-dialog',
         data,
       },

@@ -131,8 +131,9 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       CreateMeasureDialog,
       {
-        width: '840px',
-        maxWidth: '95vw',
+        width: '1120px',
+        maxWidth: '94vw',
+        maxHeight: '92dvh',
         data: {},
       },
       event,
@@ -162,8 +163,9 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       CreateMeasureDialog,
       {
-        width: '840px',
-        maxWidth: '95vw',
+        width: '1120px',
+        maxWidth: '94vw',
+        maxHeight: '92dvh',
         data: { measure },
       },
       event,
@@ -194,7 +196,9 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       ConfirmDeleteDialog,
       {
-        width: '460px',
+        width: '560px',
+        maxWidth: '92vw',
+        maxHeight: '90dvh',
         data: {
           type: 'measure',
           name: measure.name,
@@ -228,8 +232,9 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       CreatePlanDialog,
       {
-        width: '840px',
-        maxWidth: '95vw',
+        width: '1120px',
+        maxWidth: '94vw',
+        maxHeight: '92dvh',
         data: { availableMeasures: this.availableMeasures },
       },
       event,
@@ -258,8 +263,9 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       CreatePlanDialog,
       {
-        width: '840px',
-        maxWidth: '95vw',
+        width: '1120px',
+        maxWidth: '94vw',
+        maxHeight: '92dvh',
         data: { availableMeasures: this.availableMeasures, plan },
       },
       event,
@@ -288,7 +294,9 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       ConfirmDeleteDialog,
       {
-        width: '460px',
+        width: '560px',
+        maxWidth: '92vw',
+        maxHeight: '90dvh',
         data: {
           type: 'plan',
           name: plan.name,
@@ -320,7 +328,10 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       PreviewPlanDialog,
       {
-        width: '650px',
+        width: '960px',
+        maxWidth: '94vw',
+        maxHeight: '92dvh',
+        panelClass: 'preview-plan-dialog',
         data: { plan },
       },
       event,
@@ -332,7 +343,10 @@ export class InstructionMenu implements OnInit, OnDestroy {
       this.dialog,
       PreviewMeasureDialog,
       {
-        width: '550px',
+        width: '780px',
+        maxWidth: '94vw',
+        maxHeight: '92dvh',
+        panelClass: 'preview-measure-dialog',
         data: { measure },
       },
       event,

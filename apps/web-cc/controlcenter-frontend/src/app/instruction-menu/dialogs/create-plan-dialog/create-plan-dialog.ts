@@ -11,6 +11,7 @@ import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/ma
 import { CdkDragDrop, moveItemInArray, CdkDropList, CdkDrag, CdkDragPlaceholder, CdkDragPreview } from '@angular/cdk/drag-drop';
 import { InstructionMenuService, Measure } from '../../../services/instruction-menu.service';
 import { CreateMeasureDialog } from '../create-measure-dialog/create-measure-dialog';
+import { openDialogFromTrigger } from '../../../utils/dialog-origin.util';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -237,11 +238,18 @@ export class CreatePlanDialog implements OnInit, OnDestroy {
     this.applyMeasureFilter();
   }
 
-  createNewMeasure() {
-    const dialogRef = this.dialog.open(CreateMeasureDialog, {
-      width: '840px',
-      maxWidth: '95vw'
-    });
+  createNewMeasure(event?: Event) {
+    const dialogRef = openDialogFromTrigger(
+      this.dialog,
+      CreateMeasureDialog,
+      {
+        width: '1120px',
+        maxWidth: '94vw',
+        maxHeight: '92dvh',
+        data: {},
+      },
+      event,
+    );
 
     dialogRef.afterClosed().subscribe(result => {
       if (result) {

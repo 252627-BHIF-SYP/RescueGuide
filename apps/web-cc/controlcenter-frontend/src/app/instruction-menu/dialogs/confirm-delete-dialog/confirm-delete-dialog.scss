@@ -8,7 +8,8 @@ $border: var(--rg-border);
 
 .confirm-dialog-shell {
   padding: 0;
-  max-width: 480px;
+  width: 100%;
+  max-width: none;
 }
 
 .confirm-header {
@@ -58,7 +59,9 @@ $border: var(--rg-border);
 }
 
 .confirm-body {
-  padding: 20px 24px !important;
+  padding: 22px 26px !important;
+  max-height: calc(90dvh - 150px);
+  overflow-y: auto;
 
   .main-prompt {
     font-size: 0.95rem;
