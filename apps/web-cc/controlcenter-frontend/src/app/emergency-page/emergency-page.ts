@@ -42,6 +42,9 @@ export class EmergencyPage implements OnInit, OnDestroy {
   @ViewChild('mapToggleBtn') mapToggleBtn?: ElementRef<HTMLElement>;
   @ViewChild('endCallBtn', { read: ElementRef }) endCallBtn?: ElementRef<HTMLElement>;
   @ViewChild('shortcutsBtn') shortcutsBtn?: ElementRef<HTMLButtonElement>;
+  @ViewChild('shortcutsCloseBtn') shortcutsCloseBtn?: ElementRef<HTMLButtonElement>;
+  @ViewChild('tabChecklistBtn') tabChecklistBtn?: ElementRef<HTMLButtonElement>;
+  @ViewChild('tabPlansBtn') tabPlansBtn?: ElementRef<HTMLButtonElement>;
   @ViewChild('reviewKeepBtn') reviewKeepBtn?: ElementRef<HTMLButtonElement>;
 
   // Tab State & Video Orientation
@@ -166,7 +169,22 @@ export class EmergencyPage implements OnInit, OnDestroy {
 
   toggleShortcutsHelp(event?: Event): void {
     event?.stopPropagation();
-    this.showShortcutsHelp.update((v) => !v);
+    const opening = !this.showShortcutsHelp();
+    this.showShortcutsHelp.set(opening);
+    if (opening) {
+      setTimeout(() => this.shortcutsCloseBtn?.nativeElement?.focus(), 0);
+    }
+  }
+
+  onTabKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    this.activeTab = this.activeTab === 'checklist' ? 'plans' : 'checklist';
+    const targetBtn =
+      this.activeTab === 'checklist'
+        ? this.tabChecklistBtn?.nativeElement
+        : this.tabPlansBtn?.nativeElement;
+    targetBtn?.focus();
   }
 
   closeShortcutsHelp(restoreFocus = false): void {

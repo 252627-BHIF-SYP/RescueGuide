@@ -41,7 +41,7 @@ $border:        var(--rg-border);
   flex-direction: column;
   min-height: 0;
   max-height: none;
-  height: min(72dvh, 720px);
+  height: min(68dvh, 680px);
   overflow: hidden !important;
   box-sizing: border-box;
 
@@ -94,6 +94,11 @@ $border:        var(--rg-border);
 
     &::-webkit-scrollbar { width: 4px; }
     &::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+
+    @media (max-width: 860px), (max-height: 600px) {
+      height: auto;
+      overflow-y: visible;
+    }
   }
 
   &.details-column {
@@ -155,25 +160,6 @@ $border:        var(--rg-border);
       font-weight: 600;
     }
   }
-}
-
-// ── Read-only fields ──────────────────────────────────────────────────
-::ng-deep .read-only-field {
-  .mat-mdc-text-field-wrapper {
-    background: #f8fafc !important;
-  }
-  input[readonly] {
-    color: $muted !important;
-    cursor: default;
-  }
-  mat-icon[matPrefix] {
-    color: var(--rg-text-muted) !important;
-  }
-}
-
-::ng-deep mat-form-field mat-icon[matPrefix] {
-  color: $muted;
-  margin-right: 4px;
 }
 
 // ── Tags Manager Section (1:1 identisch zu CreatePlanDialog) ──────────
@@ -268,6 +254,7 @@ $border:        var(--rg-border);
 
     .custom-tag-field {
       flex: 1;
+      min-width: 0;
       height: 36px;
       padding: 0 10px;
       font-size: 0.82rem;
@@ -282,11 +269,11 @@ $border:        var(--rg-border);
         outline: 2px solid $accent;
         outline-offset: 1px;
         border-color: $accent;
-        box-shadow: 0 0 0 2px rgba(35, 83, 161, 0.16);
       }
     }
 
     .btn-add-tag {
+      --mat-button-outlined-icon-offset: 0px;
       height: 36px;
       padding: 0 12px;
       font-size: 0.78rem;
@@ -410,7 +397,7 @@ $border:        var(--rg-border);
     align-items: center;
     gap: 6px;
     background: #fee2e2;
-    color: $danger;
+    color: var(--rg-danger-dark);
     border: 1px solid var(--rg-danger-border);
     border-radius: 6px;
     padding: 6px 10px;
@@ -548,6 +535,7 @@ $border:        var(--rg-border);
     flex-shrink: 0;
 
     .upload-btn {
+      --mat-button-outlined-icon-offset: 0px;
       height: 36px;
       padding: 0 12px;
       font-size: 0.78rem;
@@ -574,7 +562,7 @@ $border:        var(--rg-border);
       align-items: center;
       gap: 4px;
       font-size: 0.76rem;
-      color: #16a34a;
+      color: #15803d;
       font-weight: 600;
 
       mat-icon {
@@ -621,7 +609,8 @@ $border:        var(--rg-border);
 
     &[disabled] {
       background-color: #e2e8f0 !important;
-      color: #94a3b8 !important;
+      color: #475569 !important;
+      opacity: 0.7;
       box-shadow: none !important;
     }
 

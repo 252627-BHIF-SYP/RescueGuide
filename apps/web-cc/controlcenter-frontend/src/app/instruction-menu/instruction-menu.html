@@ -47,53 +47,53 @@
         </div>
 
         <mat-card-content>
-          <mat-list class="styled-list">
-            @for (plan of filteredPlans; track plan.id) {
-              <mat-list-item class="custom-list-item">
-                <div class="plan-item">
-                  <button
-                    type="button"
-                    class="row-preview-btn"
-                    (click)="previewPlan(plan, $event)"
-                    [attr.aria-label]="'Vorschau für Einsatzplan ' + plan.name"
-                  >
-                    <div class="plan-header">
-                      <div class="plan-title-row">
-                        <span class="plan-name">{{ plan.name }}</span>
-                        <span class="step-count-badge" title="Anzahl der Maßnahmen">
-                          {{ plan.measures.length || 0 }} {{ (plan.measures.length === 1) ? 'Schritt' : 'Schritte' }}
-                        </span>
+          @if (filteredPlans.length > 0) {
+            <ul class="styled-list">
+              @for (plan of filteredPlans; track plan.id) {
+                <li class="custom-list-item">
+                  <div class="plan-item">
+                    <button
+                      type="button"
+                      class="row-preview-btn"
+                      (click)="previewPlan(plan, $event)"
+                      [attr.aria-label]="'Vorschau für Einsatzplan ' + plan.name"
+                    >
+                      <div class="plan-header">
+                        <div class="plan-title-row">
+                          <span class="plan-name">{{ plan.name }}</span>
+                          <span class="step-count-badge" title="Anzahl der Maßnahmen">
+                            {{ plan.measures.length || 0 }} {{ (plan.measures.length === 1) ? 'Schritt' : 'Schritte' }}
+                          </span>
+                        </div>
                       </div>
+                    </button>
+
+                    <div class="actions">
+                      <button mat-icon-button (click)="editPlan(plan, $event)" title="Bearbeiten" aria-label="Plan bearbeiten" type="button">
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                      <button mat-icon-button class="btn-delete" (click)="deletePlan(plan, $event)" title="Löschen" aria-label="Plan löschen" type="button">
+                        <mat-icon>delete</mat-icon>
+                      </button>
                     </div>
-                  </button>
-
-                  <div class="actions">
-                    <button mat-icon-button (click)="editPlan(plan, $event)" title="Bearbeiten" aria-label="Plan bearbeiten" type="button">
-                      <mat-icon>edit</mat-icon>
-                    </button>
-                    <button mat-icon-button class="btn-delete" (click)="deletePlan(plan, $event)" title="Löschen" aria-label="Plan löschen" type="button">
-                      <mat-icon>delete</mat-icon>
-                    </button>
                   </div>
-                </div>
-              </mat-list-item>
-            }
-
-            @if (filteredPlans.length === 0) {
-              <div class="empty-state-info">
-                <mat-icon>assignment_late</mat-icon>
-                <span>{{ planSearchTerm ? 'Keine Einsatzpläne für diese Suchanfrage gefunden.' : 'Keine Einsatzpläne vorhanden.' }}</span>
-                @if (planSearchTerm) {
-                  <button type="button" class="btn-empty-reset" (click)="clearPlanSearch()">Suche leeren</button>
-                } @else {
-                  <button mat-flat-button class="create-btn empty-cta" (click)="createPlan($event)" type="button">
-                    <mat-icon>add</mat-icon>
-                    Ersten Einsatzplan erstellen
-                  </button>
-                }
-              </div>
-            }
-          </mat-list>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="empty-state-info">
+              <mat-icon>assignment_late</mat-icon>
+              <span>{{ planSearchTerm ? 'Keine Einsatzpläne für diese Suchanfrage gefunden.' : 'Keine Einsatzpläne vorhanden.' }}</span>
+              @if (planSearchTerm) {
+                <button type="button" class="btn-empty-reset" (click)="clearPlanSearch()">Suche leeren</button>
+              } @else {
+                <button mat-flat-button class="create-btn empty-cta" (click)="createPlan($event)" type="button">
+                  <mat-icon>add</mat-icon>
+                  Ersten Einsatzplan erstellen
+                </button>
+              }
+            </div>
+          }
         </mat-card-content>
 
         <mat-card-actions>
@@ -136,52 +136,52 @@
         </div>
 
         <mat-card-content>
-          <mat-list class="styled-list">
-            @for (measure of filteredMeasures; track measure.id) {
-              <mat-list-item class="custom-list-item">
-                <div class="measure-item">
-                  <div class="measure-main-row">
-                    <button
-                      type="button"
-                      class="row-preview-btn"
-                      (click)="previewMeasure(measure, $event)"
-                      [attr.aria-label]="'Vorschau für Sofortmaßnahme ' + measure.name"
-                    >
-                      <div class="measure-header">
-                        <div class="measure-title-row">
-                          <span class="measure-name">{{ measure.name }}</span>
+          @if (filteredMeasures.length > 0) {
+            <ul class="styled-list">
+              @for (measure of filteredMeasures; track measure.id) {
+                <li class="custom-list-item">
+                  <div class="measure-item">
+                    <div class="measure-main-row">
+                      <button
+                        type="button"
+                        class="row-preview-btn"
+                        (click)="previewMeasure(measure, $event)"
+                        [attr.aria-label]="'Vorschau für Sofortmaßnahme ' + measure.name"
+                      >
+                        <div class="measure-header">
+                          <div class="measure-title-row">
+                            <span class="measure-name">{{ measure.name }}</span>
+                          </div>
                         </div>
-                      </div>
-                    </button>
+                      </button>
 
-                    <div class="actions">
-                      <button mat-icon-button (click)="editMeasure(measure, $event)" title="Bearbeiten" aria-label="Maßnahme bearbeiten" type="button">
-                        <mat-icon>edit</mat-icon>
-                      </button>
-                      <button mat-icon-button class="btn-delete" (click)="deleteMeasure(measure, $event)" title="Löschen" aria-label="Maßnahme löschen" type="button">
-                        <mat-icon>delete</mat-icon>
-                      </button>
+                      <div class="actions">
+                        <button mat-icon-button (click)="editMeasure(measure, $event)" title="Bearbeiten" aria-label="Maßnahme bearbeiten" type="button">
+                          <mat-icon>edit</mat-icon>
+                        </button>
+                        <button mat-icon-button class="btn-delete" (click)="deleteMeasure(measure, $event)" title="Löschen" aria-label="Maßnahme löschen" type="button">
+                          <mat-icon>delete</mat-icon>
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </mat-list-item>
-            }
-
-            @if (filteredMeasures.length === 0) {
-              <div class="empty-state-info">
-                <mat-icon>healing_off</mat-icon>
-                <span>{{ measureSearchTerm ? 'Keine Sofortmaßnahmen für diese Suchanfrage gefunden.' : 'Keine Sofortmaßnahmen vorhanden.' }}</span>
-                @if (measureSearchTerm) {
-                  <button type="button" class="btn-empty-reset" (click)="clearMeasureSearch()">Suche leeren</button>
-                } @else {
-                  <button mat-flat-button class="create-btn empty-cta" (click)="createMeasure($event)" type="button">
-                    <mat-icon>add</mat-icon>
-                    Erste Maßnahme anlegen
-                  </button>
-                }
-              </div>
-            }
-          </mat-list>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="empty-state-info">
+              <mat-icon>healing_off</mat-icon>
+              <span>{{ measureSearchTerm ? 'Keine Sofortmaßnahmen für diese Suchanfrage gefunden.' : 'Keine Sofortmaßnahmen vorhanden.' }}</span>
+              @if (measureSearchTerm) {
+                <button type="button" class="btn-empty-reset" (click)="clearMeasureSearch()">Suche leeren</button>
+              } @else {
+                <button mat-flat-button class="create-btn empty-cta" (click)="createMeasure($event)" type="button">
+                  <mat-icon>add</mat-icon>
+                  Erste Maßnahme anlegen
+                </button>
+              }
+            </div>
+          }
         </mat-card-content>
 
         <mat-card-actions>

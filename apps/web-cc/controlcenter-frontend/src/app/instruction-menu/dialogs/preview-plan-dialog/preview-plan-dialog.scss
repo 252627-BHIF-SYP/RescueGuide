@@ -26,11 +26,11 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
 
   > span {
     min-width: 0;
+    overflow-wrap: anywhere;
   }
 }
 
 .custom-dialog-content {
-  padding: 20px 26px !important;
   background-color: #fafbfc;
 }
 
@@ -142,17 +142,6 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
   position: relative;
   padding-left: 6px;
 
-  &::before {
-    content: '';
-    position: absolute;
-    top: 18px;
-    bottom: 24px;
-    left: 17px;
-    width: 2px;
-    background-color: #e2e8f0;
-    z-index: 1;
-  }
-
   .timeline-step {
     display: flex;
     align-items: flex-start;
@@ -160,6 +149,17 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
     margin-bottom: 14px;
     position: relative;
     z-index: 2;
+
+    &:not(:last-child)::before {
+      content: '';
+      position: absolute;
+      top: 24px;
+      bottom: -14px;
+      left: 11px;
+      width: 2px;
+      background-color: #e2e8f0;
+      z-index: -1;
+    }
 
     &:last-child {
       margin-bottom: 0;
@@ -183,6 +183,7 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
 
   .step-card {
     flex: 1;
+    min-width: 0;
     background-color: #f8fafc;
     border: 1px solid $border;
     border-radius: 6px;
@@ -196,6 +197,8 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
 
     .step-text-content {
       flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
 
       .step-header-row {
         display: flex;

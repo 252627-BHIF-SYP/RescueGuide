@@ -1,7 +1,6 @@
 <main class="dashboard">
   <header class="dashboard-header">
     <div>
-      <span class="eyebrow">Leitstelle</span>
       <h1>Notruf-Dashboard</h1>
     </div>
     <button
@@ -133,7 +132,7 @@
                       <span class="timeframe-range" [class.is-ongoing]="tf.isOngoing">{{ tf.range }}</span>
                     </div>
                   </td>
-                  <td class="col-actions">
+                  <td class="col-actions" (click)="$event.stopPropagation()">
                     <div class="row-status-and-actions">
                       <span class="status active-status">Aktiv</span>
                       <div class="row-actions">
@@ -335,7 +334,7 @@
                         <span class="timeframe-range" [class.is-ongoing]="tf.isOngoing">{{ tf.range }}</span>
                       </div>
                     </td>
-                    <td class="col-actions">
+                    <td class="col-actions" (click)="$event.stopPropagation()">
                       <div class="row-status-and-actions">
                         @if (emergency.isArchived) {
                           <span class="status archived-status">Archiviert</span>

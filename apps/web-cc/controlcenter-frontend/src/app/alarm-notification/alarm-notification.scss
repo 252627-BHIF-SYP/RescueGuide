@@ -60,6 +60,8 @@ $border-control: rgb(15 23 42 / 0.16);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  flex-shrink: 0;
   gap: 12px;
 
   .header-title-group {
@@ -89,6 +91,55 @@ $border-control: rgb(15 23 42 / 0.16);
       color: $text;
       line-height: 1.2;
       letter-spacing: -0.01em;
+    }
+  }
+
+  .header-status-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .btn-mute-alarm {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    padding: 0 9px;
+    border-radius: var(--rg-radius-pill);
+    border: 1px solid $border-subtle;
+    background: $surface;
+    color: $text-muted;
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: var(--rg-transition-ui);
+
+    mat-icon {
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+    }
+
+    &:hover {
+      background: #f8fafc;
+      color: $text;
+      border-color: $border-control;
+    }
+
+    &.is-muted {
+      background: #f1f5f9;
+      color: $text;
+      border-color: $border-control;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $primary;
+      outline-offset: 2px;
     }
   }
 
@@ -231,6 +282,7 @@ $border-control: rgb(15 23 42 / 0.16);
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
+  flex-shrink: 0;
   gap: 10px;
 
   .btn-reject,
@@ -255,8 +307,8 @@ $border-control: rgb(15 23 42 / 0.16);
       transform 120ms ease-out;
 
     &:focus-visible {
-      outline: none;
-      box-shadow: 0 0 0 3px rgb(217 38 50 / 0.28);
+      outline: 2px solid var(--rg-primary);
+      outline-offset: 2px;
     }
 
     &:active:not(:disabled) {
@@ -278,10 +330,6 @@ $border-control: rgb(15 23 42 / 0.16);
       background: #f8fafc;
       color: $text;
       border-color: rgb(15 23 42 / 0.28);
-    }
-
-    &:focus-visible {
-      box-shadow: 0 0 0 3px rgb(35 83 161 / 0.25);
     }
   }
 
@@ -305,7 +353,7 @@ $border-control: rgb(15 23 42 / 0.16);
     }
 
     &:focus-visible {
-      box-shadow: 0 0 0 3px rgb(21 128 61 / 0.3);
+      outline-color: #166534;
     }
 
     &:active:not(:disabled) {
@@ -360,7 +408,7 @@ $border-control: rgb(15 23 42 / 0.16);
     opacity: 1;
   }
   50% {
-    opacity: 0.5;
+    opacity: 0.72;
   }
 }
 

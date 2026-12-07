@@ -44,6 +44,15 @@ body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }
   max-height: var(--rg-dialog-max-height);
 }
 
+.mat-mdc-dialog-container .dialog-title::before {
+  display: none !important;
+  content: none !important;
+}
+
+.mat-mdc-dialog-actions .mat-mdc-button-base + .mat-mdc-button-base {
+  margin-left: 0;
+}
+
 .preview-plan-dialog .mat-mdc-dialog-content,
 .preview-plan-dialog .mat-dialog-content,
 .preview-measure-dialog .mat-mdc-dialog-content,
@@ -53,6 +62,7 @@ body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }
   flex: 1 1 auto;
   min-height: 0;
   max-height: none;
+  padding: 0 !important;
   overflow: hidden;
 }
 
@@ -61,7 +71,8 @@ body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding-right: 6px;
+  padding: 20px 26px;
+  scrollbar-gutter: stable;
 }
 
 .preview-plan-dialog .mat-mdc-dialog-actions,
@@ -727,6 +738,12 @@ a.nav-link:focus-visible {
     &:hover {
       background: var(--rg-bg);
     }
+
+    &:focus,
+    &:focus-visible {
+      outline: 2px solid var(--rg-primary);
+      outline-offset: 2px;
+    }
   }
 
   .rg-discard-confirm {
@@ -755,6 +772,7 @@ a.nav-link:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
   width: 100%;
   max-width: 1260px;
   margin: 0 auto 12px;
@@ -826,7 +844,7 @@ a.nav-link:focus-visible {
   background: rgba(15, 23, 42, 0.65);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
-  z-index: 1000;
+  z-index: 990;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -896,6 +914,10 @@ a.nav-link:focus-visible {
         font-weight: 800;
         color: var(--rg-primary);
         white-space: nowrap;
+
+        @media (max-width: 600px) {
+          white-space: normal;
+        }
       }
 
       p {

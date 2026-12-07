@@ -18,10 +18,26 @@
           <div class="header-divider"></div>
           <h2 id="alarm-dialog-title">Eingehender Einsatz</h2>
         </div>
-        <span class="alarm-urgency-badge" aria-live="off">
-          <span class="urgency-dot" aria-hidden="true"></span>
-          <span>NOTRUF &bull; {{ formatElapsed(elapsedSeconds()) }}</span>
-        </span>
+        <div class="header-status-group">
+          <button
+            type="button"
+            class="btn-mute-alarm"
+            [class.is-muted]="isMuted()"
+            [attr.aria-pressed]="isMuted()"
+            (click)="toggleMute()"
+            [attr.aria-label]="isMuted() ? 'Alarmton wieder einschalten' : 'Alarmton stummschalten (Esc)'"
+            [title]="isMuted() ? 'Alarmton einschalten' : 'Alarmton stummschalten (Esc)'"
+          >
+            <mat-icon aria-hidden="true">{{ isMuted() ? 'volume_off' : 'volume_up' }}</mat-icon>
+            @if (isMuted()) {
+              <span>Stumm</span>
+            }
+          </button>
+          <span class="alarm-urgency-badge" aria-live="off">
+            <span class="urgency-dot" aria-hidden="true"></span>
+            <span>NOTRUF &bull; {{ formatElapsed(elapsedSeconds()) }}</span>
+          </span>
+        </div>
       </header>
 
       <div class="alarm-body">

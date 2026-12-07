@@ -54,8 +54,13 @@
 
     <!-- Zone 2 (Center): Header Mode Switcher (#158) -->
     <nav class="header-mode-switcher" aria-label="Arbeitsbereich wechseln">
-      <div class="workspace-switcher-capsule" role="tablist" aria-label="Arbeitsbereich Modus">
-        <button id="tab-checklist" type="button" class="capsule-tab-btn" role="tab"
+      <div
+        class="workspace-switcher-capsule"
+        role="tablist"
+        aria-label="Arbeitsbereich Modus"
+        (keydown)="onTabKeydown($event)"
+      >
+        <button #tabChecklistBtn id="tab-checklist" type="button" class="capsule-tab-btn" role="tab"
           [attr.aria-selected]="activeTab === 'checklist'" aria-controls="tab-panel-checklist"
           [class.active]="activeTab === 'checklist'" (click)="activeTab = 'checklist'"
           title="Zum Protokoll wechseln (Alt+1)">
@@ -63,7 +68,7 @@
           <span class="tab-label">Protokoll</span>
         </button>
 
-        <button id="tab-plans" type="button" class="capsule-tab-btn" role="tab"
+        <button #tabPlansBtn id="tab-plans" type="button" class="capsule-tab-btn" role="tab"
           [attr.aria-selected]="activeTab === 'plans'" aria-controls="tab-panel-plans"
           [class.active]="activeTab === 'plans'" (click)="activeTab = 'plans'"
           title="Zu Maßnahmen senden wechseln (Alt+2)">
@@ -94,12 +99,14 @@
           <div
             id="header-shortcuts-popover"
             class="header-shortcuts-popover"
+            cdkTrapFocus
             role="dialog"
             aria-label="Tastaturkürzel"
           >
             <div class="shortcuts-popover-header">
               <span class="shortcuts-popover-title">Tastaturkürzel</span>
               <button
+                #shortcutsCloseBtn
                 type="button"
                 class="btn-close-shortcuts"
                 (click)="closeShortcutsHelp(true)"

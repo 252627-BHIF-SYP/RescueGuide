@@ -1,4 +1,4 @@
-<div class="checklist-shell">
+<div class="checklist-shell" [class.is-modal-shell]="modalLayout()">
   <div class="protocol-content">
     <form class="protocol-form" [class.is-modal-layout]="modalLayout()" (ngSubmit)="$event.preventDefault()">
       <section class="protocol-sheet">

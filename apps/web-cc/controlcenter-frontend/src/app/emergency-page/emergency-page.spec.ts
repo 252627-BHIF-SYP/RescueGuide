@@ -201,4 +201,18 @@ describe('EmergencyPage', () => {
       alarmOverlay.remove();
     }
   });
+
+  it('should switch workspace tabs via ArrowRight and ArrowLeft keys on tablist (F19)', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const tablist = compiled.querySelector('.workspace-switcher-capsule') as HTMLElement;
+    expect(component.activeTab).toBe('checklist');
+
+    tablist.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }));
+    fixture.detectChanges();
+    expect(component.activeTab).toBe('plans');
+
+    tablist.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', cancelable: true }));
+    fixture.detectChanges();
+    expect(component.activeTab).toBe('checklist');
+  });
 });

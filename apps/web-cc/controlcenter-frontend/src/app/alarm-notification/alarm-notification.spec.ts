@@ -65,11 +65,21 @@ describe('AlarmNotificationComponent', () => {
     const rejectSpy = spyOn(component, 'onReject').and.callThrough();
     const escEv = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
     component.handleKeyboardEvent(escEv);
+    fixture.detectChanges();
 
     expect(escEv.defaultPrevented).toBeTrue();
     expect(rejectSpy).not.toHaveBeenCalled();
     expect(emitSpy).not.toHaveBeenCalledWith('call-rejected', jasmine.anything());
     expect(component.isClosing()).toBeFalse();
+    expect(component.isMuted()).toBeTrue();
+
+    const muteBtn = (fixture.nativeElement as HTMLElement).querySelector('.btn-mute-alarm') as HTMLButtonElement;
+    expect(muteBtn).toBeTruthy();
+    expect(muteBtn.textContent).toContain('Stumm');
+
+    component.toggleMute();
+    fixture.detectChanges();
+    expect(component.isMuted()).toBeFalse();
 
     component.onReject();
     expect(emitSpy).toHaveBeenCalledWith('call-rejected', {

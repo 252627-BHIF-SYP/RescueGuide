@@ -5,7 +5,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule, MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatListModule } from '@angular/material/list';
 import { MatIconModule } from '@angular/material/icon';
 import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
 import { CdkDragDrop, moveItemInArray, CdkDropList, CdkDrag, CdkDragPlaceholder, CdkDragPreview } from '@angular/cdk/drag-drop';
@@ -28,7 +27,6 @@ import { Subscription } from 'rxjs';
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
-    MatListModule,
     MatIconModule,
     MatAutocompleteModule,
     CdkDropList,
@@ -421,5 +419,19 @@ export class CreatePlanDialog implements OnInit, OnDestroy {
 
   compareMeasures(o1: Measure, o2: Measure): boolean {
     return o1 && o2 ? o1.id === o2.id : o1 === o2;
+  }
+
+  isMeasureSelected(measure: Measure): boolean {
+    const current = (this.planForm.get('selectedMeasures')?.value || []) as Measure[];
+    return current.some(m => this.compareMeasures(m, measure));
+  }
+
+  toggleMeasureSelection(measure: Measure): void {
+    const current = (this.planForm.get('selectedMeasures')?.value || []) as Measure[];
+    const exists = current.some(m => this.compareMeasures(m, measure));
+    const next = exists
+      ? current.filter(m => !this.compareMeasures(m, measure))
+      : [...current, measure];
+    this.planForm.get('selectedMeasures')?.setValue(next);
   }
 }

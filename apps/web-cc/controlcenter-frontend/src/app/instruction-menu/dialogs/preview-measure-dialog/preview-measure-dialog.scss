@@ -26,11 +26,11 @@ $text-muted:   oklch(0.4455 0.0374 257.28);
 
   > span {
     min-width: 0;
+    overflow-wrap: anywhere;
   }
 }
 
 .custom-dialog-content {
-  padding: 20px 26px !important;
   background-color: #fafbfc;
 }
 

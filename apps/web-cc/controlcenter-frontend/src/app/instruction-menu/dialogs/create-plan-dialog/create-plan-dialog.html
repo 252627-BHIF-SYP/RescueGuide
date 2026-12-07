@@ -123,16 +123,18 @@
         }
 
         <!-- Bereits ausgewählte Tags unten -->
-        <div class="active-tags-row">
-          @for (tag of tags; track tag) {
-            <span class="tag-chip active-chip">
-              <span class="tag-text">{{ tag }}</span>
-              <button type="button" class="btn-remove-tag" (click)="removeTag(tag)" aria-label="Tag entfernen" title="Tag entfernen">
-                <mat-icon>close</mat-icon>
-              </button>
-            </span>
-          }
-        </div>
+        @if (tags.length > 0) {
+          <div class="active-tags-row">
+            @for (tag of tags; track tag) {
+              <span class="tag-chip active-chip">
+                <span class="tag-text">{{ tag }}</span>
+                <button type="button" class="btn-remove-tag" (click)="removeTag(tag)" aria-label="Tag entfernen" title="Tag entfernen">
+                  <mat-icon>close</mat-icon>
+                </button>
+              </span>
+            }
+          </div>
+        }
       </div>
     </div>
 
@@ -190,43 +192,50 @@
         </div>
 
         <div class="selection-list-container">
-          <mat-selection-list formControlName="selectedMeasures" [compareWith]="compareMeasures" color="primary">
-            @for (measure of filteredAvailableMeasures; track measure.id) {
-              <div class="catalog-option-row">
-                <mat-list-option [value]="measure" class="custom-select-option">
-                  <mat-icon matListItemIcon class="option-icon">medical_services</mat-icon>
-                  <span matListItemTitle class="measure-title">{{ measure.name }}</span>
-                </mat-list-option>
-                <button
-                  type="button"
-                  class="btn-preview-measure"
-                  (click)="previewMeasure(measure, $event)"
-                  [attr.aria-label]="'Vorschau für ' + measure.name"
-                  title="Maßnahme ansehen"
-                >
-                  <mat-icon aria-hidden="true">visibility</mat-icon>
-                </button>
-              </div>
-            }
-            @if (filteredAvailableMeasures.length === 0) {
-              <div class="empty-state-nested">
-                <mat-icon aria-hidden="true">healing_off</mat-icon>
-                <span>
-                  {{ measureSearch.trim() ? 'Keine Maßnahmen entsprechen dem Suchfilter.' : 'Noch keine Maßnahmen vorhanden.' }}
-                </span>
-                @if (measureSearch.trim()) {
+          @if (filteredAvailableMeasures.length > 0) {
+            <ul class="catalog-checklist" role="list" aria-label="Verfügbare Sofortmaßnahmen">
+              @for (measure of filteredAvailableMeasures; track measure.id) {
+                <li class="catalog-option-row" [class.is-selected]="isMeasureSelected(measure)">
+                  <label class="catalog-option-label">
+                    <input
+                      type="checkbox"
+                      class="catalog-checkbox"
+                      [checked]="isMeasureSelected(measure)"
+                      (change)="toggleMeasureSelection(measure)"
+                    />
+                    <mat-icon class="option-icon" aria-hidden="true">medical_services</mat-icon>
+                    <span class="measure-title">{{ measure.name }}</span>
+                  </label>
                   <button
-                    mat-stroked-button
                     type="button"
-                    class="btn-reset-measure-search"
-                    (click)="clearMeasureSearch()"
+                    class="btn-preview-measure"
+                    (click)="previewMeasure(measure, $event)"
+                    [attr.aria-label]="'Vorschau für ' + measure.name"
+                    title="Maßnahme ansehen"
                   >
-                    Suche leeren
+                    <mat-icon aria-hidden="true">visibility</mat-icon>
                   </button>
-                }
-              </div>
-            }
-          </mat-selection-list>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="empty-state-nested">
+              <mat-icon aria-hidden="true">healing_off</mat-icon>
+              <span>
+                {{ measureSearch.trim() ? 'Keine Maßnahmen entsprechen dem Suchfilter.' : 'Noch keine Maßnahmen vorhanden.' }}
+              </span>
+              @if (measureSearch.trim()) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  class="btn-reset-measure-search"
+                  (click)="clearMeasureSearch()"
+                >
+                  Suche leeren
+                </button>
+              }
+            </div>
+          }
         </div>
       </div>
     </div>

@@ -5,7 +5,6 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { MatListModule } from '@angular/material/list';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
@@ -30,7 +29,6 @@ import { openDialogFromTrigger, RG_DIALOG_SIZES } from '../utils/dialog-origin.u
     FormsModule,
     MatCardModule,
     MatIconModule,
-    MatListModule,
     MatButtonModule,
     MatDialogModule,
     MatSnackBarModule

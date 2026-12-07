@@ -45,6 +45,7 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
   activeAlarm = signal<AlarmData | null>(null);
   isClosing = signal<boolean>(false);
   elapsedSeconds = signal<number>(0);
+  isMuted = signal<boolean>(false);
   private audio = new Audio('assets/sounds/alarm_tone.mp3');
   private alarmSub?: Subscription;
   private closeTimer?: ReturnType<typeof setTimeout>;
@@ -66,6 +67,7 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
         this.playAlarm();
         this.cdr.detectChanges();
         if (!hadAlarm) {
+          this.isMuted.set(false);
           this.previousFocusedEl =
             document.activeElement instanceof HTMLElement ? document.activeElement : null;
           this.startElapsedTimer();
@@ -77,6 +79,7 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
         }
       } else {
         this.stopElapsedTimer();
+        this.isMuted.set(false);
         if (this.focusTimer) {
           clearTimeout(this.focusTimer);
           this.focusTimer = undefined;
@@ -144,6 +147,7 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopImmediatePropagation();
+      this.isMuted.set(true);
       this.audio.pause();
       return;
     }
@@ -155,6 +159,16 @@ export class AlarmNotificationComponent implements OnInit, OnDestroy {
       }
       event.preventDefault();
       this.onAccept();
+    }
+  }
+
+  toggleMute(): void {
+    const nextMuted = !this.isMuted();
+    this.isMuted.set(nextMuted);
+    if (nextMuted) {
+      this.audio.pause();
+    } else {
+      this.playAlarm();
     }
   }
 

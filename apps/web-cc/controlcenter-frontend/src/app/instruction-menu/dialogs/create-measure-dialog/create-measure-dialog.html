@@ -98,16 +98,18 @@
         }
 
         <!-- Bereits ausgewählte Tags unten -->
-        <div class="active-tags-row">
-          @for (tag of tags; track tag) {
-            <span class="tag-chip active-chip">
-              <span class="tag-text">{{ tag }}</span>
-              <button type="button" class="btn-remove-tag" (click)="removeTag(tag)" aria-label="Tag entfernen" title="Tag entfernen">
-                <mat-icon>close</mat-icon>
-              </button>
-            </span>
-          }
-        </div>
+        @if (tags.length > 0) {
+          <div class="active-tags-row">
+            @for (tag of tags; track tag) {
+              <span class="tag-chip active-chip">
+                <span class="tag-text">{{ tag }}</span>
+                <button type="button" class="btn-remove-tag" (click)="removeTag(tag)" aria-label="Tag entfernen" title="Tag entfernen">
+                  <mat-icon>close</mat-icon>
+                </button>
+              </span>
+            }
+          </div>
+        }
       </div>
     </div>
 
