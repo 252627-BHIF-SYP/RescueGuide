@@ -77,6 +77,23 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
       flex-shrink: 0;
     }
 
+    .header-emergency-id {
+      display: inline-flex;
+      align-items: center;
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 6px;
+      background: $accent-soft;
+      border: 1px solid $accent-border;
+      color: $accent;
+      font-size: 0.78rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
     .header-left-divider {
       width: 1px;
       height: 24px;
@@ -294,6 +311,20 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+      }
+
+      .geocode-fallback-hint {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 6px;
+        border-radius: 4px;
+        background: #fef3c7;
+        border: 1px solid #f59e0b;
+        color: #92400e;
+        font-size: 0.68rem;
+        font-weight: 700;
+        white-space: nowrap;
+        flex-shrink: 0;
       }
     }
   }
@@ -696,7 +727,7 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
 }
 
 // ── Protokoll-Modal Review Action Button (Basis in styles.scss) ─────
-.protocol-modal .modal-footer .footer-right .btn-finish-dashboard {
+.protocol-modal .modal-header .btn-finish-dashboard {
   position: relative;
   appearance: none;
   border: none;
@@ -1128,6 +1159,12 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
   .page-header-bar {
     .header-left {
       flex-wrap: wrap;
+    }
+
+    .header-right {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
     }
 
     .header-left-divider {

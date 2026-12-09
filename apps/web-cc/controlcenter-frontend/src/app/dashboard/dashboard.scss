@@ -1071,7 +1071,14 @@ h2 {
   }
 }
 
-.protocol-modal .modal-footer {
+.protocol-modal .modal-header {
+  .modal-header-divider {
+    width: 1px;
+    height: 22px;
+    background: var(--rg-border);
+    flex-shrink: 0;
+  }
+
   .save-toast-msg {
     display: inline-flex;
     align-items: center;
@@ -1120,12 +1127,6 @@ h2 {
       opacity: 0.5;
       cursor: not-allowed;
     }
-  }
-
-  .archive-dirty-hint {
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--rg-text-muted);
   }
 
   .btn-cancel-edit {
