@@ -19,7 +19,12 @@ import { SignalingService } from '../services/signaling.service';
 import { environment } from '../../environments/environment';
 import { CallContextService } from '../services/call-context.service';
 import { EmergencyService } from '../services/emergency.service';
-import { PopoutWindowHandle, PopoutWindowService } from '../services/popout-window.service';
+import {
+  PopoutIconName,
+  PopoutWindowHandle,
+  PopoutWindowService,
+  createPopoutIcon,
+} from '../services/popout-window.service';
 import { Router } from '@angular/router';
 import { Subscription, firstValueFrom } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
@@ -64,19 +69,6 @@ const POPOUT_VIDEO_CSS = `
   .popout-live-badge[data-state='failed'],
   .popout-live-badge[data-state='ended'] {
     background: #475569;
-  }
-  .popout-orient-segment {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px;
-    border-radius: 6px;
-    background: var(--rg-surface, #ffffff);
-    border: 1px solid var(--rg-popout-border);
-    gap: 2px;
-  }
-  .popout-orient-segment .popout-seg-btn {
-    min-height: 30px;
-    padding: 4px 10px;
   }
   .popout-video {
     width: 100%;
@@ -828,12 +820,15 @@ export class VideoCall implements OnInit, OnDestroy {
     const doc = handle.document;
 
     const liveOverlay = doc.createElement('div');
-    liveOverlay.className = 'popout-live';
+    liveOverlay.className = 'popout-identity-pill popout-live';
+    const iconBubble = doc.createElement('div');
+    iconBubble.className = 'popout-icon-bubble';
+    iconBubble.appendChild(createPopoutIcon(doc, 'videocam'));
     const liveBadge = doc.createElement('span');
     liveBadge.className = 'popout-live-badge';
     const callerLabel = doc.createElement('span');
     callerLabel.className = 'popout-caller';
-    liveOverlay.append(liveBadge, callerLabel);
+    liveOverlay.append(iconBubble, liveBadge, callerLabel);
     handle.titleGroupEl.appendChild(liveOverlay);
 
     const speakerBtn = doc.createElement('button');
@@ -854,15 +849,19 @@ export class VideoCall implements OnInit, OnDestroy {
     const portraitBtn = doc.createElement('button');
     portraitBtn.type = 'button';
     portraitBtn.className = 'popout-seg-btn popout-orient-portrait';
-    portraitBtn.textContent = 'Hoch';
     portraitBtn.title = 'Hochformat anzeigen';
+    const portraitLabel = doc.createElement('span');
+    portraitLabel.textContent = 'Hoch';
+    portraitBtn.append(createPopoutIcon(doc, 'portrait'), portraitLabel);
     portraitBtn.addEventListener('click', () => this.setOrientation('portrait', true));
 
     const landscapeBtn = doc.createElement('button');
     landscapeBtn.type = 'button';
     landscapeBtn.className = 'popout-seg-btn popout-orient-landscape';
-    landscapeBtn.textContent = 'Quer';
     landscapeBtn.title = 'Querformat anzeigen';
+    const landscapeLabel = doc.createElement('span');
+    landscapeLabel.textContent = 'Quer';
+    landscapeBtn.append(createPopoutIcon(doc, 'landscape'), landscapeLabel);
     landscapeBtn.addEventListener('click', () => this.setOrientation('landscape', true));
 
     orientSegment.append(portraitBtn, landscapeBtn);
@@ -870,9 +869,11 @@ export class VideoCall implements OnInit, OnDestroy {
     const returnBtn = doc.createElement('button');
     returnBtn.type = 'button';
     returnBtn.className = 'popout-return-btn';
-    returnBtn.textContent = 'Hauptfenster';
     returnBtn.title = 'Zurück ins Hauptfenster (Esc)';
     returnBtn.setAttribute('aria-label', 'Live-Video zurück ins Hauptfenster holen');
+    const returnLabel = doc.createElement('span');
+    returnLabel.textContent = 'Hauptfenster';
+    returnBtn.append(createPopoutIcon(doc, 'close_fullscreen'), returnLabel);
     returnBtn.addEventListener('click', () => this.closeVideoPopout());
 
     handle.headerActionsEl.appendChild(returnBtn);
@@ -961,17 +962,27 @@ export class VideoCall implements OnInit, OnDestroy {
       return;
     }
 
+    const doc = this.popoutHandle.document;
     const state = this.connectionState();
     const badgeText = this.statusBadgeLabel();
     const hasCall = Boolean(this.activeCallIdSignal()) || state !== 'idle';
 
     if (this.popoutLiveOverlayEl && this.popoutLiveBadgeEl && this.popoutCallerLabelEl) {
-      this.popoutLiveOverlayEl.style.display = hasCall ? 'flex' : 'none';
-      this.popoutLiveBadgeEl.textContent = badgeText || 'STATUS';
+      this.popoutLiveOverlayEl.style.display = hasCall ? 'inline-flex' : 'none';
+      this.popoutLiveBadgeEl.replaceChildren();
+      if (state === 'live') {
+        const dot = doc.createElement('span');
+        dot.className = 'live-pulse-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        this.popoutLiveBadgeEl.appendChild(dot);
+      }
+      const badgeTextEl = doc.createElement('span');
+      badgeTextEl.textContent = badgeText || 'STATUS';
+      this.popoutLiveBadgeEl.appendChild(badgeTextEl);
       this.popoutLiveBadgeEl.setAttribute('data-state', state);
       this.popoutCallerLabelEl.textContent = this.callerDisplayLabel();
       if (this.popoutStandbyTitleEl) {
-        this.popoutStandbyTitleEl.style.display = hasCall ? 'none' : 'inline';
+        this.popoutStandbyTitleEl.classList.toggle('sr-only', hasCall);
       }
     }
 
@@ -989,7 +1000,12 @@ export class VideoCall implements OnInit, OnDestroy {
       const muted = this.isRemoteMuted();
       this.popoutSpeakerBtnEl.classList.toggle('is-muted', muted);
       this.popoutSpeakerBtnEl.setAttribute('aria-pressed', String(muted));
-      this.popoutSpeakerBtnEl.textContent = muted ? 'Ton aus' : 'Ton an';
+      this.setPopoutButtonContent(
+        doc,
+        this.popoutSpeakerBtnEl,
+        muted ? 'volume_off' : 'volume_up',
+        muted ? 'Ton aus' : 'Ton an',
+      );
     }
 
     if (this.popoutMicBtnEl) {
@@ -998,11 +1014,12 @@ export class VideoCall implements OnInit, OnDestroy {
       this.popoutMicBtnEl.disabled = !micAvailable;
       this.popoutMicBtnEl.classList.toggle('is-muted', !micAvailable || micMuted);
       this.popoutMicBtnEl.setAttribute('aria-pressed', String(micMuted));
-      this.popoutMicBtnEl.textContent = !micAvailable
-        ? 'Kein Mikro'
-        : micMuted
-          ? 'Mikro stumm'
-          : 'Mikro aktiv';
+      this.setPopoutButtonContent(
+        doc,
+        this.popoutMicBtnEl,
+        !micAvailable || micMuted ? 'mic_off' : 'mic',
+        !micAvailable ? 'Kein Mikro' : micMuted ? 'Mikro stumm' : 'Mikro aktiv',
+      );
     }
 
     if (this.popoutAudioUnlockBtnEl) {
@@ -1028,6 +1045,17 @@ export class VideoCall implements OnInit, OnDestroy {
         this.popoutStatusAlertEl.style.display = 'none';
       }
     }
+  }
+
+  private setPopoutButtonContent(
+    doc: Document,
+    btn: HTMLButtonElement,
+    iconName: PopoutIconName,
+    label: string,
+  ): void {
+    const labelSpan = doc.createElement('span');
+    labelSpan.textContent = label;
+    btn.replaceChildren(createPopoutIcon(doc, iconName), labelSpan);
   }
 
   endCall(navigate = true) {

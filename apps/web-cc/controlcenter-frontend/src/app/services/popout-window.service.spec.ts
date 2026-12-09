@@ -61,9 +61,10 @@ describe('PopoutWindowService', () => {
     expect(popoutDoc.documentElement.lang).toBe('de');
     expect(popoutDoc.title).toBe('RescueGuide+ – Test');
     expect(popoutDoc.querySelector('header.popout-topbar')).toBeTruthy();
-    expect(popoutDoc.querySelector('.popout-topbar-main .popout-title-group')).toBeTruthy();
-    expect(popoutDoc.querySelector('.popout-topbar-main .popout-header-actions')).toBeTruthy();
-    expect(popoutDoc.querySelector('.popout-topbar-toolbar.popout-controls')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-header-left .popout-brand-logo')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-header-left.popout-title-group')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-header-right .popout-header-actions')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-header-right .popout-controls')).toBeTruthy();
     expect(popoutDoc.querySelector('h1.popout-heading')?.textContent).toBe('Live-Video');
     expect(popoutDoc.querySelector('main.popout-stage')).toBeTruthy();
 

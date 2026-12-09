@@ -39,11 +39,30 @@
       (click)="$event.stopPropagation()"
     >
       <header class="inline-map-header">
-        <div class="inline-map-title-group">
-          <h2 id="inline-map-title" class="inline-map-title">Einsatzort-Karte</h2>
+        <div class="inline-map-header-left">
+          <img src="assets/logo.png" alt="RescueGuide+" class="inline-brand-logo" />
+          <div class="inline-header-divider" aria-hidden="true"></div>
+          <h2 id="inline-map-title" class="sr-only">Einsatzort-Karte</h2>
+
+          <div class="inline-map-pill inline-map-meta-bar">
+            <div class="loc-icon-bubble" aria-hidden="true">
+              <mat-icon aria-hidden="true">location_on</mat-icon>
+            </div>
+            <div class="loc-content">
+              <span #inlineAddressText class="loc-address-line" [title]="displayAddress()">
+                {{ displayAddress() }}
+              </span>
+              @if (formattedCoordinates()) {
+                <span #inlineCoordsText class="loc-coords-line">
+                  {{ formattedCoordinates() }}
+                </span>
+              }
+            </div>
+          </div>
+
           @if (popoutBlocked()) {
             <span class="inline-map-fallback-badge" role="alert">
-              Pop-up blockiert – Inline-Ansicht aktiv
+              Pop-up blockiert
             </span>
           }
         </div>
@@ -52,12 +71,38 @@
           <button
             type="button"
             class="inline-map-btn"
+            [class.copied]="inlineCopiedField() === 'address'"
+            (click)="copyInlineAddress()"
+            [disabled]="!displayAddress().trim()"
+            title="Einsatzadresse in Zwischenablage kopieren"
+          >
+            <mat-icon aria-hidden="true">{{ inlineCopiedField() === 'address' ? 'check' : 'content_copy' }}</mat-icon>
+            <span>{{ inlineCopiedField() === 'address' ? 'Adresse kopiert' : 'Adresse' }}</span>
+          </button>
+
+          @if (formattedCoordinates()) {
+            <button
+              type="button"
+              class="inline-map-btn"
+              [class.copied]="inlineCopiedField() === 'coords'"
+              (click)="copyInlineCoordinates()"
+              title="GPS-Koordinaten in Zwischenablage kopieren"
+            >
+              <mat-icon aria-hidden="true">{{ inlineCopiedField() === 'coords' ? 'check' : 'content_copy' }}</mat-icon>
+              <span>{{ inlineCopiedField() === 'coords' ? 'Koordinaten kopiert' : 'Koordinaten' }}</span>
+            </button>
+          }
+
+          <button
+            type="button"
+            class="inline-map-btn"
             [class.has-shift]="hasPendingLocationShift()"
             (click)="recenterMap()"
             [disabled]="!rawMapUrl()"
+            title="Karte auf aktuellen GPS-Standort zentrieren"
           >
             <mat-icon aria-hidden="true">my_location</mat-icon>
-            <span>{{ hasPendingLocationShift() ? 'Neue Position zentrieren' : 'Position zentrieren' }}</span>
+            <span>{{ hasPendingLocationShift() ? 'Neu zentrieren' : 'Zentrieren' }}</span>
           </button>
 
           @if (externalMapUrl(); as extUrl) {
@@ -66,11 +111,14 @@
               [href]="extUrl"
               target="_blank"
               rel="noopener noreferrer"
+              title="Einsatzort in neuem Tab auf Google Maps öffnen"
             >
               <mat-icon aria-hidden="true">open_in_new</mat-icon>
-              <span>In Google Maps öffnen</span>
+              <span>Google Maps</span>
             </a>
           }
+
+          <div class="inline-header-divider" aria-hidden="true"></div>
 
           <button
             type="button"
@@ -80,40 +128,10 @@
             title="Schließen (Esc)"
           >
             <mat-icon aria-hidden="true">close</mat-icon>
+            <span>Schließen</span>
           </button>
         </div>
       </header>
-
-      <div class="inline-map-meta-bar">
-        <div class="meta-item">
-          <span class="meta-label">Adresse:</span>
-          <span #inlineAddressText class="meta-value">{{ displayAddress() }}</span>
-          <button
-            type="button"
-            class="meta-copy-btn"
-            [class.copied]="inlineCopiedField() === 'address'"
-            (click)="copyInlineAddress()"
-            [disabled]="!displayAddress().trim()"
-          >
-            {{ inlineCopiedField() === 'address' ? 'Kopiert' : 'Adresse kopieren' }}
-          </button>
-        </div>
-
-        @if (formattedCoordinates()) {
-          <div class="meta-item">
-            <span class="meta-label">Koordinaten:</span>
-            <span #inlineCoordsText class="meta-value coords-mono">{{ formattedCoordinates() }}</span>
-            <button
-              type="button"
-              class="meta-copy-btn"
-              [class.copied]="inlineCopiedField() === 'coords'"
-              (click)="copyInlineCoordinates()"
-            >
-              {{ inlineCopiedField() === 'coords' ? 'Kopiert' : 'Koordinaten kopieren' }}
-            </button>
-          </div>
-        }
-      </div>
 
       @if (inlineCopyError()) {
         <div class="inline-map-alert" role="alert">
