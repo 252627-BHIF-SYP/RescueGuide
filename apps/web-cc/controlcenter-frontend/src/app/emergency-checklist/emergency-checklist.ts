@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, ViewChild, effect, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIcon } from '@angular/material/icon';
@@ -8,6 +8,7 @@ import {
   InstructionHistoryEntry,
   parseInstructionHistory,
 } from '../services/instruction-flow.service';
+import { copyTextVerified } from '../utils/clipboard.util';
 
 @Component({
   selector: 'app-emergency-checklist',
@@ -15,8 +16,12 @@ import {
   imports: [CommonModule, FormsModule, MatIcon],
   templateUrl: './emergency-checklist.html',
   styleUrl: './emergency-checklist.scss',
+  host: {
+    '[class.is-modal-host]': 'modalLayout()',
+  },
 })
-export class EmergencyChecklist {
+export class EmergencyChecklist implements OnDestroy {
+  @ViewChild('injuredCountInput') injuredCountInput?: ElementRef<HTMLInputElement>;
   emergencyData = input.required<EmergencyProtocol>();
   showExportButton = input<boolean>(true);
   meta = input<PdfExportMetadata | null>(null);
@@ -50,9 +55,12 @@ export class EmergencyChecklist {
   readonly totalDetailsFields = 4;
   readonly explicitlyConfirmedOther = signal<boolean>(false);
   readonly showDetails = signal<boolean>(false);
-  readonly showInjuredStepper = signal<boolean>(false);
+  readonly stepperOpen = signal<boolean>(false);
+  readonly copiedCallback = signal<boolean>(false);
+  readonly copyCallbackError = signal<string | null>(null);
   private lastProtocolKey: string | null = null;
   private lastDefaultShowDetails: boolean | null = null;
+  private copiedCallbackTimer?: ReturnType<typeof setTimeout>;
 
   readonly emergencyTypeOptions = [
     { value: 'Medizinischer Notfall', label: 'Medizinisch', icon: 'medical_services' },
@@ -64,22 +72,36 @@ export class EmergencyChecklist {
   ] as const;
 
   readonly injuredQuickPresets = [0, 1, 2] as const;
+  readonly callerTypeOptions = ['Ersthelfer', 'Zeuge', 'Betroffener', 'Angehöriger', 'Passant'] as const;
 
   constructor() {
     effect(() => {
       const d = this.emergencyData();
       const defaultOpen = this.defaultShowDetails();
-      const key = `${d?.id ?? ''}:${d?.emergencyId ?? ''}`;
+      const key = this.getProtocolKey(d);
       if (key !== this.lastProtocolKey || defaultOpen !== this.lastDefaultShowDetails) {
         if (key !== this.lastProtocolKey) {
           this.lastProtocolKey = key;
-          this.explicitlyConfirmedOther.set(false);
-          this.showInjuredStepper.set(this.isInjuredCountThreeOrMore());
+          this.explicitlyConfirmedOther.set(
+            this.modalLayout() || this.emergencyService.isOtherTypeConfirmed(key),
+          );
+          this.stepperOpen.set(this.isInjuredCountThreeOrMore());
         }
         this.lastDefaultShowDetails = defaultOpen;
         this.showDetails.set(defaultOpen);
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    if (this.copiedCallbackTimer) {
+      clearTimeout(this.copiedCallbackTimer);
+      this.copiedCallbackTimer = undefined;
+    }
+  }
+
+  private getProtocolKey(d: EmergencyProtocol | null | undefined): string {
+    return `${d?.id ?? ''}:${d?.emergencyId ?? ''}`;
   }
 
   toggleDetails(): void {
@@ -102,8 +124,17 @@ export class EmergencyChecklist {
   }
 
   isUnconfirmedOther(): boolean {
+    if (this.modalLayout()) return false;
     const val = this.emergencyData()?.type?.trim().toLowerCase() ?? '';
     return val === 'sonstiges' && !this.explicitlyConfirmedOther();
+  }
+
+  get normalizedInjuredCount(): number | null {
+    const raw = this.emergencyData()?.injuredCount;
+    if (raw === '' || raw === null || raw === undefined) return null;
+    const num = typeof raw === 'number' ? raw : Number(String(raw).trim());
+    if (!Number.isFinite(num) || num < 0) return null;
+    return Math.trunc(num);
   }
 
   isFilled(field: string): boolean {
@@ -114,14 +145,14 @@ export class EmergencyChecklist {
         const val = d.type?.trim() ?? '';
         if (!val) return false;
         if (val.toLowerCase() === 'sonstiges') {
-          return this.explicitlyConfirmedOther();
+          return this.modalLayout() || this.explicitlyConfirmedOther();
         }
         return true;
       }
       case 'address':
         return !!d.address && !!d.address.trim();
       case 'injuredCount':
-        return d.injuredCount !== '' && d.injuredCount !== null && d.injuredCount !== undefined;
+        return this.normalizedInjuredCount !== null;
       case 'description':
         return !!d.description && !!d.description.trim();
       case 'callerName':
@@ -170,17 +201,31 @@ export class EmergencyChecklist {
     return units;
   }
 
+  patchField(patch: Partial<EmergencyProtocol>): void {
+    const updated: EmergencyProtocol = {
+      ...this.emergencyData(),
+      ...patch,
+    };
+    if (this.syncActiveSession()) {
+      this.emergencyService.updateProtocol(patch);
+    }
+    this.protocolChange.emit(updated);
+  }
+
   onTypeSelection(value: string): void {
-    this.emergencyData().type = value;
-    this.explicitlyConfirmedOther.set(value.trim().toLowerCase() === 'sonstiges');
-    this.onFieldChange();
+    const isOther = value.trim().toLowerCase() === 'sonstiges';
+    this.explicitlyConfirmedOther.set(isOther);
+    if (isOther) {
+      this.emergencyService.markOtherTypeConfirmed(this.getProtocolKey(this.emergencyData()));
+    }
+    this.patchField({ type: value });
   }
 
   isTypeSelected(value: string): boolean {
     const current = this.emergencyData()?.type?.trim() ?? '';
     if (!current) return false;
     if (value === 'Sonstiges') {
-      return current.toLowerCase() === 'sonstiges' && this.explicitlyConfirmedOther();
+      return current.toLowerCase() === 'sonstiges' && (this.modalLayout() || this.explicitlyConfirmedOther());
     }
     return current === value;
   }
@@ -190,72 +235,166 @@ export class EmergencyChecklist {
   }
 
   isInjuredCountThreeOrMore(): boolean {
-    return this.isFilled('injuredCount') && Number(this.emergencyData().injuredCount) >= 3;
+    const count = this.normalizedInjuredCount;
+    return count !== null && count >= 3;
   }
 
   isInjuredMoreActive(): boolean {
-    return this.showInjuredStepper() || this.isInjuredCountThreeOrMore();
+    return this.isInjuredCountThreeOrMore();
   }
 
   isInjuredPresetActive(preset: number): boolean {
-    return (
-      !this.isInjuredMoreActive() &&
-      this.isFilled('injuredCount') &&
-      Number(this.emergencyData().injuredCount) === preset
-    );
+    return this.normalizedInjuredCount === preset;
   }
 
   setInjuredCount(count: number): void {
-    const normalized = Math.max(0, count);
-    this.emergencyData().injuredCount = normalized;
-    this.showInjuredStepper.set(normalized >= 3);
-    this.onFieldChange();
+    const normalized = Math.max(0, Math.trunc(count));
+    this.stepperOpen.set(normalized >= 3);
+    this.patchField({ injuredCount: normalized });
   }
 
   selectInjuredMore(): void {
-    this.showInjuredStepper.set(true);
-    const raw = this.emergencyData().injuredCount;
-    const hasNumber = raw !== '' && raw !== null && raw !== undefined && !Number.isNaN(Number(raw));
-    if (!hasNumber || Number(raw) < 3) {
-      this.emergencyData().injuredCount = 3;
-      this.onFieldChange();
+    this.stepperOpen.set(true);
+    const current = this.normalizedInjuredCount;
+    if (current === null || current < 3) {
+      this.patchField({ injuredCount: 3 });
     }
+    setTimeout(() => {
+      this.injuredCountInput?.nativeElement?.focus();
+      this.injuredCountInput?.nativeElement?.select();
+    }, 0);
   }
 
   stepInjuredCount(delta: number): void {
-    const raw = this.emergencyData().injuredCount;
-    const hasNumber = raw !== '' && raw !== null && raw !== undefined && !Number.isNaN(Number(raw));
-    const current = hasNumber ? Number(raw) : 0;
-    const next = hasNumber ? Math.max(0, current + delta) : delta > 0 ? 1 : 0;
-    this.emergencyData().injuredCount = next;
-    this.showInjuredStepper.set(true);
-    this.onFieldChange();
+    const current = this.normalizedInjuredCount ?? 0;
+    const next = Math.max(0, current + delta);
+    this.stepperOpen.set(next >= 3);
+    this.patchField({ injuredCount: next });
+  }
+
+  onInjuredKeydown(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.stepInjuredCount(1);
+      return;
+    }
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.stepInjuredCount(-1);
+      return;
+    }
+    const allowedControlKeys = [
+      'Backspace',
+      'Delete',
+      'Tab',
+      'Escape',
+      'Enter',
+      'ArrowLeft',
+      'ArrowRight',
+      'Home',
+      'End',
+    ];
+    if (allowedControlKeys.includes(event.key)) return;
+    if (!/^\d$/.test(event.key)) {
+      event.preventDefault();
+    }
+  }
+
+  onInjuredInputChange(raw: string | number | null): void {
+    let sanitized: '' | number = '';
+    if (raw !== '' && raw !== null && raw !== undefined) {
+      const str = String(raw).trim();
+      if (str !== '') {
+        if (/^-?\d+(\.\d+)?$/.test(str)) {
+          sanitized = Math.max(0, Math.trunc(Number(str)));
+        } else {
+          const digitsOnly = str.replace(/\D+/g, '');
+          sanitized = digitsOnly === '' ? '' : Math.max(0, Math.trunc(Number(digitsOnly)));
+        }
+      }
+    }
+
+    if (this.injuredCountInput?.nativeElement) {
+      this.injuredCountInput.nativeElement.value = sanitized === '' ? '' : String(sanitized);
+    }
+
+    this.patchField({ injuredCount: sanitized });
+  }
+
+  onInjuredInputBlur(): void {
+    if (!this.isInjuredCountThreeOrMore()) {
+      this.stepperOpen.set(false);
+    }
   }
 
   onFieldChange() {
+    const snapshot: EmergencyProtocol = { ...this.emergencyData() };
     if (this.syncActiveSession()) {
-      this.emergencyService.updateProtocol(this.emergencyData());
+      this.emergencyService.updateProtocol(snapshot);
     }
-    this.protocolChange.emit(this.emergencyData());
+    this.protocolChange.emit(snapshot);
   }
 
   toggleAlarm(unit: 'RD' | 'NA' | 'Pol' | 'FW') {
     const d = this.emergencyData();
     switch (unit) {
       case 'RD':
-        d.alarmedRD = !d.alarmedRD;
+        this.patchField({ alarmedRD: !d.alarmedRD });
         break;
       case 'NA':
-        d.alarmedNA = !d.alarmedNA;
+        this.patchField({ alarmedNA: !d.alarmedNA });
         break;
       case 'Pol':
-        d.alarmedPol = !d.alarmedPol;
+        this.patchField({ alarmedPol: !d.alarmedPol });
         break;
       case 'FW':
-        d.alarmedFW = !d.alarmedFW;
+        this.patchField({ alarmedFW: !d.alarmedFW });
         break;
     }
-    this.onFieldChange();
+  }
+
+  selectCallerType(value: string): void {
+    this.patchField({ callerType: value });
+  }
+
+  isCallerTypeSelected(value: string): boolean {
+    return (this.emergencyData()?.callerType?.trim().toLowerCase() ?? '') === value.toLowerCase();
+  }
+
+  get callbackTelHref(): string | null {
+    const raw = this.emergencyData()?.callbackNumber?.trim() ?? '';
+    if (!raw) return null;
+    const sanitized = raw.replace(/(?!^\+)[^\d]/g, '');
+    return /\d/.test(sanitized) ? `tel:${sanitized}` : null;
+  }
+
+  copyCallbackNumber(): void {
+    const value = this.emergencyData()?.callbackNumber?.trim() ?? '';
+    if (!value) return;
+    this.copyCallbackError.set(null);
+
+    copyTextVerified(value, {
+      onSuccess: () => {
+        this.copyCallbackError.set(null);
+        this.copiedCallback.set(true);
+        if (this.copiedCallbackTimer) {
+          clearTimeout(this.copiedCallbackTimer);
+        }
+        this.copiedCallbackTimer = setTimeout(() => {
+          this.copiedCallback.set(false);
+          this.copiedCallbackTimer = undefined;
+        }, 2500);
+      },
+      onError: () => {
+        this.copiedCallback.set(false);
+        this.copyCallbackError.set('Rückrufnummer konnte nicht kopiert werden.');
+      },
+    });
+  }
+
+  dismissCopyCallbackError(): void {
+    this.copyCallbackError.set(null);
   }
 
   get instructionHistory(): InstructionHistoryEntry[] {
