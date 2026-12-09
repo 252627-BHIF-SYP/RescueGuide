@@ -1,9 +1,11 @@
-import { Injectable, signal, computed, inject, OnDestroy } from '@angular/core';
+import { Injectable, signal, inject, OnDestroy } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from './auth.service';
 import { environment } from '../../environments/environment';
-import { Observable, Subject, firstValueFrom, of } from 'rxjs';
-import { debounceTime } from 'rxjs/operators';
+import { Observable, Subject, Subscription, defer, firstValueFrom, from, of, throwError } from 'rxjs';
+import { debounceTime, map, switchMap, tap } from 'rxjs/operators';
+
+export type ProtocolSaveState = 'idle' | 'saving' | 'saved' | 'error';
 
 export interface Notruf {
   userId: string;
@@ -47,18 +49,35 @@ export class EmergencyService implements OnDestroy {
   activeProtocolId = signal<number | null>(null);
   activeCallerId = signal<string | null>(null);
   currentLocation = signal<Notruf | null>(null);
+  saveState = signal<ProtocolSaveState>('idle');
+  lastSavedAt = signal<Date | null>(null);
+  saveError = signal<string | null>(null);
 
   private timerInterval: any;
   private saveSubject = new Subject<void>();
+  private saveSubjectSub?: Subscription;
+  private saveSub?: Subscription;
+  private pendingCreationPromise: Promise<number | null> | null = null;
+  private confirmedOtherProtocolKeys = new Set<string>();
 
   constructor() {
-    this.saveSubject.pipe(debounceTime(1000)).subscribe(() => {
+    this.saveSubjectSub = this.saveSubject.pipe(debounceTime(1000)).subscribe(() => {
       this.executeSaveProtocol();
     });
   }
 
   ngOnDestroy() {
     this.stopTimer();
+    this.saveSubjectSub?.unsubscribe();
+    this.saveSub?.unsubscribe();
+  }
+
+  markOtherTypeConfirmed(key: string): void {
+    this.confirmedOtherProtocolKeys.add(key);
+  }
+
+  isOtherTypeConfirmed(key: string): boolean {
+    return this.confirmedOtherProtocolKeys.has(key);
   }
 
   private formatLocalDate(date: Date): string {
@@ -119,30 +138,52 @@ export class EmergencyService implements OnDestroy {
       dispatcherName: initialData?.dispatcherName?.trim() || this.auth.userName()?.trim() || '',
     };
     this.protocol.set({ ...this.getDefaultProtocol(), ...protocolInitialData });
+    this.saveState.set('saving');
+    this.saveError.set(null);
+    this.lastSavedAt.set(null);
 
-    // Create an empty emergency
     const emergencyPayload = {
       startedAt: new Date().toISOString(),
-      status: 0, // e.g. 0 = Active, adapt to your EmergencyStatus enum
+      status: 0, // 0 = Active
     };
 
-    try {
-      const res = await firstValueFrom(
-        this.http.post<any>(`${environment.apiUrl}/Emergency`, emergencyPayload),
-      );
-      this.activeEmergencyId.set(res.id);
-      if (res.protocol) {
-        this.activeProtocolId.set(res.protocol.id);
-        this.protocol.set({
+    const creationRun = (async (): Promise<number | null> => {
+      try {
+        const res = await firstValueFrom(
+          this.http.post<any>(`${environment.apiUrl}/Emergency`, emergencyPayload),
+        );
+        this.activeEmergencyId.set(res.id ?? null);
+        const createdProtocolId: number | null = res.protocol?.id ?? null;
+        if (createdProtocolId) {
+          this.activeProtocolId.set(createdProtocolId);
+        }
+        this.protocol.update((current) => ({
           ...this.getDefaultProtocol(),
-          ...res.protocol,
-          ...protocolInitialData,
-        });
+          ...(res.protocol ?? {}),
+          ...current,
+          id: createdProtocolId ?? current.id,
+          emergencyId: res.id ?? current.emergencyId,
+        }));
+        console.log('Emergency created with ID:', res.id);
+        return createdProtocolId;
+      } catch (err) {
+        console.error('Error creating emergency', err);
+        this.saveState.set('error');
+        this.saveError.set('Einsatz konnte nicht angelegt werden. Erneuter Versuch beim Speichern.');
+        return null;
       }
-      console.log('Emergency created with ID:', res.id);
-      this.saveProtocol();
-    } catch (err) {
-      console.error('Error creating emergency', err);
+    })();
+
+    this.pendingCreationPromise = creationRun;
+    try {
+      const createdProtocolId = await creationRun;
+      if (createdProtocolId) {
+        this.executeSaveProtocol();
+      }
+    } finally {
+      if (this.pendingCreationPromise === creationRun) {
+        this.pendingCreationPromise = null;
+      }
     }
   }
 
@@ -150,25 +191,91 @@ export class EmergencyService implements OnDestroy {
     this.saveSubject.next();
   }
 
-  saveActiveProtocol(): Observable<unknown> {
-    const protocolId = this.activeProtocolId();
-    if (!protocolId) {
-      console.error('Cannot save protocol: No active protocol ID');
-      return of(null);
-    }
-
-    const payload = {
-      ...this.protocol(),
+  private createRecoveryProtocol$(): Observable<number> {
+    const emergencyPayload = {
+      startedAt: new Date().toISOString(),
+      status: this.isActive() ? 0 : 1,
     };
 
-    return this.http.put(`${environment.apiUrl}/EmergencyProtocol/${protocolId}`, payload);
+    return this.http.post<any>(`${environment.apiUrl}/Emergency`, emergencyPayload).pipe(
+      map((res) => {
+        const protocolId: number | null = res?.protocol?.id ?? null;
+        if (!protocolId) {
+          throw new Error('Protokoll konnte nicht angelegt werden (keine Protokoll-ID).');
+        }
+        if (res?.id) {
+          this.activeEmergencyId.set(res.id);
+        }
+        this.activeProtocolId.set(protocolId);
+        this.protocol.update((current) => ({
+          ...current,
+          id: protocolId,
+          emergencyId: res?.id ?? current.emergencyId,
+        }));
+        return protocolId;
+      }),
+    );
+  }
+
+  private ensureProtocolId$(): Observable<number> {
+    const protocolId = this.activeProtocolId();
+    if (protocolId) {
+      return of(protocolId);
+    }
+
+    if (this.pendingCreationPromise) {
+      return from(this.pendingCreationPromise).pipe(
+        switchMap((createdId) => {
+          const resolvedId = createdId ?? this.activeProtocolId();
+          if (resolvedId) {
+            return of(resolvedId);
+          }
+          return this.createRecoveryProtocol$();
+        }),
+      );
+    }
+
+    return this.createRecoveryProtocol$();
+  }
+
+  saveActiveProtocol(): Observable<unknown> {
+    return defer(() => {
+      this.saveState.set('saving');
+      this.saveError.set(null);
+      return this.ensureProtocolId$();
+    }).pipe(
+      switchMap((protocolId) => {
+        const payload = {
+          ...this.protocol(),
+          id: protocolId,
+          emergencyId: this.activeEmergencyId() ?? this.protocol().emergencyId,
+        };
+        return this.http.put(`${environment.apiUrl}/EmergencyProtocol/${protocolId}`, payload);
+      }),
+      tap({
+        next: () => {
+          this.saveState.set('saved');
+          this.lastSavedAt.set(new Date());
+          this.saveError.set(null);
+        },
+        error: () => {
+          this.saveState.set('error');
+          this.saveError.set('Protokoll konnte nicht gespeichert werden.');
+        },
+      }),
+    );
   }
 
   executeSaveProtocol() {
-    this.saveActiveProtocol().subscribe({
+    this.saveSub?.unsubscribe();
+    this.saveSub = this.saveActiveProtocol().subscribe({
       next: () => console.log('Protocol saved successfully'),
       error: (err) => console.error('Error saving protocol', err),
     });
+  }
+
+  retrySaveProtocol(): void {
+    this.executeSaveProtocol();
   }
 
   getProtocolByEmergencyId(emergencyId: number) {
@@ -181,31 +288,43 @@ export class EmergencyService implements OnDestroy {
     return this.http.put(`${environment.apiUrl}/EmergencyProtocol/${protocolId}`, data);
   }
 
-  endEmergency(keepSessionForReview = false) {
-    this.executeSaveProtocol();
+  closeActiveEmergency(): Observable<unknown> {
     const emergencyId = this.activeEmergencyId();
-    if (emergencyId) {
-      this.http.put(`${environment.apiUrl}/Emergency/${emergencyId}/close`, {}).subscribe({
-        next: () => console.log('Emergency ended in backend'),
-        error: (err) => console.error('Error ending emergency', err),
-      });
+    if (!emergencyId) {
+      return of(null);
     }
+    return this.http.put(`${environment.apiUrl}/Emergency/${emergencyId}/close`, {});
+  }
+
+  endEmergency(keepSessionForReview = false) {
     this.isActive.set(false);
     this.activeCallerId.set(null);
     this.currentLocation.set(null);
     this.stopTimer();
+    this.executeSaveProtocol();
 
     if (!keepSessionForReview) {
+      this.closeActiveEmergency().subscribe({
+        next: () => console.log('Emergency ended in backend'),
+        error: (err) => console.error('Error ending emergency', err),
+      });
       this.clearActiveEmergency();
     }
   }
 
   clearActiveEmergency() {
+    this.saveSub?.unsubscribe();
+    this.saveSub = undefined;
+    this.pendingCreationPromise = null;
     this.activeEmergencyId.set(null);
     this.activeProtocolId.set(null);
     this.activeCallerId.set(null);
     this.currentLocation.set(null);
     this.protocol.set(this.getDefaultProtocol());
+    this.saveState.set('idle');
+    this.lastSavedAt.set(null);
+    this.saveError.set(null);
+    this.confirmedOtherProtocolKeys.clear();
     this.stopTimer();
     this.resetTimer();
   }
