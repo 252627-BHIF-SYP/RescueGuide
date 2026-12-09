@@ -624,7 +624,8 @@ body:has(.auth-wrapper) {
 
 // Tastatur-Fokus für Custom-Buttons (Material-Buttons haben eigene Indikatoren)
 button:not(.mdc-button):not(.mdc-icon-button):not(.mat-mdc-icon-button):focus-visible,
-a.nav-link:focus-visible {
+a.nav-link:focus-visible,
+input[type='checkbox']:focus-visible {
   outline: 2px solid var(--rg-primary);
   outline-offset: 2px;
 }
@@ -1163,6 +1164,208 @@ body:has(.modal-backdrop) {
       opacity: 0.5;
       cursor: not-allowed;
     }
+  }
+
+  .modal-header {
+    .modal-header-divider {
+      width: 1px;
+      height: 22px;
+      background: var(--rg-border);
+      flex-shrink: 0;
+    }
+
+    .save-toast-msg {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+
+      mat-icon {
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
+      }
+
+      &.success {
+        color: var(--rg-success);
+        font-weight: 700;
+      }
+    }
+
+    .btn-archive-protocol,
+    .btn-save-changes,
+    .btn-edit-protocol,
+    .btn-cancel-edit {
+      appearance: none;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      font-family: inherit;
+      min-height: 36px;
+      transition: var(--rg-transition-ui);
+
+      mat-icon {
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
+      }
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+    }
+
+    .btn-cancel-edit {
+      background: var(--rg-surface);
+      border: 1px solid var(--rg-border);
+      color: var(--rg-text);
+      font-weight: 600;
+      padding: 7px 14px;
+
+      &:hover:not(:disabled) {
+        background: var(--rg-border-light);
+      }
+    }
+
+    .btn-edit-protocol {
+      background: var(--rg-primary);
+      border: 1px solid var(--rg-primary);
+      color: var(--rg-surface);
+      font-weight: 700;
+      padding: 7px 16px;
+
+      &:hover:not(:disabled) {
+        background: var(--rg-primary-dark);
+        border-color: var(--rg-primary-dark);
+      }
+    }
+
+    .btn-archive-protocol {
+      border: 1px solid var(--rg-border);
+      background: transparent;
+      color: var(--rg-text-muted);
+      font-weight: 600;
+      padding: 7px 12px;
+
+      mat-icon {
+        font-size: 17px;
+        width: 17px;
+        height: 17px;
+      }
+
+      &:hover:not(:disabled) {
+        background: var(--rg-primary-soft);
+        color: var(--rg-primary);
+        border-color: var(--rg-primary-border);
+      }
+    }
+
+    .btn-save-changes {
+      border: 1px solid var(--rg-primary);
+      background: var(--rg-primary);
+      color: var(--rg-surface);
+      font-weight: 700;
+      padding: 7px 16px;
+
+      &:hover:not(:disabled) {
+        background: var(--rg-primary-dark);
+        border-color: var(--rg-primary-dark);
+      }
+
+      &:disabled {
+        opacity: 0.65;
+        background: var(--rg-border-light);
+        color: var(--rg-text-muted);
+        border-color: var(--rg-border);
+      }
+    }
+  }
+}
+
+.modal-status-box {
+  margin: auto;
+  padding: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: var(--rg-text-muted);
+  font-size: 0.9rem;
+
+  mat-icon {
+    font-size: 32px;
+    width: 32px;
+    height: 32px;
+    color: var(--rg-primary);
+  }
+
+  &.error {
+    color: var(--rg-danger-dark);
+
+    mat-icon {
+      color: var(--rg-danger);
+    }
+  }
+}
+
+.modal-skeleton {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  width: 100%;
+  max-width: 1260px;
+  margin: 0 auto;
+
+  @media (min-width: 1060px) {
+    grid-template-columns: minmax(0, 1.32fr) minmax(340px, 0.92fr);
+    align-items: start;
+  }
+
+  .sk-panel {
+    background: var(--rg-surface);
+    border: 1px solid var(--rg-border);
+    border-radius: var(--rg-radius-md);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .sk {
+    display: block;
+    border-radius: 4px;
+    background: var(--rg-border-light);
+    animation: rgModalSkeletonPulse 1.2s ease-in-out infinite;
+  }
+
+  .sk-title {
+    width: 40%;
+    height: 12px;
+  }
+
+  .sk-field {
+    height: 35px;
+  }
+}
+
+@keyframes rgModalSkeletonPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-skeleton .sk {
+    animation: none;
   }
 }
 

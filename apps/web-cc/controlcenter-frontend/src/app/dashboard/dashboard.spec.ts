@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
-import { Observable, of, Subject, throwError } from 'rxjs';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { isObservable, Observable, of, Subject, throwError } from 'rxjs';
 import { Dashboard } from './dashboard';
+import { AuthService } from '../services/auth.service';
 import { DashboardEmergency, DashboardService } from '../services/dashboard.service';
 import { EmergencyProtocol, EmergencyService } from '../services/emergency.service';
 import { PdfExportService } from '../services/pdf-export.service';
@@ -111,6 +112,10 @@ describe('Dashboard', () => {
         { provide: DashboardService, useValue: dashboardServiceSpy },
         { provide: EmergencyService, useValue: emergencyServiceSpy },
         { provide: PdfExportService, useValue: pdfExportServiceSpy },
+        {
+          provide: AuthService,
+          useValue: { userName: signal('Clara Huber') },
+        },
       ],
     }).compileComponents();
 
@@ -123,7 +128,7 @@ describe('Dashboard', () => {
     fixture.destroy();
   });
 
-  it('should keep tables visible and show non-blocking stale banner when silent refresh fails (F10)', () => {
+  it('should keep triage & history visible and show stale banner when silent refresh fails (F10)', () => {
     expect(component.emergencies().length).toBe(3);
 
     dashboardServiceSpy.getEmergencies.and.returnValue(
@@ -136,7 +141,8 @@ describe('Dashboard', () => {
     expect(component.refreshError()).toContain('Verbindung unterbrochen');
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.stale-banner[role="alert"]')).toBeTruthy();
-    expect(el.querySelectorAll('table.emergency-table').length).toBe(2);
+    expect(el.querySelector('.active-triage-list')).toBeTruthy();
+    expect(el.querySelector('.history-section table.emergency-table')).toBeTruthy();
   });
 
   it('should prevent slow/fast protocol dialog HTTP race condition and cancel on close (F11)', () => {
@@ -156,13 +162,11 @@ describe('Dashboard', () => {
     fast$.complete();
     expect(component.selectedProtocol()?.callerName).toBe('Schnell');
 
-    // Verspätete Antwort für ersten Notruf darf das aktuelle Protokoll nicht überschreiben
     slow$.next(makeProtocol({ id: 888, emergencyId: first.id, callerName: 'Veraltet' }));
     slow$.complete();
     expect(component.selectedProtocol()?.callerName).toBe('Schnell');
     expect(component.selectedEmergency()?.id).toBe(second.id);
 
-    // Schließen während laufendem Load ignoriert späte Antworten
     const pending$ = new Subject<EmergencyProtocol>();
     emergencyServiceSpy.getProtocolByEmergencyId.and.returnValue(pending$.asObservable());
     component.openProtocolDialog(first);
@@ -172,13 +176,18 @@ describe('Dashboard', () => {
   });
 
   it('should keep failed IDs selected and show role="alert" on partial batch PDF export failure (F12)', async () => {
+    const secondCompleted = makeEmergency({ id: 23, status: 'Completed' });
+    dashboardServiceSpy.getEmergencies.and.returnValue(of([...sampleList, secondCompleted]));
+    component.loadEmergencies(true);
+    fixture.detectChanges();
+
     emergencyServiceSpy.getProtocolByEmergencyId.and.callFake((id) =>
       id === 21
         ? throwError(() => new Error('500'))
         : of(makeProtocol({ id: id + 100, emergencyId: id })),
     );
 
-    component.toggleSelection(10);
+    component.toggleSelection(23);
     component.toggleSelection(21);
     component.exportSelectedPdfs();
     await fixture.whenStable();
@@ -186,7 +195,7 @@ describe('Dashboard', () => {
 
     expect(pdfExportServiceSpy.exportMultipleProtocols).toHaveBeenCalledTimes(1);
     expect(component.selectedIds().has(21)).toBeTrue();
-    expect(component.selectedIds().has(10)).toBeFalse();
+    expect(component.selectedIds().has(23)).toBeFalse();
     expect(component.batchExportError()).toContain('#21');
 
     const el = fixture.nativeElement as HTMLElement;
@@ -247,10 +256,9 @@ describe('Dashboard', () => {
     expect(el.textContent).toContain('#10');
     expect(el.textContent).toContain('#21');
     expect(el.querySelector('.active-count.has-active')?.textContent?.trim()).toBe('1');
-    expect(el.textContent).toContain('seit 12 Min.');
+    expect(el.textContent).toContain('12 Min.');
     expect(el.textContent).toContain('Abgeschlossen');
 
-    // Sortierung nach Notrufbehandler testen
     component.onArchiveFilterChange('all');
     fixture.detectChanges();
     component.toggleSort('handler');
@@ -268,13 +276,11 @@ describe('Dashboard', () => {
     jasmine.clock().install();
     jasmine.clock().mockDate(new Date(2026, 9, 26, 12, 0, 0));
     try {
-      // Undo-Toast verschwindet nicht automatisch
       component.archiveEmergency(sampleList[1]);
       fixture.detectChanges();
       jasmine.clock().tick(15000);
       expect(component.actionNotice()).not.toBeNull();
 
-      // Wiederherstellen-Toast ist zeitgesteuert, pausiert aber bei Hover/Focus
       component.unarchiveEmergency({ ...sampleList[2] });
       fixture.detectChanges();
       expect(component.actionNotice()?.kind).toBe('info');
@@ -296,7 +302,7 @@ describe('Dashboard', () => {
     }
   });
 
-  it('should protect unsaved modal changes on beforeunload and route deactivation (F43)', () => {
+  it('should protect unsaved modal changes on beforeunload and in-app route deactivation banner (F43, F16)', () => {
     expect(component.canDeactivate()).toBeTrue();
 
     component.openProtocolDialog(sampleList[1]);
@@ -307,12 +313,20 @@ describe('Dashboard', () => {
     component.onBeforeUnload(unloadEvent);
     expect(unloadEvent.defaultPrevented).toBeTrue();
 
-    const confirmSpy = spyOn(window, 'confirm').and.returnValue(false);
-    expect(component.canDeactivate()).toBeFalse();
-    expect(confirmSpy).toHaveBeenCalled();
+    const firstGuard$ = component.canDeactivate();
+    expect(isObservable(firstGuard$)).toBeTrue();
+    let firstResult: boolean | undefined;
+    (firstGuard$ as Observable<boolean>).subscribe((res) => (firstResult = res));
+    expect(component.showDiscardConfirm()).toBeTrue();
+    component.cancelDiscardProtocolChanges();
+    expect(firstResult).toBeFalse();
+    expect(component.hasUnsavedChanges()).toBeTrue();
 
-    confirmSpy.and.returnValue(true);
-    expect(component.canDeactivate()).toBeTrue();
+    const secondGuard$ = component.canDeactivate();
+    let secondResult: boolean | undefined;
+    (secondGuard$ as Observable<boolean>).subscribe((res) => (secondResult = res));
+    component.confirmDiscardProtocolChanges();
+    expect(secondResult).toBeTrue();
     expect(component.hasUnsavedChanges()).toBeFalse();
   });
 
@@ -322,16 +336,17 @@ describe('Dashboard', () => {
     component.onProtocolChanged(makeProtocol({ id: 121, emergencyId: 21, description: 'Entwurf' }));
     fixture.detectChanges();
 
-    const el = fixture.nativeElement as HTMLElement;
-    const exportBtn = el.querySelector('.modal-header .btn-export-pdf') as HTMLButtonElement;
-    expect(exportBtn.disabled).toBeTrue();
+    // Bearbeiten-Modus blendet Export/Archiv aus (F16) und sperrt Direktaufruf bei ungespeicherten Änderungen
+    component.cancelEditingProtocol();
+    expect(component.showDiscardConfirm()).toBeTrue();
+    component.cancelDiscardProtocolChanges();
 
     component.exportEmergencyPdf(sampleList[1]);
     expect(pdfExportServiceSpy.exportProtocol).not.toHaveBeenCalled();
     expect(component.protocolActionError()).toContain('speichern');
   });
 
-  it('should sync open selectedEmergency on refresh, render skeleton aria-hidden, and show history Protokoll button (F64)', () => {
+  it('should sync open selectedEmergency on refresh, render skeleton aria-hidden, and show empty archive state (F64, F17)', () => {
     component.openProtocolDialog(sampleList[1]);
     fixture.detectChanges();
 
@@ -340,13 +355,11 @@ describe('Dashboard', () => {
     component.loadEmergencies(true);
     expect(component.selectedEmergency()?.isArchived).toBeTrue();
 
-    // History row Protokoll button & tooltips
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('.history-section .row-btn.protocol-btn')).toBeTruthy();
+    expect(el.querySelector('.history-section .incident-link')).toBeTruthy();
     const addrEl = el.querySelector('.history-section .incident-address');
     expect(addrEl?.getAttribute('title')).toBe('Landstraße 5, 1030 Wien');
 
-    // Empty archive state message when no archived items exist
     dashboardServiceSpy.getEmergencies.and.returnValue(of([sampleList[0], sampleList[1]]));
     component.loadEmergencies(true);
     component.onArchiveFilterChange('archived');
@@ -355,9 +368,153 @@ describe('Dashboard', () => {
       'Keine archivierten Notrufe vorhanden.',
     );
 
-    // Skeleton aria-hidden during loading
     component.loading.set(true);
     fixture.detectChanges();
+    expect(el.querySelector('.skeleton-toolbar')).toBeTruthy();
     expect(el.querySelector('table.emergency-table')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('should render active triage strip without checkboxes/PDF/Aktiv pill and highlight unassigned & own emergencies (F2, F5, F13)', () => {
+    const unassignedActive = makeEmergency({
+      id: 11,
+      status: 'Active',
+      startedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+      endedAt: null,
+      emergencyType: null,
+      handlerName: null,
+      address: 'Brandmairstraße 42, 4642 Sattledt',
+    });
+    dashboardServiceSpy.getEmergencies.and.returnValue(of([sampleList[0], unassignedActive, sampleList[1]]));
+    component.loadEmergencies(true);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const activeSection = el.querySelector('.active-section')!;
+    expect(activeSection.querySelectorAll('.triage-row').length).toBe(2);
+    expect(activeSection.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(activeSection.querySelector('.pdf-btn')).toBeNull();
+    expect(activeSection.querySelector('.active-status')).toBeNull();
+    expect(activeSection.querySelector('.handler-pill.is-unassigned')).toBeTruthy();
+    expect(activeSection.querySelector('.handler-pill.is-own')?.textContent).toContain('Clara Huber (Du)');
+  });
+
+  it('should promote address when emergencyType is missing and show subtle Einsatzart offen tag (F3)', () => {
+    const noTypeActive = makeEmergency({
+      id: 12,
+      status: 'Active',
+      startedAt: new Date(Date.now() - 3 * 60_000).toISOString(),
+      endedAt: null,
+      emergencyType: null,
+      handlerName: null,
+      address: 'Brandmairstraße 42, 4642 Sattledt',
+    });
+    dashboardServiceSpy.getEmergencies.and.returnValue(of([noTypeActive]));
+    component.loadEmergencies(true);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const headline = el.querySelector('.active-section .incident-title')?.textContent?.trim();
+    expect(headline).toBe('Brandmairstraße 42, 4642 Sattledt');
+    expect(el.querySelector('.active-section .tag-type-open')?.textContent?.trim()).toBe('Einsatzart offen');
+    expect(el.textContent).not.toContain('Einsatzart nicht erfasst');
+  });
+
+  it('should highlight stale active emergencies (>=2h), show completed duration, and handle open end times (F4)', () => {
+    const staleActive = makeEmergency({
+      id: 13,
+      status: 'Active',
+      startedAt: new Date(Date.now() - 195 * 60_000).toISOString(),
+      endedAt: null,
+      emergencyType: 'Sturz',
+      handlerName: 'erik',
+    });
+    const openEndCompleted = makeEmergency({
+      id: 24,
+      status: 'Completed',
+      startedAt: '2026-10-26T15:14:00.000Z',
+      endedAt: null,
+      emergencyType: 'Atemnot',
+    });
+    dashboardServiceSpy.getEmergencies.and.returnValue(of([staleActive, sampleList[1], openEndCompleted]));
+    component.loadEmergencies(true);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.triage-row.is-stale .stale-chip')?.textContent?.trim()).toBe('Lange offen');
+    expect(el.querySelector('.history-section')?.textContent).toContain('20 Min.');
+    expect(el.querySelector('.history-section')?.textContent).toContain('Ende offen');
+    expect(el.querySelector('.history-section')?.textContent).not.toContain('– –');
+  });
+
+  it('should filter and sort active triage emergencies via quick-filter chips (F6)', () => {
+    const unassignedActive = makeEmergency({
+      id: 14,
+      status: 'Active',
+      startedAt: new Date(Date.now() - 2 * 60_000).toISOString(),
+      endedAt: null,
+      handlerName: null,
+    });
+    const staleActive = makeEmergency({
+      id: 15,
+      status: 'Active',
+      startedAt: new Date(Date.now() - 180 * 60_000).toISOString(),
+      endedAt: null,
+      handlerName: 'Max',
+    });
+    dashboardServiceSpy.getEmergencies.and.returnValue(of([sampleList[0], unassignedActive, staleActive]));
+    component.loadEmergencies(true);
+    fixture.detectChanges();
+
+    expect(component.filteredActiveEmergencies()[0].id).toBe(14);
+    component.onActiveFilterChange('mine');
+    expect(component.filteredActiveEmergencies().map((e) => e.id)).toEqual([10]);
+    component.onActiveFilterChange('stale');
+    expect(component.filteredActiveEmergencies().map((e) => e.id)).toEqual([15]);
+  });
+
+  it('should support keyboard shortcuts (/, R) and batch archive completed selections (F15)', () => {
+    const searchEl = fixture.nativeElement.querySelector('input[type="search"]') as HTMLInputElement;
+    const focusSpy = spyOn(searchEl, 'focus');
+    component.onKeyDown(new KeyboardEvent('keydown', { key: '/' }));
+    expect(focusSpy).toHaveBeenCalled();
+
+    const initialCalls = dashboardServiceSpy.getEmergencies.calls.count();
+    component.onKeyDown(new KeyboardEvent('keydown', { key: 'r' }));
+    expect(dashboardServiceSpy.getEmergencies.calls.count()).toBe(initialCalls + 1);
+
+    component.toggleSelection(21);
+    fixture.detectChanges();
+    component.archiveSelectedEmergencies();
+    expect(dashboardServiceSpy.archiveEmergency).toHaveBeenCalledWith(21);
+    expect(component.emergencies().find((e) => e.id === 21)?.isArchived).toBeTrue();
+  });
+
+  it('should open active emergencies directly in edit mode and simplify editing modal header (F16)', () => {
+    component.openProtocolDialog(sampleList[0]);
+    fixture.detectChanges();
+
+    expect(component.isEditingProtocol()).toBeTrue();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.modal-header .btn-export-pdf')).toBeNull();
+    expect(el.querySelector('.modal-header .btn-archive-protocol')).toBeNull();
+    expect(el.querySelector('.modal-header .btn-save-changes')).toBeTruthy();
+  });
+
+  it('should show inline retry button on failed row archive error toast (F20)', () => {
+    dashboardServiceSpy.archiveEmergency.and.returnValues(
+      throwError(() => new Error('500')),
+      of(void 0),
+    );
+
+    component.archiveEmergency(sampleList[1], new Event('click'));
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const retryBtn = el.querySelector('.action-toast.is-error .toast-undo-btn') as HTMLButtonElement;
+    expect(retryBtn?.textContent?.trim()).toBe('Erneut versuchen');
+
+    retryBtn.click();
+    fixture.detectChanges();
+    expect(dashboardServiceSpy.archiveEmergency).toHaveBeenCalledTimes(2);
   });
 });

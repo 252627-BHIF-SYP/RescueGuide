@@ -1,9 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, ElementRef, HostListener, inject, OnDestroy, OnInit, signal, ViewChild } from '@angular/core';
-import { catchError, forkJoin, map, of, Subscription } from 'rxjs';
+import { catchError, forkJoin, map, Observable, of, Subject, Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { AuthService } from '../services/auth.service';
 import { DashboardEmergency, DashboardService } from '../services/dashboard.service';
 import { EmergencyProtocol, EmergencyService } from '../services/emergency.service';
 import { PdfExportService, PdfExportMetadata } from '../services/pdf-export.service';
@@ -16,6 +17,8 @@ import {
 } from '../utils/dialog-origin.util';
 
 export type DashboardSortColumn = 'incident' | 'handler' | 'startedAt';
+export type ActiveFilterMode = 'all' | 'unassigned' | 'mine' | 'stale';
+export type ActiveSortMode = 'urgency' | 'newest' | 'oldest';
 
 @Component({
   selector: 'app-dashboard',
@@ -35,6 +38,7 @@ export class Dashboard implements OnInit, OnDestroy {
   private readonly dashboardService = inject(DashboardService);
   private readonly emergencyService = inject(EmergencyService);
   private readonly pdfExportService = inject(PdfExportService);
+  private readonly authService = inject(AuthService, { optional: true });
   readonly isArchivingProtocol = signal<boolean>(false);
   readonly archivingRowId = signal<number | null>(null);
   readonly exportingPdfId = signal<number | null>(null);
@@ -42,6 +46,8 @@ export class Dashboard implements OnInit, OnDestroy {
     kind: 'info' | 'error';
     message: string;
     undoEmergency?: DashboardEmergency;
+    retryAction?: () => void;
+    retryLabel?: string;
   } | null>(null);
 
   private refreshInterval?: ReturnType<typeof setInterval>;
@@ -52,7 +58,9 @@ export class Dashboard implements OnInit, OnDestroy {
   private emergenciesSub?: Subscription;
   private protocolLoadSub?: Subscription;
   private batchExportSub?: Subscription;
+  private batchArchiveSub?: Subscription;
   private singlePdfSub?: Subscription;
+  private pendingDeactivate$?: Subject<boolean>;
   private protocolRequestSeq = 0;
 
   readonly emergencies = signal<DashboardEmergency[]>([]);
@@ -69,35 +77,41 @@ export class Dashboard implements OnInit, OnDestroy {
   });
   readonly nowMs = signal<number>(Date.now());
 
-  // Suche, Filter, Sortierung & Paginierung (Issue 148)
+  // Aktive Triage, Suche, Filter, Sortierung & Paginierung
+  readonly activeFilter = signal<ActiveFilterMode>('all');
+  readonly activeSort = signal<ActiveSortMode>('urgency');
   readonly searchQuery = signal<string>('');
   readonly dateFilter = signal<'all' | 'today' | '7d' | '30d'>('all');
   readonly typeFilter = signal<string>('all');
   readonly archiveFilter = signal<'active' | 'archived' | 'all'>('active');
   readonly sortColumn = signal<DashboardSortColumn>('startedAt');
   readonly sortDirection = signal<'asc' | 'desc'>('desc');
-  readonly pageSize = signal<number>(5);
+  readonly pageSize = signal<number>(10);
   readonly pageSizeOptions = [5, 10, 25, 50];
   readonly currentPage = signal<number>(1);
+  @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
 
-  // Multi-Select & Sammel-Export (Issue 149)
+  // Multi-Select & Sammel-Aktionen (Issue 149)
   readonly selectedIds = signal<Set<number>>(new Set());
   readonly isBatchExporting = signal<boolean>(false);
+  readonly isBatchArchiving = signal<boolean>(false);
   readonly batchExportError = signal<string>('');
   readonly selectedCount = computed(() => this.selectedIds().size);
   readonly hiddenSelectedCount = computed(() => {
     const ids = this.selectedIds();
     if (ids.size === 0) return 0;
-    const visible = new Set<number>([
-      ...this.activeEmergencies().map((e) => e.id),
-      ...this.pagedCompletedEmergencies().map((e) => e.id),
-    ]);
+    const visible = new Set<number>(this.pagedCompletedEmergencies().map((e) => e.id));
     let hidden = 0;
     for (const id of ids) {
       if (!visible.has(id)) hidden++;
     }
     return hidden;
   });
+  readonly selectedArchivableEmergencies = computed(() =>
+    this.emergencies().filter(
+      (e) => this.selectedIds().has(e.id) && e.status === 'Completed' && !e.isArchived,
+    ),
+  );
 
   // Protokoll-Bearbeitung & Dialog (Issue 133 & 97)
   readonly selectedEmergency = signal<DashboardEmergency | null>(null);
@@ -115,15 +129,75 @@ export class Dashboard implements OnInit, OnDestroy {
   readonly isClosingProtocolModal = signal<boolean>(false);
   readonly protocolOriginStyle = signal<Record<string, string>>({});
   private initialProtocolSnapshot = '';
-  private discardIntent: 'close' | 'cancel-edit' = 'close';
+  private discardIntent: 'close' | 'cancel-edit' | 'navigate' = 'close';
   private lastProtocolTriggerEl: HTMLElement | null = null;
   private closeModalTimer?: ReturnType<typeof setTimeout>;
 
   readonly activeEmergencies = computed(() =>
     this.emergencies().filter((emergency) => emergency.status === 'Active' && !emergency.isArchived),
   );
+  readonly unassignedActiveCount = computed(
+    () => this.activeEmergencies().filter((e) => !e.handlerName?.trim()).length,
+  );
+  readonly mineActiveCount = computed(
+    () => this.activeEmergencies().filter((e) => this.isOwnEmergency(e)).length,
+  );
+  readonly staleActiveCount = computed(
+    () => this.activeEmergencies().filter((e) => this.isStaleActive(e)).length,
+  );
+  readonly filteredActiveEmergencies = computed(() => {
+    const mode = this.activeFilter();
+    const sortMode = this.activeSort();
+    const filtered = this.activeEmergencies().filter((e) => {
+      if (mode === 'unassigned') return !e.handlerName?.trim();
+      if (mode === 'mine') return this.isOwnEmergency(e);
+      if (mode === 'stale') return this.isStaleActive(e);
+      return true;
+    });
+
+    return [...filtered].sort((a, b) => {
+      const timeA = new Date(a.startedAt).getTime();
+      const timeB = new Date(b.startedAt).getTime();
+      const safeA = Number.isNaN(timeA) ? 0 : timeA;
+      const safeB = Number.isNaN(timeB) ? 0 : timeB;
+
+      if (sortMode === 'newest') {
+        return safeB - safeA || b.id - a.id;
+      }
+      if (sortMode === 'oldest') {
+        return safeA - safeB || a.id - b.id;
+      }
+
+      // 'urgency': Nicht zugewiesene zuerst, dann frische aktive Einsätze (neueste oben), dann lange offene (>2 Std.)
+      const unA = !a.handlerName?.trim() ? 0 : 1;
+      const unB = !b.handlerName?.trim() ? 0 : 1;
+      if (unA !== unB) return unA - unB;
+
+      const staleA = this.isStaleActive(a) ? 1 : 0;
+      const staleB = this.isStaleActive(b) ? 1 : 0;
+      if (staleA !== staleB) return staleA - staleB;
+
+      if (staleA === 1) {
+        return safeA - safeB || a.id - b.id;
+      }
+      return safeB - safeA || b.id - a.id;
+    });
+  });
+
+  readonly completedNonArchivedCount = computed(
+    () =>
+      this.emergencies().filter(
+        (emergency) => emergency.status === 'Completed' && !emergency.isArchived,
+      ).length,
+  );
   readonly archivedCount = computed(
     () => this.emergencies().filter((emergency) => Boolean(emergency.isArchived)).length,
+  );
+  readonly allHistoryCount = computed(
+    () =>
+      this.emergencies().filter(
+        (emergency) => emergency.status === 'Completed' || Boolean(emergency.isArchived),
+      ).length,
   );
   readonly hasAnyHistoryOrArchived = computed(() =>
     this.emergencies().some(
@@ -148,7 +222,7 @@ export class Dashboard implements OnInit, OnDestroy {
   readonly availableEmergencyTypes = computed(() => {
     const types = new Set<string>();
     for (const emergency of this.completedEmergencies()) {
-      const label = emergency.emergencyType?.trim() || 'Einsatzart nicht erfasst';
+      const label = emergency.emergencyType?.trim() || 'Ohne Einsatzart';
       types.add(label);
     }
     return Array.from(types).sort((a, b) => a.localeCompare(b, 'de'));
@@ -189,14 +263,14 @@ export class Dashboard implements OnInit, OnDestroy {
       }
 
       if (type !== 'all' && this.availableEmergencyTypes().includes(type)) {
-        const label = emergency.emergencyType?.trim() || 'Einsatzart nicht erfasst';
+        const label = emergency.emergencyType?.trim() || 'Ohne Einsatzart';
         if (label !== type) return false;
       }
 
       if (query) {
         const tf = this.getTimeframe(emergency);
         const haystack = [
-          emergency.emergencyType || 'Einsatzart nicht erfasst',
+          emergency.emergencyType || 'Ohne Einsatzart',
           this.getLocationLabel(emergency),
           emergency.handlerName || 'Nicht zugewiesen',
           `#${emergency.id}`,
@@ -221,8 +295,8 @@ export class Dashboard implements OnInit, OnDestroy {
     return items.sort((a, b) => {
       let cmp = 0;
       if (column === 'incident') {
-        const labelA = a.emergencyType?.trim() || 'Einsatzart nicht erfasst';
-        const labelB = b.emergencyType?.trim() || 'Einsatzart nicht erfasst';
+        const labelA = this.getPrimaryHeadline(a);
+        const labelB = this.getPrimaryHeadline(b);
         cmp = labelA.localeCompare(labelB, 'de');
       } else if (column === 'handler') {
         const handlerA = a.handlerName?.trim() || '';
@@ -259,6 +333,16 @@ export class Dashboard implements OnInit, OnDestroy {
     const end = Math.min(start + this.pageSize() - 1, total);
     return `${start}–${end} von ${total}`;
   });
+
+  onActiveFilterChange(mode: ActiveFilterMode): void {
+    this.activeFilter.set(mode);
+  }
+
+  onActiveSortChange(value: string): void {
+    if (value === 'urgency' || value === 'newest' || value === 'oldest') {
+      this.activeSort.set(value);
+    }
+  }
 
   onSearchInput(value: string): void {
     this.searchQuery.set(value);
@@ -337,22 +421,69 @@ export class Dashboard implements OnInit, OnDestroy {
     this.currentPage.set(clamped);
   }
 
+  isOwnEmergency(emergency: DashboardEmergency): boolean {
+    const currentUser = this.authService?.userName()?.trim().toLowerCase();
+    const handler = emergency.handlerName?.trim().toLowerCase();
+    return Boolean(currentUser && handler && currentUser === handler);
+  }
+
+  hasEmergencyType(emergency: DashboardEmergency): boolean {
+    return Boolean(emergency.emergencyType?.trim());
+  }
+
+  hasAddress(emergency: DashboardEmergency): boolean {
+    return Boolean(emergency.address?.trim());
+  }
+
+  getPrimaryHeadline(emergency: DashboardEmergency): string {
+    const type = emergency.emergencyType?.trim();
+    if (type) return type;
+    const addr = emergency.address?.trim();
+    if (addr) return addr;
+    return `Notruf #${emergency.id}`;
+  }
+
+  getSecondaryAddress(emergency: DashboardEmergency): string | null {
+    if (this.hasEmergencyType(emergency) && this.hasAddress(emergency)) {
+      return emergency.address!.trim();
+    }
+    return null;
+  }
+
   getLocationLabel(emergency: DashboardEmergency): string {
     if (emergency.address?.trim()) {
       return emergency.address;
     }
 
-    return 'Adresse nicht erfasst';
+    return 'Kein Standort erfasst';
+  }
+
+  isStaleActive(emergency: DashboardEmergency): boolean {
+    if (emergency.status !== 'Active' || emergency.endedAt) return false;
+    const startMs = new Date(emergency.startedAt).getTime();
+    if (Number.isNaN(startMs)) return false;
+    return Math.floor((this.nowMs() - startMs) / 60000) >= 120;
+  }
+
+  private formatDuration(totalMinutes: number): string {
+    if (totalMinutes < 1) return '< 1 Min.';
+    if (totalMinutes < 60) return `${totalMinutes} Min.`;
+    const hours = Math.floor(totalMinutes / 60);
+    const mins = totalMinutes % 60;
+    return `${hours} Std. ${mins} Min.`;
   }
 
   getTimeframe(emergency: DashboardEmergency): {
     date: string;
     range: string;
+    primary: string;
+    secondary: string;
     isOngoing: boolean;
+    isStale: boolean;
   } {
     const start = new Date(emergency.startedAt);
     if (Number.isNaN(start.getTime())) {
-      return { date: '–', range: '–', isOngoing: false };
+      return { date: '–', range: '–', primary: '–', secondary: '–', isOngoing: false, isStale: false };
     }
 
     const pad2 = (n: number): string => String(n).padStart(2, '0');
@@ -362,24 +493,44 @@ export class Dashboard implements OnInit, OnDestroy {
     if (!emergency.endedAt) {
       if (emergency.status === 'Active') {
         const elapsedMin = Math.max(0, Math.floor((this.nowMs() - start.getTime()) / 60000));
-        let elapsedLabel: string;
-        if (elapsedMin < 1) {
-          elapsedLabel = 'seit < 1 Min.';
-        } else if (elapsedMin < 60) {
-          elapsedLabel = `seit ${elapsedMin} Min.`;
-        } else {
-          const hours = Math.floor(elapsedMin / 60);
-          const mins = elapsedMin % 60;
-          elapsedLabel = `seit ${hours} Std. ${mins} Min.`;
-        }
-        return { date: dateStr, range: `${startTime} – laufend (${elapsedLabel})`, isOngoing: true };
+        const durationText = this.formatDuration(elapsedMin);
+        const now = new Date(this.nowMs());
+        const isToday =
+          start.getFullYear() === now.getFullYear() &&
+          start.getMonth() === now.getMonth() &&
+          start.getDate() === now.getDate();
+        const sinceText = isToday ? `seit ${startTime}` : `seit ${dateStr}, ${startTime}`;
+        return {
+          date: dateStr,
+          range: `${startTime} – laufend (seit ${durationText})`,
+          primary: durationText,
+          secondary: sinceText,
+          isOngoing: true,
+          isStale: elapsedMin >= 120,
+        };
       }
-      return { date: dateStr, range: `${startTime} – –`, isOngoing: false };
+      const openEndText = `ab ${startTime} · Ende offen`;
+      return {
+        date: dateStr,
+        range: openEndText,
+        primary: dateStr,
+        secondary: openEndText,
+        isOngoing: false,
+        isStale: false,
+      };
     }
 
     const end = new Date(emergency.endedAt);
     if (Number.isNaN(end.getTime())) {
-      return { date: dateStr, range: `${startTime} – –`, isOngoing: false };
+      const openEndText = `ab ${startTime} · Ende offen`;
+      return {
+        date: dateStr,
+        range: openEndText,
+        primary: dateStr,
+        secondary: openEndText,
+        isOngoing: false,
+        isStale: false,
+      };
     }
 
     const endTime = `${pad2(end.getHours())}:${pad2(end.getMinutes())}`;
@@ -387,12 +538,21 @@ export class Dashboard implements OnInit, OnDestroy {
       start.getFullYear() === end.getFullYear() &&
       start.getMonth() === end.getMonth() &&
       start.getDate() === end.getDate();
+    const durationMin = Math.max(0, Math.round((end.getTime() - start.getTime()) / 60000));
+    const durationLabel = this.formatDuration(durationMin);
 
     const range = sameDay
-      ? `${startTime} – ${endTime}`
-      : `${startTime} – ${pad2(end.getDate())}.${pad2(end.getMonth() + 1)}. ${endTime}`;
+      ? `${startTime} – ${endTime} · ${durationLabel}`
+      : `${startTime} – ${pad2(end.getDate())}.${pad2(end.getMonth() + 1)}. ${endTime} · ${durationLabel}`;
 
-    return { date: dateStr, range, isOngoing: false };
+    return {
+      date: dateStr,
+      range,
+      primary: dateStr,
+      secondary: range,
+      isOngoing: false,
+      isStale: false,
+    };
   }
 
   ngOnInit(): void {
@@ -419,11 +579,23 @@ export class Dashboard implements OnInit, OnDestroy {
     this.emergenciesSub?.unsubscribe();
     this.protocolLoadSub?.unsubscribe();
     this.batchExportSub?.unsubscribe();
+    this.batchArchiveSub?.unsubscribe();
     this.singlePdfSub?.unsubscribe();
+    if (this.pendingDeactivate$) {
+      this.pendingDeactivate$.next(false);
+      this.pendingDeactivate$.complete();
+      this.pendingDeactivate$ = undefined;
+    }
   }
 
   private showNotice(
-    notice: { kind: 'info' | 'error'; message: string; undoEmergency?: DashboardEmergency },
+    notice: {
+      kind: 'info' | 'error';
+      message: string;
+      undoEmergency?: DashboardEmergency;
+      retryAction?: () => void;
+      retryLabel?: string;
+    },
     durationMs = 6000,
   ): void {
     if (this.noticeTimer) {
@@ -488,6 +660,13 @@ export class Dashboard implements OnInit, OnDestroy {
     this.unarchiveEmergency(emergency, new Event('click'));
   }
 
+  retryFromNotice(): void {
+    const retry = this.actionNotice()?.retryAction;
+    if (!retry) return;
+    this.dismissNotice();
+    retry();
+  }
+
   @HostListener('window:beforeunload', ['$event'])
   onBeforeUnload(event: BeforeUnloadEvent): void {
     if (this.hasUnsavedChanges() || this.isSavingProtocol()) {
@@ -496,26 +675,65 @@ export class Dashboard implements OnInit, OnDestroy {
     }
   }
 
-  canDeactivate(): boolean {
+  canDeactivate(): boolean | Observable<boolean> {
     if (this.isSavingProtocol()) {
       return false;
     }
     if (!this.hasUnsavedChanges()) {
       return true;
     }
-    const confirmed = window.confirm(
-      'Es gibt ungespeicherte Änderungen am Einsatzprotokoll. Möchten Sie die Seite wirklich verlassen und die Änderungen verwerfen?',
-    );
-    if (confirmed) {
-      this.hasUnsavedChanges.set(false);
+    if (this.pendingDeactivate$) {
+      this.pendingDeactivate$.next(false);
+      this.pendingDeactivate$.complete();
     }
-    return confirmed;
+    this.pendingDeactivate$ = new Subject<boolean>();
+    this.discardIntent = 'navigate';
+    this.showDiscardConfirm.set(true);
+    setTimeout(() => this.discardKeepBtn?.nativeElement?.focus(), 0);
+    return this.pendingDeactivate$.asObservable();
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  onKeyDown(event: KeyboardEvent): void {
+    if (document.querySelector('.alarm-overlay') || this.selectedEmergency()) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      (target.matches('input, textarea, select') || target.isContentEditable)
+    ) {
+      return;
+    }
+
+    if (event.key === '/') {
+      const inputEl = this.searchInput?.nativeElement;
+      if (inputEl) {
+        event.preventDefault();
+        inputEl.focus();
+      }
+      return;
+    }
+
+    if (event.key === 'r' || event.key === 'R') {
+      if (!this.loading() && !this.refreshing()) {
+        event.preventDefault();
+        this.loadEmergencies(this.hasLoadedOnce());
+      }
+    }
   }
 
   @HostListener('window:keydown.escape')
   onEscapeKey(): void {
     if (document.querySelector('.alarm-overlay')) return;
-    if (!this.selectedEmergency() || this.isModalBusy()) return;
+    if (!this.selectedEmergency()) {
+      if (this.selectedCount() > 0) {
+        this.clearSelection();
+      } else if (this.searchQuery().trim().length > 0) {
+        this.clearSearch();
+      }
+      return;
+    }
+    if (this.isModalBusy()) return;
     if (this.showDiscardConfirm()) {
       this.cancelDiscardProtocolChanges();
       return;
@@ -533,11 +751,15 @@ export class Dashboard implements OnInit, OnDestroy {
         this.hasLoadedOnce.set(true);
         this.lastUpdatedAt.set(new Date());
         this.nowMs.set(Date.now());
-        const validIds = new Set(emergencies.map((e) => e.id));
+        const validHistoryIds = new Set(
+          emergencies
+            .filter((e) => e.status !== 'Active' || Boolean(e.isArchived))
+            .map((e) => e.id),
+        );
         this.selectedIds.update((prev) => {
           const next = new Set<number>();
           for (const id of prev) {
-            if (validIds.has(id)) next.add(id);
+            if (validHistoryIds.has(id)) next.add(id);
           }
           return next;
         });
@@ -563,7 +785,9 @@ export class Dashboard implements OnInit, OnDestroy {
               : 'Verbindung unterbrochen – Daten möglicherweise veraltet.',
           );
         } else {
-          this.error.set('Notrufe konnten nicht geladen werden.');
+          this.error.set(
+            'Verbindung zum Server fehlgeschlagen. Bitte Netzwerk oder Backend prüfen und erneut versuchen.',
+          );
         }
         this.loading.set(false);
         this.refreshing.set(false);
@@ -610,6 +834,7 @@ export class Dashboard implements OnInit, OnDestroy {
         this.selectedProtocol.set(protocol);
         this.initialProtocolSnapshot = JSON.stringify(protocol);
         this.hasUnsavedChanges.set(false);
+        this.isEditingProtocol.set(emergency.status === 'Active');
         this.loadingProtocol.set(false);
       },
       error: (err) => {
@@ -689,6 +914,15 @@ export class Dashboard implements OnInit, OnDestroy {
   }
 
   confirmDiscardProtocolChanges(): void {
+    if (this.discardIntent === 'navigate') {
+      this.hasUnsavedChanges.set(false);
+      this.showDiscardConfirm.set(false);
+      this.discardIntent = 'close';
+      this.pendingDeactivate$?.next(true);
+      this.pendingDeactivate$?.complete();
+      this.pendingDeactivate$ = undefined;
+      return;
+    }
     if (this.discardIntent === 'cancel-edit') {
       if (this.initialProtocolSnapshot) {
         this.selectedProtocol.set(JSON.parse(this.initialProtocolSnapshot));
@@ -704,6 +938,12 @@ export class Dashboard implements OnInit, OnDestroy {
 
   cancelDiscardProtocolChanges(): void {
     this.showDiscardConfirm.set(false);
+    if (this.discardIntent === 'navigate') {
+      this.discardIntent = 'close';
+      this.pendingDeactivate$?.next(false);
+      this.pendingDeactivate$?.complete();
+      this.pendingDeactivate$ = undefined;
+    }
   }
 
   dismissProtocolActionError(): void {
@@ -819,7 +1059,11 @@ export class Dashboard implements OnInit, OnDestroy {
         if (fromModal) {
           this.protocolActionError.set('Der Notfall konnte nicht archiviert werden.');
         } else {
-          this.showNotice({ kind: 'error', message: 'Der Notfall konnte nicht archiviert werden.' });
+          this.showNotice({
+            kind: 'error',
+            message: `Notfall #${emergency.id} konnte nicht archiviert werden.`,
+            retryAction: () => this.archiveEmergency(emergency, new Event('click')),
+          });
         }
       },
     });
@@ -863,7 +1107,8 @@ export class Dashboard implements OnInit, OnDestroy {
         } else {
           this.showNotice({
             kind: 'error',
-            message: 'Der Notfall konnte nicht wiederhergestellt werden.',
+            message: `Notfall #${emergency.id} konnte nicht wiederhergestellt werden.`,
+            retryAction: () => this.unarchiveEmergency(emergency, new Event('click')),
           });
         }
       },
@@ -943,7 +1188,7 @@ export class Dashboard implements OnInit, OnDestroy {
   exportSelectedPdfs(): void {
     const ids = this.selectedIds();
     const selected = this.emergencies().filter((emergency) => ids.has(emergency.id));
-    if (selected.length === 0 || this.isBatchExporting()) return;
+    if (selected.length === 0 || this.isBatchExporting() || this.isBatchArchiving()) return;
 
     this.batchExportSub?.unsubscribe();
     this.isBatchExporting.set(true);
@@ -999,6 +1244,70 @@ export class Dashboard implements OnInit, OnDestroy {
     });
   }
 
+  archiveSelectedEmergencies(): void {
+    const targets = this.selectedArchivableEmergencies();
+    if (targets.length === 0 || this.isBatchArchiving() || this.isBatchExporting()) return;
+
+    this.batchArchiveSub?.unsubscribe();
+    this.isBatchArchiving.set(true);
+    this.batchExportError.set('');
+
+    this.batchArchiveSub = forkJoin(
+      targets.map((emergency) =>
+        this.dashboardService.archiveEmergency(emergency.id).pipe(
+          map(() => ({ ok: true as const, emergency })),
+          catchError(() => of({ ok: false as const, emergency })),
+        ),
+      ),
+    ).subscribe({
+      next: (results) => {
+        const archivedAt = new Date().toISOString();
+        const succeededIds = new Set(
+          results.filter((r) => r.ok).map((r) => r.emergency.id),
+        );
+        const failedIds = results.filter((r) => !r.ok).map((r) => r.emergency.id);
+
+        if (succeededIds.size > 0) {
+          this.emergencies.update((list) =>
+            list.map((e) =>
+              succeededIds.has(e.id) ? { ...e, isArchived: true, archivedAt } : e,
+            ),
+          );
+          this.selectedIds.update((prev) => {
+            const next = new Set(prev);
+            for (const id of succeededIds) {
+              next.delete(id);
+            }
+            return next;
+          });
+          this.ensureValidTypeFilter();
+        }
+
+        this.isBatchArchiving.set(false);
+        if (failedIds.length > 0) {
+          this.batchExportError.set(
+            `${succeededIds.size} von ${results.length} archiviert. Fehlgeschlagen: ${failedIds.map((id) => `#${id}`).join(', ')}.`,
+          );
+        } else {
+          this.showNotice(
+            {
+              kind: 'info',
+              message:
+                succeededIds.size === 1
+                  ? `Notfall #${Array.from(succeededIds)[0]} wurde archiviert.`
+                  : `${succeededIds.size} Notfälle wurden archiviert.`,
+            },
+            5000,
+          );
+        }
+      },
+      error: () => {
+        this.isBatchArchiving.set(false);
+        this.batchExportError.set('Sammel-Archivierung fehlgeschlagen.');
+      },
+    });
+  }
+
   // ── PDF-Export des Einsatzprotokolls (Issue 97) ──
   exportEmergencyPdf(emergency: DashboardEmergency, event?: Event): void {
     event?.stopPropagation();
@@ -1021,7 +1330,11 @@ export class Dashboard implements OnInit, OnDestroy {
         .exportProtocol(this.selectedProtocol()!, this.getEmergencyMeta(emergency))
         .catch((err) => {
           console.error('Fehler beim Erzeugen des PDF-Exports', err);
-          this.showNotice({ kind: 'error', message: 'PDF-Export fehlgeschlagen.' });
+          this.showNotice({
+            kind: 'error',
+            message: `PDF-Export für #${emergency.id} fehlgeschlagen.`,
+            retryAction: () => this.exportEmergencyPdf(emergency, new Event('click')),
+          });
         })
         .finally(() => {
           if (this.exportingPdfId() === emergency.id) {
@@ -1037,7 +1350,11 @@ export class Dashboard implements OnInit, OnDestroy {
           await this.pdfExportService.exportProtocol(proto, this.getEmergencyMeta(emergency));
         } catch (err) {
           console.error('Fehler beim Erzeugen des PDF-Exports', err);
-          this.showNotice({ kind: 'error', message: 'PDF-Export fehlgeschlagen.' });
+          this.showNotice({
+            kind: 'error',
+            message: `PDF-Export für #${emergency.id} fehlgeschlagen.`,
+            retryAction: () => this.exportEmergencyPdf(emergency, new Event('click')),
+          });
         } finally {
           if (this.exportingPdfId() === emergency.id) {
             this.exportingPdfId.set(null);
@@ -1051,7 +1368,8 @@ export class Dashboard implements OnInit, OnDestroy {
         }
         this.showNotice({
           kind: 'error',
-          message: 'Protokoll für den PDF-Export konnte nicht geladen werden.',
+          message: `Protokoll #${emergency.id} für den PDF-Export konnte nicht geladen werden.`,
+          retryAction: () => this.exportEmergencyPdf(emergency, new Event('click')),
         });
       },
     });
