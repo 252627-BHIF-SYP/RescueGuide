@@ -61,11 +61,16 @@ describe('PopoutWindowService', () => {
     expect(popoutDoc.documentElement.lang).toBe('de');
     expect(popoutDoc.title).toBe('RescueGuide+ – Test');
     expect(popoutDoc.querySelector('header.popout-topbar')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-topbar-main .popout-title-group')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-topbar-main .popout-header-actions')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-topbar-toolbar.popout-controls')).toBeTruthy();
     expect(popoutDoc.querySelector('h1.popout-heading')?.textContent).toBe('Live-Video');
     expect(popoutDoc.querySelector('main.popout-stage')).toBeTruthy();
 
     const styleText = popoutDoc.head.querySelector('style')?.textContent ?? '';
     expect(styleText).toContain('--rg-primary: rgb(35, 83, 161)');
+    expect(styleText).toContain('--rg-popout-header: var(--rg-surface');
+    expect(styleText).toContain('border-top: 3px solid var(--rg-primary');
     expect(styleText).toContain('min-height: 36px');
     expect(styleText).toContain('.custom-test { color: red; }');
 

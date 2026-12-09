@@ -426,10 +426,10 @@ $border-control: rgb(15 23 42 / 0.16);
   .btn-accept {
     flex: 1;
     min-width: 190px;
-    background: #15803d;
+    background: $primary;
     color: #ffffff;
-    border: 1px solid #166534;
-    box-shadow: 0 2px 6px rgb(21 128 61 / 0.25);
+    border: 1px solid $primary;
+    box-shadow: 0 2px 6px rgb(35 83 161 / 0.25);
 
     mat-icon {
       font-size: 18px;
@@ -438,16 +438,17 @@ $border-control: rgb(15 23 42 / 0.16);
     }
 
     &:hover:not(:disabled) {
-      background: #166534;
-      box-shadow: 0 4px 12px rgb(21 128 61 / 0.34);
+      background: var(--rg-primary-dark);
+      border-color: var(--rg-primary-dark);
+      box-shadow: 0 4px 12px rgb(35 83 161 / 0.34);
     }
 
     &:focus-visible {
-      outline-color: #166534;
+      outline-color: $primary;
     }
 
     &:active:not(:disabled) {
-      box-shadow: 0 1px 3px rgb(21 128 61 / 0.24);
+      box-shadow: 0 1px 3px rgb(35 83 161 / 0.24);
     }
   }
 }

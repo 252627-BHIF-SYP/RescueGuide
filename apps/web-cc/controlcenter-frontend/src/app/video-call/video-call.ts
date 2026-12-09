@@ -9,6 +9,8 @@ import {
   computed,
   output,
   HostListener,
+  effect,
+  untracked,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatButton } from '@angular/material/button';
@@ -36,6 +38,19 @@ export type WebRtcConnectionState =
   | 'ended';
 
 const POPOUT_VIDEO_CSS = `
+  .popout-stage {
+    background: var(--rg-surface-dark, #0f172a);
+  }
+  .popout-standby {
+    background: var(--rg-surface-dark, #0f172a);
+    color: #cbd5e1;
+  }
+  .popout-standby strong {
+    color: #f8fafc;
+  }
+  .popout-standby span {
+    color: #94a3b8;
+  }
   .popout-live-badge[data-state='connecting'],
   .popout-live-badge[data-state='reconnecting'] {
     background: var(--rg-primary, #2353a1);
@@ -55,15 +70,19 @@ const POPOUT_VIDEO_CSS = `
     align-items: center;
     padding: 2px;
     border-radius: 6px;
-    background: rgba(255, 255, 255, 0.06);
+    background: var(--rg-surface, #ffffff);
     border: 1px solid var(--rg-popout-border);
     gap: 2px;
+  }
+  .popout-orient-segment .popout-seg-btn {
+    min-height: 30px;
+    padding: 4px 10px;
   }
   .popout-video {
     width: 100%;
     height: 100%;
     object-fit: contain;
-    background: var(--rg-popout-bg);
+    background: var(--rg-surface-dark, #0f172a);
     display: block;
   }
   .popout-audio-unlock-btn {
@@ -73,7 +92,7 @@ const POPOUT_VIDEO_CSS = `
     transform: translateX(-50%);
     z-index: 14;
     background: var(--rg-primary, #2353a1);
-    border-color: rgba(255, 255, 255, 0.3);
+    border-color: var(--rg-primary, #2353a1);
     color: #ffffff;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
   }
@@ -231,6 +250,13 @@ export class VideoCall implements OnInit, OnDestroy {
   private popoutService = inject(PopoutWindowService);
   private router = inject(Router);
   private http = inject(HttpClient);
+
+  constructor() {
+    effect(() => {
+      this.callerDisplayLabel();
+      untracked(() => this.syncPopoutState());
+    });
+  }
 
   ngOnInit() {
     if (this.PREVIEW_MODE) {
@@ -844,11 +870,13 @@ export class VideoCall implements OnInit, OnDestroy {
     const returnBtn = doc.createElement('button');
     returnBtn.type = 'button';
     returnBtn.className = 'popout-return-btn';
-    returnBtn.textContent = 'Zurück ins Hauptfenster';
+    returnBtn.textContent = 'Hauptfenster';
     returnBtn.title = 'Zurück ins Hauptfenster (Esc)';
+    returnBtn.setAttribute('aria-label', 'Live-Video zurück ins Hauptfenster holen');
     returnBtn.addEventListener('click', () => this.closeVideoPopout());
 
-    handle.controlsEl.append(speakerBtn, micBtn, orientSegment, returnBtn);
+    handle.headerActionsEl.appendChild(returnBtn);
+    handle.controlsEl.append(speakerBtn, micBtn, orientSegment);
 
     const video = doc.createElement('video');
     video.className = 'popout-video';

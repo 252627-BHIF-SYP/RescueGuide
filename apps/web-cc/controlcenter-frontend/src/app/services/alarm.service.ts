@@ -55,6 +55,25 @@ export class AlarmService {
     return 'Unbekannt';
   }
 
+  private resolveCallerDisplayName(metadata: any, rawFrom: unknown): string {
+    const explicitName = typeof metadata?.callerName === 'string' ? metadata.callerName.trim() : '';
+    if (explicitName) {
+      return explicitName;
+    }
+
+    const fromStr = typeof rawFrom === 'string' ? rawFrom.trim() : '';
+    if (
+      !fromStr ||
+      /^(mobile-sim-\d+|socket[-_]|caller[-_]|[0-9a-f]{8}-[0-9a-f-]{27}|[A-Za-z0-9_-]{16,})$/i.test(
+        fromStr,
+      )
+    ) {
+      return 'Ersthelfer (App)';
+    }
+
+    return fromStr;
+  }
+
   private initListeners() {
     const handleIncomingCall = (data: any) => {
       const metadata = data.metadata || {};
@@ -64,7 +83,7 @@ export class AlarmService {
         id: data.from,
         type: this.normalizeAlarmType(metadata.type),
         location: loc.address || 'Standort wird ermittelt...',
-        caller: data.from,
+        caller: this.resolveCallerDisplayName(metadata, data.from),
         lat: loc.latitude,
         lng: loc.longitude,
       });

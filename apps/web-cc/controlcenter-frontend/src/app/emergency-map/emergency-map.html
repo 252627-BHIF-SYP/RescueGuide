@@ -123,14 +123,16 @@
 
       <div class="inline-map-stage">
         @if (safeInlineMapUrl(); as mapSrc) {
-          <iframe
-            class="inline-map-iframe"
-            [src]="mapSrc"
-            title="Einsatzort auf Google Maps"
-            allowfullscreen
-            referrerpolicy="no-referrer-when-downgrade"
-            (load)="onInlineIframeLoad()"
-          ></iframe>
+          @for (nonce of [inlineReloadNonce()]; track nonce) {
+            <iframe
+              class="inline-map-iframe"
+              [src]="mapSrc"
+              title="Einsatzort auf Google Maps"
+              allowfullscreen
+              referrerpolicy="no-referrer-when-downgrade"
+              (load)="onInlineIframeLoad()"
+            ></iframe>
+          }
         }
 
         @if (iframeLoading()) {

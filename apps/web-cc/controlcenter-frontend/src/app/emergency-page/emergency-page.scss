@@ -173,17 +173,22 @@ $shadow-md: 0 4px 16px rgba(35, 83, 161, 0.12);
 }
 
 .loc-copy-error-chip {
+  position: fixed;
+  top: 80px;
+  left: 16px;
+  z-index: 1200;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 6px 12px;
   border-radius: 6px;
   background: $danger-soft;
   border: 1px solid $danger-border;
   color: $danger-hover;
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 600;
   white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
 
   .btn-dismiss-copy-error {
     appearance: none;

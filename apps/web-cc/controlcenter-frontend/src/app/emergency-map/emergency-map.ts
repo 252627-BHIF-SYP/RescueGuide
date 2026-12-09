@@ -34,18 +34,20 @@ const POPOUT_MAP_CSS = `
   }
   .popout-coords-chip {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.74rem;
+    font-size: 0.76rem;
     font-weight: 600;
-    color: var(--rg-popout-muted);
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid var(--rg-popout-border);
+    color: var(--rg-primary, #2353a1);
+    background: var(--rg-primary-soft, #eef4fc);
+    border: 1px solid var(--rg-primary-border, #bfdbfe);
     padding: 3px 8px;
     border-radius: var(--rg-radius-sm, 4px);
     white-space: nowrap;
+    flex-shrink: 0;
   }
   .popout-recenter-btn.has-shift {
-    border-color: var(--rg-primary-border, #93c5fd);
-    background: rgba(59, 130, 246, 0.25);
+    border-color: var(--rg-primary, #2353a1);
+    background: var(--rg-primary-soft, #eef4fc);
+    color: var(--rg-primary, #2353a1);
   }
   .popout-map-frame {
     position: relative;
@@ -89,6 +91,7 @@ export class EmergencyMap implements OnDestroy {
   iframeTimedOut = signal<boolean>(false);
   inlineCopiedField = signal<'address' | 'coords' | null>(null);
   inlineCopyError = signal<string | null>(null);
+  readonly inlineReloadNonce = signal<number>(0);
 
   private readonly activeInlineUrl = signal<string | null>(null);
 
@@ -478,7 +481,8 @@ export class EmergencyMap implements OnDestroy {
     returnBtn.title = 'Karten-Fenster schließen (Esc)';
     returnBtn.addEventListener('click', () => this.closeMapPopout());
 
-    handle.controlsEl.append(copyBtn, copyCoordsBtn, recenterBtn, externalLink, returnBtn);
+    handle.headerActionsEl.appendChild(returnBtn);
+    handle.controlsEl.append(copyBtn, copyCoordsBtn, recenterBtn, externalLink);
 
     const iframe = doc.createElement('iframe');
     iframe.className = 'popout-map-frame';
@@ -629,6 +633,7 @@ export class EmergencyMap implements OnDestroy {
     if (!this.popoutIframeEl) return;
     if (!force && this.popoutCurrentSrc === rawUrl) return;
 
+    const needsSameUrlBounce = force && this.popoutIframeEl.getAttribute('src') === rawUrl;
     this.popoutCurrentSrc = rawUrl;
     this.lastLoadedCoords = parseCoordinatesFromMapUrl(rawUrl);
     this.hasPendingLocationShift.set(false);
@@ -652,13 +657,22 @@ export class EmergencyMap implements OnDestroy {
       );
     }, IFRAME_LOAD_TIMEOUT_MS);
 
-    this.popoutIframeEl.src = rawUrl;
+    if (needsSameUrlBounce) {
+      this.popoutIframeEl.src = 'about:blank';
+      setTimeout(() => {
+        if (this.popoutIframeEl && this.popoutCurrentSrc === rawUrl) {
+          this.popoutIframeEl.src = rawUrl;
+        }
+      }, 0);
+    } else {
+      this.popoutIframeEl.src = rawUrl;
+    }
   }
 
   private loadInlineUrl(rawUrl: string, force = false): void {
     if (!force && this.activeInlineUrl() === rawUrl) return;
-    if (force && this.activeInlineUrl() === rawUrl) {
-      this.activeInlineUrl.set(null);
+    if (force) {
+      this.inlineReloadNonce.update((n) => n + 1);
     }
     this.lastLoadedCoords = parseCoordinatesFromMapUrl(rawUrl);
     this.hasPendingLocationShift.set(false);

@@ -42,6 +42,7 @@ export interface PopoutWindowHandle {
   topbarEl: HTMLElement;
   titleGroupEl: HTMLElement;
   headingEl: HTMLHeadingElement;
+  headerActionsEl: HTMLElement;
   controlsEl: HTMLElement;
   stageEl: HTMLElement;
   focus(): void;
@@ -63,12 +64,13 @@ export class PopoutWindowService {
     }
 
     lines.push(
-      '  --rg-popout-bg: var(--rg-surface-dark, #0f172a);',
-      '  --rg-popout-topbar: color-mix(in oklch, var(--rg-surface-dark, #0f172a) 88%, white 12%);',
-      '  --rg-popout-text: #f8fafc;',
-      '  --rg-popout-muted: #cbd5e1;',
-      '  --rg-popout-subtle: #94a3b8;',
-      '  --rg-popout-border: rgba(255, 255, 255, 0.16);',
+      '  --rg-popout-bg: var(--rg-bg, #f4f6fa);',
+      '  --rg-popout-header: var(--rg-surface, #ffffff);',
+      '  --rg-popout-toolbar: var(--rg-bg, #f4f6fa);',
+      '  --rg-popout-text: var(--rg-text, #0f172a);',
+      '  --rg-popout-muted: var(--rg-text-muted, #475569);',
+      '  --rg-popout-border: var(--rg-border, #cbd5e1);',
+      '  --rg-popout-border-light: var(--rg-border-light, #e2e8f0);',
     );
 
     return `:root {\n${lines.join('\n')}\n}`;
@@ -93,6 +95,9 @@ export class PopoutWindowService {
     const topbarEl = doc.createElement('header');
     topbarEl.className = 'popout-topbar';
 
+    const topbarMainEl = doc.createElement('div');
+    topbarMainEl.className = 'popout-topbar-main';
+
     const titleGroupEl = doc.createElement('div');
     titleGroupEl.className = 'popout-title-group';
 
@@ -101,10 +106,15 @@ export class PopoutWindowService {
     headingEl.textContent = options.headingText;
     titleGroupEl.appendChild(headingEl);
 
-    const controlsEl = doc.createElement('div');
-    controlsEl.className = 'popout-controls';
+    const headerActionsEl = doc.createElement('div');
+    headerActionsEl.className = 'popout-header-actions';
 
-    topbarEl.append(titleGroupEl, controlsEl);
+    topbarMainEl.append(titleGroupEl, headerActionsEl);
+
+    const controlsEl = doc.createElement('div');
+    controlsEl.className = 'popout-topbar-toolbar popout-controls';
+
+    topbarEl.append(topbarMainEl, controlsEl);
 
     const stageEl = doc.createElement('main');
     stageEl.className = 'popout-stage';
@@ -141,6 +151,7 @@ export class PopoutWindowService {
       topbarEl,
       titleGroupEl,
       headingEl,
+      headerActionsEl,
       controlsEl,
       stageEl,
       focus: () => {
@@ -206,14 +217,22 @@ export class PopoutWindowService {
       }
       .popout-topbar {
         flex-shrink: 0;
-        min-height: 52px;
-        padding: 6px 12px;
-        background: var(--rg-popout-topbar);
+        display: flex;
+        flex-direction: column;
+        padding: 0;
+        height: auto;
+        background: var(--rg-popout-header);
+        border-top: 3px solid var(--rg-primary, #2353a1);
         border-bottom: 1px solid var(--rg-popout-border);
+        box-shadow: 0 2px 8px rgba(35, 83, 161, 0.06);
+      }
+      .popout-topbar-main {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
+        gap: 10px;
+        padding: 8px 12px;
+        min-height: 48px;
       }
       .popout-title-group {
         display: flex;
@@ -221,19 +240,29 @@ export class PopoutWindowService {
         gap: 8px;
         min-width: 0;
         flex: 1 1 auto;
+        overflow: hidden;
       }
       .popout-heading {
         margin: 0;
-        font-size: 0.88rem;
+        font-size: 0.9rem;
         font-weight: 700;
         color: var(--rg-popout-text);
         white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .popout-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
       }
       .popout-live {
         display: flex;
         align-items: center;
         gap: 8px;
         min-width: 0;
+        flex: 1 1 auto;
+        overflow: hidden;
       }
       .popout-live-badge {
         display: inline-flex;
@@ -249,19 +278,27 @@ export class PopoutWindowService {
         text-transform: uppercase;
       }
       .popout-caller {
-        color: var(--rg-popout-muted);
-        font-size: 0.78rem;
-        font-weight: 600;
+        color: var(--rg-popout-text);
+        font-size: 0.88rem;
+        font-weight: 700;
+        min-width: 0;
+        flex: 0 1 auto;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
+      .popout-topbar-toolbar,
       .popout-controls {
         display: flex;
         align-items: center;
-        gap: 8px;
-        flex-shrink: 0;
         flex-wrap: wrap;
+        gap: 6px;
+        padding: 6px 12px;
+        background: var(--rg-popout-toolbar);
+        border-top: 1px solid var(--rg-popout-border-light);
+      }
+      .popout-topbar-toolbar:empty {
+        display: none;
       }
       .popout-btn,
       .popout-seg-btn,
@@ -274,7 +311,7 @@ export class PopoutWindowService {
         justify-content: center;
         gap: 5px;
         border: 1px solid var(--rg-popout-border);
-        background: rgba(255, 255, 255, 0.06);
+        background: var(--rg-surface, #ffffff);
         color: var(--rg-popout-text);
         font-family: inherit;
         font-size: 0.76rem;
@@ -284,6 +321,7 @@ export class PopoutWindowService {
         border-radius: var(--rg-radius-sm, 4px);
         cursor: pointer;
         text-decoration: none;
+        white-space: nowrap;
         transition: var(--rg-transition-ui, background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out);
       }
       .popout-btn::after,
@@ -296,10 +334,11 @@ export class PopoutWindowService {
       }
       .popout-btn:hover:not(:disabled),
       .popout-seg-btn:hover:not(:disabled),
-      .popout-copy-btn:hover:not(:disabled) {
-        background: var(--rg-primary, #2353a1);
-        border-color: rgba(255, 255, 255, 0.25);
-        color: #ffffff;
+      .popout-copy-btn:hover:not(:disabled),
+      .popout-return-btn:hover:not(:disabled) {
+        background: var(--rg-primary-soft, #eef4fc);
+        border-color: var(--rg-primary-border, #bfdbfe);
+        color: var(--rg-primary, #2353a1);
       }
       .popout-seg-btn {
         border-color: transparent;
@@ -309,40 +348,36 @@ export class PopoutWindowService {
       .popout-seg-btn.active {
         background: var(--rg-primary, #2353a1);
         color: #ffffff;
-        border-color: rgba(255, 255, 255, 0.25);
+        border-color: var(--rg-primary, #2353a1);
       }
       .popout-btn.is-muted,
       .popout-btn.is-danger {
-        background: rgba(220, 38, 38, 0.22);
-        border-color: var(--rg-danger, #dc2626);
-        color: #fecaca;
+        background: var(--rg-danger-soft, #fef2f2);
+        border-color: var(--rg-danger-border, #fecaca);
+        color: var(--rg-danger-dark, #b91c1c);
       }
       .popout-copy-btn.copied,
       .popout-btn.copied {
-        background: rgba(34, 197, 94, 0.2);
-        border-color: var(--rg-success, #16a34a);
-        color: #bbf7d0;
+        background: var(--rg-success-soft, #ecfdf5);
+        border-color: var(--rg-success-border, #bbf7d0);
+        color: #15803d;
       }
       .popout-copy-btn.copy-error,
       .popout-btn.copy-error {
-        background: rgba(220, 38, 38, 0.22);
-        border-color: var(--rg-danger, #dc2626);
-        color: #fecaca;
+        background: var(--rg-danger-soft, #fef2f2);
+        border-color: var(--rg-danger-border, #fecaca);
+        color: var(--rg-danger-dark, #b91c1c);
       }
       .popout-btn:disabled,
       .popout-copy-btn:disabled {
         opacity: 0.45;
         cursor: not-allowed;
       }
-      .popout-return-btn:hover {
-        background: rgba(255, 255, 255, 0.94);
-        color: #0f172a;
-      }
       .popout-btn:focus-visible,
       .popout-seg-btn:focus-visible,
       .popout-copy-btn:focus-visible,
       .popout-return-btn:focus-visible {
-        outline: 2px solid #ffffff;
+        outline: 2px solid var(--rg-primary, #2353a1);
         outline-offset: 2px;
       }
       .popout-stage {
@@ -376,7 +411,7 @@ export class PopoutWindowService {
       }
       .popout-standby span {
         font-size: 0.8rem;
-        color: var(--rg-popout-subtle);
+        color: var(--rg-popout-muted);
       }
       .popout-alert-bar {
         position: absolute;
@@ -390,16 +425,18 @@ export class PopoutWindowService {
         gap: 10px;
         padding: 10px 14px;
         border-radius: var(--rg-radius-md, 8px);
-        background: rgba(153, 27, 27, 0.94);
-        border: 1px solid rgba(254, 202, 202, 0.4);
+        background: var(--rg-danger-dark, #b91c1c);
+        border: 1px solid var(--rg-danger-border, #fecaca);
         color: #ffffff;
         font-size: 0.8rem;
         font-weight: 600;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
       }
       .popout-alert-bar[data-tone='info'],
       .popout-alert-bar[data-tone='warning'] {
-        background: rgba(30, 41, 59, 0.94);
-        border-color: rgba(148, 163, 184, 0.45);
+        background: var(--rg-surface, #ffffff);
+        border-color: var(--rg-popout-border);
+        color: var(--rg-popout-text);
       }
       @media (prefers-reduced-motion: reduce) {
         .popout-btn,

@@ -334,6 +334,14 @@ describe('VideoCall', () => {
     expect(popoutDoc.querySelector('h1.popout-heading')?.textContent).toBe('Live-Video');
     expect(popoutDoc.querySelector('main.popout-stage')).toBeTruthy();
     expect(popoutDoc.querySelector('.popout-video')?.getAttribute('aria-label')).toBe('Live-Video vom Ersthelfer');
+    expect(popoutDoc.querySelector('.popout-topbar-main .popout-return-btn')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-topbar-toolbar .popout-orient-segment')).toBeTruthy();
+
+    const emergencyService = TestBed.inject(EmergencyService);
+    emergencyService.updateProtocol({ callerName: 'Max Muster' });
+    TestBed.flushEffects();
+    fixture.detectChanges();
+    expect(popoutDoc.querySelector('.popout-caller')?.textContent).toBe('Max Muster');
 
     popoutDoc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
     fixture.detectChanges();
