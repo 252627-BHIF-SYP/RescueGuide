@@ -298,14 +298,28 @@ describe('EmergencyChecklist', () => {
     expect(compiled.querySelector('.history-empty-state')).toBeTruthy();
   });
 
-  it('should render Read-Only Dossier instead of form controls when readOnly is true (Critique #4)', () => {
+  it('should render streamlined Read-Only Dossier without summary strip or form controls when readOnly is true (Critique #4)', () => {
     fixture.componentRef.setInput('modalLayout', true);
     fixture.componentRef.setInput('readOnly', true);
+    fixture.componentRef.setInput('emergencyData', {
+      ...mockProtocol,
+      type: '',
+      address: '',
+      injuredCount: 0,
+      callerName: '',
+      callbackNumber: '',
+      callerType: '',
+      dispatcherName: '',
+      description: '',
+    });
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.dossier-grid')).toBeTruthy();
     expect(compiled.querySelector('.protocol-form')).toBeNull();
+    expect(compiled.querySelector('.protocol-summary-strip')).toBeNull();
+    const emptyValues = Array.from(compiled.querySelectorAll('.dossier-empty-val')).map((n) => n.textContent?.trim());
+    expect(emptyValues).toContain('–');
   });
 
   it('should keep "Sonstiges" confirmed when opened in modalLayout (F28)', () => {

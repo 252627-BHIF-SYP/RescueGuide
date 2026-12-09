@@ -866,7 +866,21 @@ export class Dashboard implements OnInit, OnDestroy {
   }
 
   // ── Protokoll im Nachhinein aufrufen und bearbeiten (Issue 133) ──
-  openProtocolDialog(emergency: DashboardEmergency, event?: Event): void {
+  onRowDblClick(emergency: DashboardEmergency, event: MouseEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button, a, input, label.checkbox-hit, select')) return;
+    this.openProtocolDialog(emergency, event, false);
+  }
+
+  onRowKeyDown(emergency: DashboardEmergency, event: KeyboardEvent): void {
+    if (event.key !== 'Enter') return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button, a, input, label.checkbox-hit, select')) return;
+    event.preventDefault();
+    this.openProtocolDialog(emergency, event, false);
+  }
+
+  openProtocolDialog(emergency: DashboardEmergency, event?: Event, startInEditMode = false): void {
     if (this.closeModalTimer) {
       clearTimeout(this.closeModalTimer);
       this.closeModalTimer = undefined;
@@ -889,7 +903,7 @@ export class Dashboard implements OnInit, OnDestroy {
     this.protocolLoadError.set('');
     this.protocolActionError.set('');
     this.showDiscardConfirm.set(false);
-    this.isEditingProtocol.set(false);
+    this.isEditingProtocol.set(startInEditMode);
     this.saveSuccess.set(false);
     this.discardIntent = 'close';
 
@@ -904,7 +918,7 @@ export class Dashboard implements OnInit, OnDestroy {
         this.selectedProtocol.set(protocol);
         this.initialProtocolSnapshot = JSON.stringify(protocol);
         this.hasUnsavedChanges.set(false);
-        this.isEditingProtocol.set(emergency.status === 'Active');
+        this.isEditingProtocol.set(startInEditMode);
         this.loadingProtocol.set(false);
       },
       error: (err) => {
@@ -952,11 +966,8 @@ export class Dashboard implements OnInit, OnDestroy {
       this.discardIntent = 'close';
       this.isClosingProtocolModal.set(false);
       this.closeModalTimer = undefined;
-      const focusTarget = triggerEl?.matches('tr')
-        ? (triggerEl.querySelector<HTMLElement>('.incident-link, button') ?? triggerEl)
-        : triggerEl;
-      if (focusTarget?.isConnected) {
-        focusTarget.focus();
+      if (triggerEl?.isConnected) {
+        triggerEl.focus();
       }
     }, ORIGIN_CLOSE_DURATION_MS);
   }

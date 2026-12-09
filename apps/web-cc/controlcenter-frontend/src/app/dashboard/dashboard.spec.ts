@@ -379,7 +379,7 @@ describe('Dashboard', () => {
     const el = fixture.nativeElement as HTMLElement;
     component.setActiveTab('history');
     fixture.detectChanges();
-    expect(el.querySelector('.history-section .incident-link')).toBeTruthy();
+    expect(el.querySelector('.history-section .incident-title')).toBeTruthy();
     const addrEl = el.querySelector('.history-section .incident-address');
     expect(addrEl?.getAttribute('title')).toBe('Landstraße 5, 1030 Wien');
 
@@ -636,15 +636,57 @@ describe('Dashboard', () => {
     expect(component.emergencies().find((e) => e.id === 21)?.isArchived).toBeTrue();
   });
 
-  it('should open active emergencies directly in edit mode and simplify editing modal header (F16)', () => {
-    component.openProtocolDialog(sampleList[0]);
+  it('should open read-only protocol view on row dblclick for active & history rows and open edit mode via direct edit button', () => {
+    const el = fixture.nativeElement as HTMLElement;
+
+    // 1. Doppelklick auf aktive Zeile -> öffnet normale Protokoll-Leseansicht mit "Protokoll bearbeiten"-Button
+    const activeRow = el.querySelector('#panel-active tbody tr.emergency-row') as HTMLTableRowElement;
+    activeRow.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     fixture.detectChanges();
 
+    expect(component.selectedEmergency()?.id).toBe(10);
+    expect(component.isEditingProtocol()).toBeFalse();
+    expect(el.querySelector('.modal-header .btn-edit-protocol')).toBeTruthy();
+    component.closeProtocolDialog(true);
+    fixture.detectChanges();
+
+    // 2. Direkter Bearbeiten-Button im aktiven Tab -> öffnet direkt im Bearbeitungsmodus mit vereinfachtem Header
+    const activeEditBtn = el.querySelector('#panel-active tbody .row-action-link') as HTMLButtonElement;
+    expect(activeEditBtn.textContent).toContain('Bearbeiten');
+    activeEditBtn.click();
+    fixture.detectChanges();
+
+    expect(component.selectedEmergency()?.id).toBe(10);
     expect(component.isEditingProtocol()).toBeTrue();
-    const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.modal-header .btn-export-pdf')).toBeNull();
     expect(el.querySelector('.modal-header .btn-archive-protocol')).toBeNull();
     expect(el.querySelector('.modal-header .btn-save-changes')).toBeTruthy();
+    component.closeProtocolDialog(true);
+    fixture.detectChanges();
+
+    // 3. Verlauf: Doppelklick auf Checkbox öffnet NICHT das Protokoll; Doppelklick auf Zeile öffnet Leseansicht
+    component.setActiveTab('history');
+    fixture.detectChanges();
+    const openSpy = spyOn(component, 'openProtocolDialog').and.callThrough();
+    const checkbox = el.querySelector('#panel-history tbody input[type="checkbox"]') as HTMLInputElement;
+    checkbox.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(openSpy).not.toHaveBeenCalled();
+
+    const historyRow = el.querySelector('#panel-history tbody tr.emergency-row') as HTMLTableRowElement;
+    historyRow.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    fixture.detectChanges();
+    expect(component.selectedEmergency()?.id).toBe(21);
+    expect(component.isEditingProtocol()).toBeFalse();
+    expect(el.querySelector('.modal-header .btn-edit-protocol')).toBeTruthy();
+    component.closeProtocolDialog(true);
+    fixture.detectChanges();
+
+    // 4. Verlauf: direkter Bearbeiten-Icon-Button öffnet direkt im Bearbeitungsmodus
+    const historyEditBtn = el.querySelector('#panel-history tbody .row-icon-btn.edit-icon-btn') as HTMLButtonElement;
+    historyEditBtn.click();
+    fixture.detectChanges();
+    expect(component.selectedEmergency()?.id).toBe(21);
+    expect(component.isEditingProtocol()).toBeTrue();
   });
 
   it('should show inline retry button on failed row archive error toast (F20)', () => {

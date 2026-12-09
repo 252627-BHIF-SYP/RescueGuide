@@ -252,23 +252,20 @@
                       @let tf = getTimeframe(emergency);
                       <tr
                         class="emergency-row"
+                        tabindex="0"
                         [class.is-unassigned-row]="!emergency.handlerName?.trim()"
+                        (dblclick)="onRowDblClick(emergency, $event)"
+                        (keydown)="onRowKeyDown(emergency, $event)"
                       >
                         <td class="col-id">
                           <span class="incident-id">#{{ emergency.id }}</span>
                         </td>
                         <td class="col-incident">
                           <div class="incident-cell">
-                            <button
-                              type="button"
-                              class="incident-link"
-                              (click)="openProtocolDialog(emergency, $event)"
-                            >
-                              <span
-                                class="incident-title"
-                                [class.is-unclassified]="!hasEmergencyType(emergency)"
-                              >{{ getIncidentTypeLabel(emergency) }}</span>
-                            </button>
+                            <span
+                              class="incident-title"
+                              [class.is-unclassified]="!hasEmergencyType(emergency)"
+                            >{{ getIncidentTypeLabel(emergency) }}</span>
                             <span
                               class="incident-address"
                               [class.is-primary-fallback]="!hasAddress(emergency)"
@@ -298,11 +295,12 @@
                             <button
                               type="button"
                               class="row-action-link"
-                              (click)="openProtocolDialog(emergency, $event)"
-                              matTooltip="Einsatzprotokoll öffnen und bearbeiten"
+                              (click)="openProtocolDialog(emergency, $event, true)"
+                              [attr.aria-label]="'Protokoll #' + emergency.id + ' bearbeiten'"
+                              matTooltip="Einsatzprotokoll direkt bearbeiten"
                             >
-                              <mat-icon aria-hidden="true">edit_note</mat-icon>
-                              <span>Protokoll</span>
+                              <mat-icon aria-hidden="true">edit</mat-icon>
+                              <span>Bearbeiten</span>
                             </button>
                           </div>
                         </td>
@@ -519,8 +517,11 @@
                     @let tf = getTimeframe(emergency);
                     <tr
                       class="emergency-row"
+                      tabindex="0"
                       [class.is-selected]="isSelected(emergency.id)"
                       [class.is-archived]="emergency.isArchived"
+                      (dblclick)="onRowDblClick(emergency, $event)"
+                      (keydown)="onRowKeyDown(emergency, $event)"
                     >
                       <td class="col-select">
                         <label class="checkbox-hit" matTooltip="Notfall für Sammelaktion auswählen">
@@ -537,16 +538,10 @@
                       </td>
                       <td class="col-incident">
                         <div class="incident-cell">
-                          <button
-                            type="button"
-                            class="incident-link"
-                            (click)="openProtocolDialog(emergency, $event)"
-                          >
-                            <span
-                              class="incident-title"
-                              [class.is-unclassified]="!hasEmergencyType(emergency)"
-                            >{{ getIncidentTypeLabel(emergency) }}</span>
-                          </button>
+                          <span
+                            class="incident-title"
+                            [class.is-unclassified]="!hasEmergencyType(emergency)"
+                          >{{ getIncidentTypeLabel(emergency) }}</span>
                           <span
                             class="incident-address"
                             [class.is-primary-fallback]="!hasAddress(emergency)"
@@ -575,12 +570,12 @@
                         <div class="row-actions">
                           <button
                             type="button"
-                            class="row-icon-btn protocol-icon-btn"
-                            (click)="openProtocolDialog(emergency, $event)"
-                            [attr.aria-label]="'Protokoll #' + emergency.id + ' öffnen'"
-                            matTooltip="Einsatzprotokoll öffnen"
+                            class="row-icon-btn edit-icon-btn"
+                            (click)="openProtocolDialog(emergency, $event, true)"
+                            [attr.aria-label]="'Protokoll #' + emergency.id + ' bearbeiten'"
+                            matTooltip="Einsatzprotokoll direkt bearbeiten"
                           >
-                            <mat-icon aria-hidden="true">edit_note</mat-icon>
+                            <mat-icon aria-hidden="true">edit</mat-icon>
                           </button>
                           <button
                             type="button"
@@ -988,7 +983,11 @@
             <div class="modal-status-box error" role="alert">
               <mat-icon aria-hidden="true">error_outline</mat-icon>
               <span>{{ protocolLoadError() }}</span>
-              <button mat-stroked-button type="button" (click)="openProtocolDialog(selectedEmergency()!)">
+              <button
+                mat-stroked-button
+                type="button"
+                (click)="openProtocolDialog(selectedEmergency()!, undefined, isEditingProtocol())"
+              >
                 Erneut versuchen
               </button>
             </div>

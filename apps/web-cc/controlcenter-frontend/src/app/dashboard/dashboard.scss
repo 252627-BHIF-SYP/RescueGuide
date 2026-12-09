@@ -393,7 +393,14 @@ h1 {
   tbody tr.emergency-row {
     border-bottom: 1px solid $border-light;
     background: $surface;
+    cursor: pointer;
+    user-select: none;
     transition: background-color 150ms ease-out;
+
+    &:focus-visible {
+      outline: 2px solid $rg-blue;
+      outline-offset: -2px;
+    }
 
     &:last-child {
       border-bottom: none;
@@ -475,32 +482,6 @@ h1 {
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-}
-
-.incident-link {
-  appearance: none;
-  border: none;
-  background: transparent;
-  padding: 0;
-  margin: 0;
-  display: inline-flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-family: inherit;
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: $text;
-  text-align: left;
-  cursor: pointer;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  border-radius: 2px;
-  transition: color 150ms ease-out;
-
-  &:hover .incident-title {
-    color: $rg-blue;
-  }
 }
 
 .cell-value {
@@ -610,7 +591,7 @@ h1 {
     height: 18px;
   }
 
-  &.protocol-icon-btn:hover:not(:disabled),
+  &.edit-icon-btn:hover:not(:disabled),
   &.pdf-btn:hover:not(:disabled),
   &.unarchive-btn:hover:not(:disabled) {
     background: $rg-blue-soft;
