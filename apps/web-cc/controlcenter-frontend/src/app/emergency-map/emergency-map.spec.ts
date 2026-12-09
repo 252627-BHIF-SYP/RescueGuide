@@ -75,14 +75,20 @@ describe('EmergencyMap', () => {
     expect(popoutIframe.getAttribute('src')).toContain('q=48.2082,16.3738');
     expect(popoutDoc.querySelector('.popout-caller')?.textContent).toBe('Stephansplatz 1, 1010 Wien');
 
-    // Copy address button inside pop-out topbar copies current address
+    // Copy location button inside pop-out topbar copies coordinates (never address), and unneeded buttons are absent
+    expect(popoutDoc.querySelector('.popout-copy-coords-btn')).toBeNull();
+    expect(popoutDoc.querySelector('.popout-recenter-btn')).toBeNull();
+    expect(popoutDoc.querySelector('.popout-external-link')).toBeNull();
+
     const copyBtn = popoutDoc.querySelector('.popout-copy-btn') as HTMLButtonElement;
     expect(copyBtn).toBeTruthy();
+    expect(copyBtn.textContent).toBe('Standort kopieren');
     copyBtn.click();
     await Promise.resolve();
-    expect(writeTextSpy).toHaveBeenCalledWith('Stephansplatz 1, 1010 Wien');
+    expect(writeTextSpy).toHaveBeenCalledWith('48.208200, 16.373800');
+    expect(writeTextSpy).not.toHaveBeenCalledWith('Stephansplatz 1, 1010 Wien');
     expect(copyBtn.classList.contains('copied')).toBeTrue();
-    expect(copyBtn.textContent).toBe('Adresse kopiert');
+    expect(copyBtn.textContent).toBe('Standort kopiert');
 
     // Live location & address update syncs into pop-out window
     fixture.componentRef.setInput(
@@ -132,7 +138,13 @@ describe('EmergencyMap', () => {
     expect(compiled.querySelector('.inline-map-fallback-dialog')).toBeTruthy();
     expect(compiled.querySelector('.inline-map-fallback-badge[role="alert"]')).toBeTruthy();
     expect(compiled.querySelector('.inline-map-meta-bar')?.textContent).toContain('48.20820° N, 16.37380° E');
-    const extLink = compiled.querySelector('.inline-map-actions a[target="_blank"]') as HTMLAnchorElement;
+    expect(compiled.querySelector('.inline-map-actions .inline-copy-btn')?.textContent).toContain('Standort kopieren');
+    expect(compiled.querySelector('.inline-map-actions .inline-map-close-btn')?.textContent).toContain('Schließen');
+    expect(compiled.querySelector('.inline-map-actions a[target="_blank"]')).toBeNull();
+
+    component.iframeTimedOut.set(true);
+    fixture.detectChanges();
+    const extLink = compiled.querySelector('.inline-map-overlay.is-error a[target="_blank"]') as HTMLAnchorElement;
     expect(extLink).toBeTruthy();
     expect(extLink.getAttribute('rel')).toBe('noopener noreferrer');
   });
@@ -194,7 +206,10 @@ describe('EmergencyMap', () => {
     expect(popoutDoc.querySelector('h1.popout-heading')).toBeTruthy();
     expect(popoutDoc.querySelector('main.popout-stage')).toBeTruthy();
     expect(popoutDoc.querySelector('.popout-coords-chip')?.textContent).toContain('48.20820° N, 16.37380° E');
-    expect(popoutDoc.querySelector('.popout-copy-coords-btn')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-copy-btn')?.textContent).toBe('Standort kopieren');
+    expect(popoutDoc.querySelector('.popout-copy-coords-btn')).toBeNull();
+    expect(popoutDoc.querySelector('.popout-recenter-btn')).toBeNull();
+    expect(popoutDoc.querySelector('.popout-external-link')).toBeNull();
 
     const iframe = popoutDoc.querySelector('.popout-map-frame') as HTMLIFrameElement;
     expect(iframe.getAttribute('src')).toContain('48.2082,16.3738');

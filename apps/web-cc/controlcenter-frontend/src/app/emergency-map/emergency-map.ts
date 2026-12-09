@@ -34,11 +34,6 @@ const IFRAME_LOAD_TIMEOUT_MS = 10000;
 const GOOGLE_MAPS_EMBED_PREFIX = 'https://maps.google.com/maps?';
 
 const POPOUT_MAP_CSS = `
-  .popout-recenter-btn.has-shift {
-    border-color: var(--rg-primary, #2353a1);
-    background: var(--rg-primary-soft, #eef4fc);
-    color: var(--rg-primary, #2353a1);
-  }
   .popout-map-frame {
     position: relative;
     z-index: 2;
@@ -63,7 +58,6 @@ const POPOUT_MAP_CSS = `
   styleUrl: './emergency-map.scss',
 })
 export class EmergencyMap implements OnDestroy {
-  @ViewChild('inlineAddressText') inlineAddressTextEl?: ElementRef<HTMLElement>;
   @ViewChild('inlineCoordsText') inlineCoordsTextEl?: ElementRef<HTMLElement>;
 
   rawMapUrl = input<string | null>(null);
@@ -79,7 +73,7 @@ export class EmergencyMap implements OnDestroy {
 
   iframeLoading = signal<boolean>(false);
   iframeTimedOut = signal<boolean>(false);
-  inlineCopiedField = signal<'address' | 'coords' | null>(null);
+  inlineCopiedLocation = signal<boolean>(false);
   inlineCopyError = signal<string | null>(null);
   readonly inlineReloadNonce = signal<number>(0);
 
@@ -114,15 +108,11 @@ export class EmergencyMap implements OnDestroy {
   private popoutAddressEl: HTMLElement | null = null;
   private popoutCoordsEl: HTMLElement | null = null;
   private popoutCopyBtnEl: HTMLButtonElement | null = null;
-  private popoutCopyCoordsBtnEl: HTMLButtonElement | null = null;
-  private popoutRecenterBtnEl: HTMLButtonElement | null = null;
-  private popoutExternalLinkEl: HTMLAnchorElement | null = null;
   private popoutAlertBarEl: HTMLElement | null = null;
   private popoutCurrentSrc: string | null = null;
 
   private lastLoadedCoords: GeoPoint | null = null;
   private popoutCopyTimer?: ReturnType<typeof setTimeout>;
-  private popoutCopyCoordsTimer?: ReturnType<typeof setTimeout>;
   private inlineCopyTimer?: ReturnType<typeof setTimeout>;
   private popoutLoadTimeoutTimer?: ReturnType<typeof setTimeout>;
   private inlineLoadTimeoutTimer?: ReturnType<typeof setTimeout>;
@@ -213,7 +203,7 @@ export class EmergencyMap implements OnDestroy {
     if (!rawUrl) return;
     this.isInlineOpen.set(true);
     this.inlineCopyError.set(null);
-    this.inlineCopiedField.set(null);
+    this.inlineCopiedLocation.set(false);
     this.loadInlineUrl(rawUrl);
   }
 
@@ -263,7 +253,6 @@ export class EmergencyMap implements OnDestroy {
     if (this.isInlineOpen()) {
       this.loadInlineUrl(rawUrl, true);
     }
-    this.updateRecenterButtonState();
   }
 
   onInlineIframeLoad(): void {
@@ -272,53 +261,48 @@ export class EmergencyMap implements OnDestroy {
     this.iframeTimedOut.set(false);
   }
 
-  copyInlineAddress(): void {
-    const address = this.displayAddress().trim();
-    if (!address) return;
-    this.copyInlineValue(address, 'address', this.inlineAddressTextEl?.nativeElement);
+  getCopyableCoordinatesText(): string {
+    const parsed = parseCoordinatesFromMapUrl(this.rawMapUrl());
+    if (parsed) {
+      return `${parsed.lat.toFixed(6)}, ${parsed.lng.toFixed(6)}`;
+    }
+    return this.formattedCoordinates().trim();
   }
 
-  copyInlineCoordinates(): void {
-    const coords = this.formattedCoordinates().trim();
-    if (!coords) return;
-    this.copyInlineValue(coords, 'coords', this.inlineCoordsTextEl?.nativeElement);
-  }
+  copyInlineLocation(): void {
+    const coordsText = this.getCopyableCoordinatesText();
+    if (!coordsText) return;
 
-  private copyInlineValue(
-    value: string,
-    field: 'address' | 'coords',
-    fallbackEl: HTMLElement | undefined,
-  ): void {
     this.inlineCopyError.set(null);
-    copyTextVerified(value, {
+    copyTextVerified(coordsText, {
       onSuccess: () => {
-        this.inlineCopiedField.set(field);
+        this.inlineCopiedLocation.set(true);
         if (this.inlineCopyTimer) {
           clearTimeout(this.inlineCopyTimer);
         }
         this.inlineCopyTimer = setTimeout(() => {
-          this.inlineCopiedField.set(null);
+          this.inlineCopiedLocation.set(false);
           this.inlineCopyTimer = undefined;
         }, 2500);
       },
       onError: () => {
-        this.inlineCopiedField.set(null);
-        this.inlineCopyError.set('Kopieren fehlgeschlagen – Text manuell markieren (Strg+C).');
-        selectElementText(fallbackEl);
+        this.inlineCopiedLocation.set(false);
+        this.inlineCopyError.set('Kopieren fehlgeschlagen – Koordinaten manuell markieren (Strg+C).');
+        selectElementText(this.inlineCoordsTextEl?.nativeElement);
       },
     });
   }
 
-  copyPopoutAddress(): void {
-    const address = this.displayAddress().trim();
-    if (!address || !this.rawMapUrl()) {
+  copyPopoutLocation(): void {
+    const coordsText = this.getCopyableCoordinatesText();
+    if (!coordsText || !this.rawMapUrl()) {
       return;
     }
 
     const doc = this.popoutHandle?.document ?? document;
     const win = this.popoutHandle?.window ?? window;
 
-    copyTextVerified(address, {
+    copyTextVerified(coordsText, {
       targetDoc: doc,
       targetWin: win,
       onSuccess: () => {
@@ -326,18 +310,23 @@ export class EmergencyMap implements OnDestroy {
         if (!this.popoutCopyBtnEl) return;
         this.popoutCopyBtnEl.classList.remove('copy-error');
         this.popoutCopyBtnEl.classList.add('copied');
-        this.setPopoutButtonContent(doc, this.popoutCopyBtnEl, 'check', 'Adresse kopiert');
-        this.popoutCopyBtnEl.setAttribute('aria-label', 'Adresse kopiert');
+        this.setPopoutButtonContent(doc, this.popoutCopyBtnEl, 'check', 'Standort kopiert');
+        this.popoutCopyBtnEl.setAttribute('aria-label', 'Standort kopiert');
         if (this.popoutCopyTimer) {
           clearTimeout(this.popoutCopyTimer);
         }
         this.popoutCopyTimer = setTimeout(() => {
           if (this.popoutCopyBtnEl) {
             this.popoutCopyBtnEl.classList.remove('copied');
-            this.setPopoutButtonContent(doc, this.popoutCopyBtnEl, 'content_copy', 'Adresse');
+            this.setPopoutButtonContent(
+              doc,
+              this.popoutCopyBtnEl,
+              'content_copy',
+              'Standort kopieren',
+            );
             this.popoutCopyBtnEl.setAttribute(
               'aria-label',
-              'Einsatzadresse in Zwischenablage kopieren',
+              'GPS-Koordinaten in Zwischenablage kopieren',
             );
           }
           this.popoutCopyTimer = undefined;
@@ -347,48 +336,12 @@ export class EmergencyMap implements OnDestroy {
         if (this.popoutCopyBtnEl) {
           this.popoutCopyBtnEl.classList.remove('copied');
           this.popoutCopyBtnEl.classList.add('copy-error');
-          this.setPopoutButtonContent(doc, this.popoutCopyBtnEl, 'content_copy', 'Kopieren fehlgeschlagen');
-        }
-        this.showPopoutAlert('Kopieren fehlgeschlagen – Adresse manuell markieren.');
-        selectElementText(this.popoutAddressEl, doc, win);
-      },
-    });
-  }
-
-  copyPopoutCoordinates(): void {
-    const coords = this.formattedCoordinates().trim();
-    if (!coords || !this.rawMapUrl()) {
-      return;
-    }
-
-    const doc = this.popoutHandle?.document ?? document;
-    const win = this.popoutHandle?.window ?? window;
-
-    copyTextVerified(coords, {
-      targetDoc: doc,
-      targetWin: win,
-      onSuccess: () => {
-        this.clearPopoutAlert();
-        if (!this.popoutCopyCoordsBtnEl) return;
-        this.popoutCopyCoordsBtnEl.classList.remove('copy-error');
-        this.popoutCopyCoordsBtnEl.classList.add('copied');
-        this.setPopoutButtonContent(doc, this.popoutCopyCoordsBtnEl, 'check', 'Koordinaten kopiert');
-        if (this.popoutCopyCoordsTimer) {
-          clearTimeout(this.popoutCopyCoordsTimer);
-        }
-        this.popoutCopyCoordsTimer = setTimeout(() => {
-          if (this.popoutCopyCoordsBtnEl) {
-            this.popoutCopyCoordsBtnEl.classList.remove('copied');
-            this.setPopoutButtonContent(doc, this.popoutCopyCoordsBtnEl, 'content_copy', 'Koordinaten');
-          }
-          this.popoutCopyCoordsTimer = undefined;
-        }, 2500);
-      },
-      onError: () => {
-        if (this.popoutCopyCoordsBtnEl) {
-          this.popoutCopyCoordsBtnEl.classList.remove('copied');
-          this.popoutCopyCoordsBtnEl.classList.add('copy-error');
-          this.setPopoutButtonContent(doc, this.popoutCopyCoordsBtnEl, 'content_copy', 'Kopieren fehlgeschlagen');
+          this.setPopoutButtonContent(
+            doc,
+            this.popoutCopyBtnEl,
+            'content_copy',
+            'Kopieren fehlgeschlagen',
+          );
         }
         this.showPopoutAlert('Kopieren fehlgeschlagen – Koordinaten manuell markieren.');
         selectElementText(this.popoutCoordsEl, doc, win);
@@ -408,9 +361,6 @@ export class EmergencyMap implements OnDestroy {
     this.popoutAddressEl = null;
     this.popoutCoordsEl = null;
     this.popoutCopyBtnEl = null;
-    this.popoutCopyCoordsBtnEl = null;
-    this.popoutRecenterBtnEl = null;
-    this.popoutExternalLinkEl = null;
     this.popoutAlertBarEl = null;
     this.popoutCurrentSrc = null;
 
@@ -441,32 +391,10 @@ export class EmergencyMap implements OnDestroy {
     const copyBtn = doc.createElement('button');
     copyBtn.type = 'button';
     copyBtn.className = 'popout-copy-btn';
-    this.setPopoutButtonContent(doc, copyBtn, 'content_copy', 'Adresse');
-    copyBtn.title = 'Einsatzadresse in Zwischenablage kopieren';
-    copyBtn.setAttribute('aria-label', 'Einsatzadresse in Zwischenablage kopieren');
-    copyBtn.addEventListener('click', () => this.copyPopoutAddress());
-
-    const copyCoordsBtn = doc.createElement('button');
-    copyCoordsBtn.type = 'button';
-    copyCoordsBtn.className = 'popout-btn popout-copy-coords-btn';
-    this.setPopoutButtonContent(doc, copyCoordsBtn, 'content_copy', 'Koordinaten');
-    copyCoordsBtn.title = 'GPS-Koordinaten in Zwischenablage kopieren';
-    copyCoordsBtn.setAttribute('aria-label', 'GPS-Koordinaten in Zwischenablage kopieren');
-    copyCoordsBtn.addEventListener('click', () => this.copyPopoutCoordinates());
-
-    const recenterBtn = doc.createElement('button');
-    recenterBtn.type = 'button';
-    recenterBtn.className = 'popout-btn popout-recenter-btn';
-    this.setPopoutButtonContent(doc, recenterBtn, 'my_location', 'Zentrieren');
-    recenterBtn.title = 'Karte auf aktuellen GPS-Standort zentrieren';
-    recenterBtn.addEventListener('click', () => this.recenterMap());
-
-    const externalLink = doc.createElement('a');
-    externalLink.className = 'popout-btn popout-external-link';
-    this.setPopoutButtonContent(doc, externalLink, 'open_in_new', 'Google Maps');
-    externalLink.title = 'Einsatzort in neuem Tab auf Google Maps öffnen';
-    externalLink.target = '_blank';
-    externalLink.rel = 'noopener noreferrer';
+    this.setPopoutButtonContent(doc, copyBtn, 'content_copy', 'Standort kopieren');
+    copyBtn.title = 'GPS-Koordinaten in Zwischenablage kopieren';
+    copyBtn.setAttribute('aria-label', 'GPS-Koordinaten in Zwischenablage kopieren');
+    copyBtn.addEventListener('click', () => this.copyPopoutLocation());
 
     const returnBtn = doc.createElement('button');
     returnBtn.type = 'button';
@@ -476,7 +404,7 @@ export class EmergencyMap implements OnDestroy {
     returnBtn.addEventListener('click', () => this.closeMapPopout());
 
     handle.headerActionsEl.appendChild(returnBtn);
-    handle.controlsEl.append(copyBtn, copyCoordsBtn, recenterBtn, externalLink);
+    handle.controlsEl.appendChild(copyBtn);
 
     const iframe = doc.createElement('iframe');
     iframe.className = 'popout-map-frame';
@@ -515,9 +443,6 @@ export class EmergencyMap implements OnDestroy {
     this.popoutAddressEl = addressLabel;
     this.popoutCoordsEl = coordsChip;
     this.popoutCopyBtnEl = copyBtn;
-    this.popoutCopyCoordsBtnEl = copyCoordsBtn;
-    this.popoutRecenterBtnEl = recenterBtn;
-    this.popoutExternalLinkEl = externalLink;
     this.popoutAlertBarEl = alertBar;
     this.popoutCurrentSrc = null;
   }
@@ -530,7 +455,6 @@ export class EmergencyMap implements OnDestroy {
     const rawUrl = this.rawMapUrl();
     const address = this.displayAddress();
     const coords = this.formattedCoordinates();
-    const extUrl = this.externalMapUrl();
     const tooltip = coords && address !== coords ? `${address} (${coords})` : address;
 
     if (this.popoutMetaEl && this.popoutAddressEl) {
@@ -548,18 +472,7 @@ export class EmergencyMap implements OnDestroy {
     }
 
     if (this.popoutCopyBtnEl) {
-      this.popoutCopyBtnEl.disabled = !rawUrl || address.trim().length === 0;
-    }
-    if (this.popoutCopyCoordsBtnEl) {
-      this.popoutCopyCoordsBtnEl.disabled = !rawUrl || coords.trim().length === 0;
-    }
-    if (this.popoutExternalLinkEl) {
-      if (extUrl) {
-        this.popoutExternalLinkEl.href = extUrl;
-        this.popoutExternalLinkEl.style.display = 'inline-flex';
-      } else {
-        this.popoutExternalLinkEl.style.display = 'none';
-      }
+      this.popoutCopyBtnEl.disabled = !rawUrl || this.getCopyableCoordinatesText().length === 0;
     }
 
     if (!rawUrl) {
@@ -578,7 +491,6 @@ export class EmergencyMap implements OnDestroy {
       if (this.popoutStandbyEl) {
         this.popoutStandbyEl.style.display = 'flex';
       }
-      this.updateRecenterButtonState();
       return;
     }
 
@@ -590,7 +502,6 @@ export class EmergencyMap implements OnDestroy {
         this.hasPendingLocationShift.set(true);
       }
     }
-    this.updateRecenterButtonState();
   }
 
   private syncInlineContent(rawUrl: string | null): void {
@@ -681,20 +592,6 @@ export class EmergencyMap implements OnDestroy {
     }, IFRAME_LOAD_TIMEOUT_MS);
   }
 
-  private updateRecenterButtonState(): void {
-    const doc = this.popoutHandle?.document;
-    if (!this.popoutRecenterBtnEl || !doc) return;
-    const hasShift = this.hasPendingLocationShift();
-    this.popoutRecenterBtnEl.disabled = !this.rawMapUrl();
-    this.popoutRecenterBtnEl.classList.toggle('has-shift', hasShift);
-    this.setPopoutButtonContent(
-      doc,
-      this.popoutRecenterBtnEl,
-      'my_location',
-      hasShift ? 'Neu zentrieren' : 'Zentrieren',
-    );
-  }
-
   private setPopoutButtonContent(
     doc: Document,
     el: HTMLButtonElement | HTMLAnchorElement,
@@ -776,10 +673,6 @@ export class EmergencyMap implements OnDestroy {
     if (this.popoutCopyTimer) {
       clearTimeout(this.popoutCopyTimer);
       this.popoutCopyTimer = undefined;
-    }
-    if (this.popoutCopyCoordsTimer) {
-      clearTimeout(this.popoutCopyCoordsTimer);
-      this.popoutCopyCoordsTimer = undefined;
     }
   }
 
