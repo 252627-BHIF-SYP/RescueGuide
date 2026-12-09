@@ -5,6 +5,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { EmergencyPage } from './emergency-page';
 import { SignalingService } from '../services/signaling.service';
+import { of } from 'rxjs';
 
 describe('EmergencyPage', () => {
   let component: EmergencyPage;
@@ -300,5 +301,84 @@ describe('EmergencyPage', () => {
 
     expect(exitSpy).not.toHaveBeenCalled();
     expect(component.showReviewExitConfirm()).toBeTrue();
+  });
+
+  it('should not mark copiedCoords true when clipboard fails and show role="alert" (F7)', async () => {
+    (component as any).applyLocation({ userId: 'u1', latitude: 48.2082, longitude: 16.3738 });
+    fixture.detectChanges();
+
+    spyOn(navigator.clipboard, 'writeText').and.returnValue(Promise.reject(new Error('denied')));
+    spyOn(document, 'execCommand').and.returnValue(false);
+
+    component.copyCoordinates();
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+
+    expect(component.copiedCoords()).toBeFalse();
+    expect(component.copyCoordsError()).toBeTruthy();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.loc-copy-error-chip[role="alert"]')).toBeTruthy();
+  });
+
+  it('should stop location polling on endCall and never adopt unscoped locations without callerId (F8)', () => {
+    const getLocationsSpy = spyOn(component.locationService, 'getLocations').and.returnValue(
+      of([{ userId: 'other-caller', latitude: 47.0, longitude: 15.0 }]),
+    );
+
+    component.emergencyService.activeCallerId.set(null);
+    component.fetchLatestLocation();
+    expect(getLocationsSpy).not.toHaveBeenCalled();
+    expect(component.lastLocation()).toBeNull();
+
+    component.emergencyService.activeCallerId.set('caller-42');
+    component.fetchLatestLocation();
+    expect(getLocationsSpy).toHaveBeenCalled();
+    // Unmatched userId must not overwrite location
+    expect(component.lastLocation()).toBeNull();
+
+    component.endCall();
+    expect((component as any).pollingInterval).toBeUndefined();
+    getLocationsSpy.calls.reset();
+    component.emergencyService.activeCallerId.set('caller-42');
+    component.fetchLatestLocation();
+    expect(getLocationsSpy).not.toHaveBeenCalled();
+  });
+
+  it('should explain why disabled Karte button is inactive while waiting for GPS (F25)', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const mapBtn = compiled.querySelector('.loc-map-toggle') as HTMLButtonElement;
+    const wrap = compiled.querySelector('.loc-map-toggle-wrap') as HTMLElement;
+
+    expect(mapBtn.disabled).toBeTrue();
+    expect(wrap.getAttribute('title')).toContain('Warte auf GPS');
+    expect(mapBtn.getAttribute('aria-label')).toContain('warte auf GPS');
+  });
+
+  it('should display live status indicators on Monitor 1 video dock strip and document video shortcuts (F7, F9)', () => {
+    component.onVideoPopoutChange(true);
+    component.onVideoStatusChange({
+      connectionState: 'live',
+      badgeLabel: 'LIVE',
+      isRemoteMuted: true,
+      remoteAudioBlocked: false,
+      isMicMuted: false,
+      hasLocalMic: false,
+      hasError: true,
+      hasIncoming: false,
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const dockStrip = compiled.querySelector('.video-dock-strip') as HTMLElement;
+    expect(dockStrip).toBeTruthy();
+    expect(dockStrip.querySelector('.dock-status-pill')?.textContent?.trim()).toBe('LIVE');
+    expect(dockStrip.querySelector('.dock-indicator.is-danger')).toBeTruthy();
+    expect(dockStrip.querySelector('.dock-indicator.is-warning')).toBeTruthy();
+
+    component.toggleShortcutsHelp();
+    fixture.detectChanges();
+    const popover = compiled.querySelector('#header-shortcuts-popover') as HTMLElement;
+    expect(popover.textContent).toContain('Live-Video-Fenster');
+    expect(popover.textContent).toContain('Video 90° drehen');
   });
 });

@@ -18,21 +18,27 @@
           </div>
           <div class="loc-meta-line">
             @if (latitude() !== null && longitude() !== null) {
-            <span class="coords-text">{{ formattedCoordinates() }}</span>
+            <span #coordsText class="coords-text">{{ formattedCoordinates() }}</span>
             }
           </div>
         </div>
 
         @if (latitude() !== null && longitude() !== null) {
         <button type="button" class="loc-copy-btn" (click)="copyCoordinates()" [class.copied]="copiedCoords()"
-          [attr.aria-label]="copiedCoords() ? 'GPS-Koordinaten kopiert' : 'GPS-Koordinaten kopieren'"
-          [title]="copiedCoords() ? 'GPS-Koordinaten kopiert' : 'GPS-Koordinaten in Zwischenablage kopieren'">
+          [class.copy-error]="!!copyCoordsError()"
+          [attr.aria-label]="copyCoordsError() ? copyCoordsError() : (copiedCoords() ? 'GPS-Koordinaten kopiert' : 'GPS-Koordinaten kopieren')"
+          [title]="copyCoordsError() || (copiedCoords() ? 'GPS-Koordinaten kopiert' : 'GPS-Koordinaten in Zwischenablage kopieren')">
           @if (copiedCoords()) {
           <mat-icon class="rg-icon-swap" aria-hidden="true">check</mat-icon>
+          } @else if (copyCoordsError()) {
+          <mat-icon class="rg-icon-swap" aria-hidden="true">error_outline</mat-icon>
           } @else {
           <mat-icon class="rg-icon-swap" aria-hidden="true">content_copy</mat-icon>
           }
         </button>
+        <span class="sr-only" aria-live="polite">
+          {{ copiedCoords() ? 'GPS-Koordinaten in Zwischenablage kopiert.' : '' }}
+        </span>
         }
 
         <div class="loc-pill-divider" aria-hidden="true"></div>
@@ -51,13 +57,28 @@
           </button>
         </div>
         } @else {
-        <button #mapToggleBtn type="button" class="loc-map-toggle" (click)="toggleMap()"
-          [disabled]="mapRawUrl() === null" title="Einsatzort-Karte in neuem Fenster öffnen (Taste M)">
-          <mat-icon class="rg-icon-swap" aria-hidden="true">open_in_new</mat-icon>
-          <span>Karte</span>
-        </button>
+        <span class="loc-map-toggle-wrap"
+          [title]="mapRawUrl() === null ? 'Warte auf GPS-Standort des Ersthelfers' : 'Einsatzort-Karte in neuem Fenster öffnen (Taste M)'">
+          <button #mapToggleBtn type="button" class="loc-map-toggle" (click)="toggleMap()"
+            [disabled]="mapRawUrl() === null"
+            [title]="mapRawUrl() === null ? 'Warte auf GPS-Standort des Ersthelfers' : 'Einsatzort-Karte in neuem Fenster öffnen (Taste M)'"
+            [attr.aria-label]="mapRawUrl() === null ? 'Karte nicht verfügbar – warte auf GPS-Standort' : 'Einsatzort-Karte in neuem Fenster öffnen (Taste M)'">
+            <mat-icon class="rg-icon-swap" aria-hidden="true">open_in_new</mat-icon>
+            <span>Karte</span>
+          </button>
+        </span>
         }
       </div>
+
+      @if (copyCoordsError()) {
+      <div class="loc-copy-error-chip" role="alert">
+        <span>{{ copyCoordsError() }}</span>
+        <button type="button" class="btn-dismiss-copy-error" (click)="dismissCopyCoordsError()"
+          aria-label="Kopierfehler schließen">
+          <mat-icon aria-hidden="true">close</mat-icon>
+        </button>
+      </div>
+      }
     </div>
 
     <!-- Zone 2 (Center): Header Mode Switcher (#158) -->
@@ -128,6 +149,13 @@
               <span class="kbd-combo"><kbd>Strg</kbd>+<kbd>Z</kbd></span>
             </div>
           </div>
+          <div class="shortcuts-group">
+            <div class="shortcuts-group-title">Live-Video-Fenster</div>
+            <div class="shortcut-row"><span>Mikrofon stumm / aktiv</span><kbd>M</kbd></div>
+            <div class="shortcut-row"><span>Ersthelfer-Ton stumm / aktiv</span><kbd>T</kbd></div>
+            <div class="shortcut-row"><span>Video 90° drehen</span><kbd>R</kbd></div>
+            <div class="shortcut-row"><span>Vollbild umschalten</span><kbd>F</kbd></div>
+          </div>
         </div>
         }
       </div>
@@ -155,20 +183,43 @@
       [class.is-collapsed]="isVideoPoppedOut()" [attr.inert]="isVideoPoppedOut() ? '' : null">
       <div class="video-container">
         <app-video-call (orientationChange)="onVideoOrientationChange($event)"
-          (popoutChange)="onVideoPopoutChange($event)"></app-video-call>
+          (popoutChange)="onVideoPopoutChange($event)"
+          (statusChange)="onVideoStatusChange($event)"></app-video-call>
       </div>
     </aside>
 
     @if (isVideoPoppedOut()) {
     <aside class="video-dock-strip" aria-label="Ausgelagertes Live-Video">
       <button type="button" class="dock-return-btn" (click)="returnExternalVideo()"
-        aria-label="Live-Video zurück ins Hauptfenster holen" title="Live-Video zurückholen">
+        aria-label="Live-Video im Hauptfenster andocken" title="Im Hauptfenster andocken">
         <mat-icon aria-hidden="true">close_fullscreen</mat-icon>
       </button>
       <button type="button" class="dock-focus-btn" (click)="focusExternalVideo()"
-        aria-label="Separates Live-Video-Fenster fokussieren" title="Video-Fenster in den Vordergrund holen">
+        [attr.aria-label]="videoDockAriaLabel()" [title]="videoDockAriaLabel()">
+        <span class="dock-status-pill"
+          [attr.data-state]="videoStatus().hasIncoming ? 'incoming' : videoStatus().connectionState">
+          @if (videoStatus().connectionState === 'live' && !videoStatus().hasIncoming) {
+            <span class="dock-live-dot" aria-hidden="true"></span>
+          }
+          <span>{{ videoDockPillText() }}</span>
+        </span>
         <mat-icon class="dock-video-icon" aria-hidden="true">videocam</mat-icon>
-        <span class="dock-label">Live-Video extern</span>
+        <span class="dock-indicators" aria-hidden="true">
+          @if (videoStatus().isRemoteMuted || videoStatus().remoteAudioBlocked) {
+            <span class="dock-indicator is-danger">
+              <mat-icon>volume_off</mat-icon>
+            </span>
+          }
+          @if (videoStatus().connectionState !== 'idle' && !videoStatus().hasLocalMic) {
+            <span class="dock-indicator is-warning">
+              <mat-icon>mic_off</mat-icon>
+            </span>
+          } @else if (videoStatus().connectionState !== 'idle' && videoStatus().isMicMuted) {
+            <span class="dock-indicator is-danger">
+              <mat-icon>mic_off</mat-icon>
+            </span>
+          }
+        </span>
       </button>
     </aside>
     }

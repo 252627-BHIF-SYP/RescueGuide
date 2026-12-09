@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RescueGuide+</title>
+  <link rel="icon" type="image/png" sizes="256x256" href="assets/favicon.png?v=2">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+</head>
+<body>
+  <script>
+    try {
+      if (window.opener && typeof window.opener.__rgPopoutReady === 'function') {
+        window.opener.__rgPopoutReady(window.name, window);
+      }
+    } catch (_) {
+      // Ignore cross-context access failures
+    }
+  </script>
+</body>
+</html>

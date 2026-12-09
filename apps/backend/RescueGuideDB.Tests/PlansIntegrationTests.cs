@@ -142,4 +142,23 @@ public class PlansIntegrationTests : IClassFixture<WebApplicationFactory<Program
         Assert.Contains("Updatedtag", updated.Tags);
         Assert.Contains("Neuertag", updated.Tags);
     }
+
+    [Fact]
+    public async Task Get_PlansWithSeededDefaultCatalog_SerializesWithoutCycleError()
+    {
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await RescueGuideDB.Persistence.Seed.DefaultInstructionSeeder.SeedAsync(db);
+        }
+
+        var client = _factory.CreateClient();
+        var response = await client.GetAsync("/api/plans");
+
+        response.EnsureSuccessStatusCode();
+        var plans = await response.Content.ReadFromJsonAsync<List<Plan>>();
+        Assert.NotNull(plans);
+        var seededPlans = plans.Where(p => p.Measures.Count > 0).ToList();
+        Assert.True(seededPlans.Count >= 7);
+    }
 }

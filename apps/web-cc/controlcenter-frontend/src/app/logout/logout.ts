@@ -1,5 +1,4 @@
-import { Component, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, OnInit, inject } from '@angular/core';
 import { AuthService } from '../services/auth.service';
 
 @Component({
@@ -7,12 +6,12 @@ import { AuthService } from '../services/auth.service';
   standalone: true,
   template: '',
 })
-export class Logout {
+export class Logout implements OnInit {
   private auth = inject(AuthService);
-  private router = inject(Router);
 
-  constructor() {
-    this.auth.logout();
-    this.router.navigate(['/login']);
+  ngOnInit(): void {
+    if (this.auth.isLoggedIn()) {
+      this.auth.logout();
+    }
   }
 }

@@ -39,9 +39,21 @@
       </div>
     }
 
-    <button type="button" class="logout-btn" (click)="logout()" title="Abmelden">
+    <button
+      type="button"
+      class="logout-btn"
+      [disabled]="emergencyService.isActive()"
+      (click)="logout()"
+      [title]="emergencyService.isActive() ? 'Aktiven Notruf zuerst abschließen' : 'Abmelden'"
+      [attr.aria-describedby]="emergencyService.isActive() ? 'logout-blocked-hint' : null"
+    >
       <mat-icon>logout</mat-icon>
       <span>Abmelden</span>
     </button>
+    @if (emergencyService.isActive()) {
+      <p id="logout-blocked-hint" class="logout-blocked-hint" role="status">
+        Aktiven Notruf zuerst abschließen
+      </p>
+    }
   </div>
 </aside>

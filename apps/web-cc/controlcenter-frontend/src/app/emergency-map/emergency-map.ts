@@ -1,22 +1,65 @@
 import {
   Component,
+  ElementRef,
   HostListener,
   OnDestroy,
+  ViewChild,
+  computed,
   effect,
+  inject,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { MatIcon } from '@angular/material/icon';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
+import {
+  PopoutIconName,
+  PopoutWindowHandle,
+  PopoutWindowService,
+  createPopoutIcon,
+} from '../services/popout-window.service';
+import { copyTextVerified, selectElementText } from '../utils/clipboard.util';
+import {
+  GeoPoint,
+  MAP_JITTER_THRESHOLD_METERS,
+  haversineDistanceMeters,
+  parseCoordinatesFromMapUrl,
+} from '../utils/geo.util';
+
+const IFRAME_LOAD_TIMEOUT_MS = 10000;
+const GOOGLE_MAPS_EMBED_PREFIX = 'https://maps.google.com/maps?';
+
+const POPOUT_MAP_CSS = `
+  .popout-map-frame {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+  }
+  .popout-alert-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+`;
 
 @Component({
   selector: 'app-emergency-map',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, MatIcon, CdkTrapFocus],
   templateUrl: './emergency-map.html',
   styleUrl: './emergency-map.scss',
 })
 export class EmergencyMap implements OnDestroy {
+  @ViewChild('inlineCoordsText') inlineCoordsTextEl?: ElementRef<HTMLElement>;
+
   rawMapUrl = input<string | null>(null);
   displayAddress = input<string>('');
   formattedCoordinates = input<string>('');
@@ -25,8 +68,37 @@ export class EmergencyMap implements OnDestroy {
 
   isPoppedOut = signal<boolean>(false);
   popoutBlocked = signal<boolean>(false);
+  isInlineOpen = signal<boolean>(false);
+  hasPendingLocationShift = signal<boolean>(false);
 
-  private popoutWindow: Window | null = null;
+  iframeLoading = signal<boolean>(false);
+  iframeTimedOut = signal<boolean>(false);
+  inlineCopiedLocation = signal<boolean>(false);
+  inlineCopyError = signal<string | null>(null);
+  readonly inlineReloadNonce = signal<number>(0);
+
+  private readonly activeInlineUrl = signal<string | null>(null);
+
+  readonly externalMapUrl = computed<string | null>(() => {
+    const raw = this.rawMapUrl();
+    if (!raw || !raw.startsWith(GOOGLE_MAPS_EMBED_PREFIX)) {
+      return null;
+    }
+    return raw.replace('&output=embed', '').replace('output=embed&', '');
+  });
+
+  readonly safeInlineMapUrl = computed<SafeResourceUrl | null>(() => {
+    const url = this.activeInlineUrl();
+    if (!url || !url.startsWith(GOOGLE_MAPS_EMBED_PREFIX)) {
+      return null;
+    }
+    return this.sanitizer.bypassSecurityTrustResourceUrl(url);
+  });
+
+  private popoutService = inject(PopoutWindowService);
+  private sanitizer = inject(DomSanitizer);
+
+  private popoutHandle: PopoutWindowHandle | null = null;
   private popoutIframeEl: HTMLIFrameElement | null = null;
   private popoutStandbyEl: HTMLElement | null = null;
   private popoutStandbyTitleEl: HTMLElement | null = null;
@@ -34,33 +106,36 @@ export class EmergencyMap implements OnDestroy {
   private popoutHeadingEl: HTMLElement | null = null;
   private popoutMetaEl: HTMLElement | null = null;
   private popoutAddressEl: HTMLElement | null = null;
+  private popoutCoordsEl: HTMLElement | null = null;
   private popoutCopyBtnEl: HTMLButtonElement | null = null;
+  private popoutAlertBarEl: HTMLElement | null = null;
   private popoutCurrentSrc: string | null = null;
-  private popoutClosePollTimer?: ReturnType<typeof setInterval>;
-  private popoutBlockedTimer?: ReturnType<typeof setTimeout>;
+
+  private lastLoadedCoords: GeoPoint | null = null;
   private popoutCopyTimer?: ReturnType<typeof setTimeout>;
+  private inlineCopyTimer?: ReturnType<typeof setTimeout>;
+  private popoutLoadTimeoutTimer?: ReturnType<typeof setTimeout>;
+  private inlineLoadTimeoutTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
     effect(() => {
-      this.rawMapUrl();
+      const rawUrl = this.rawMapUrl();
       this.displayAddress();
       this.formattedCoordinates();
 
-      if (this.isPoppedOut()) {
-        this.syncPopoutContent();
-      }
+      untracked(() => {
+        if (this.isPoppedOut()) {
+          this.syncPopoutContent();
+        }
+        if (this.isInlineOpen()) {
+          this.syncInlineContent(rawUrl);
+        }
+      });
     });
   }
 
   ngOnDestroy(): void {
-    if (this.popoutBlockedTimer) {
-      clearTimeout(this.popoutBlockedTimer);
-      this.popoutBlockedTimer = undefined;
-    }
-    if (this.popoutCopyTimer) {
-      clearTimeout(this.popoutCopyTimer);
-      this.popoutCopyTimer = undefined;
-    }
+    this.clearTimers();
     this.closeMapPopout();
   }
 
@@ -69,13 +144,22 @@ export class EmergencyMap implements OnDestroy {
     this.closeMapPopout();
   }
 
+  @HostListener('window:keydown.escape', ['$event'])
+  onEscapeKey(event: Event): void {
+    if (this.isInlineOpen()) {
+      event.preventDefault();
+      this.closeInlineFallback();
+    }
+  }
+
   openMapPopout(): void {
-    if (!this.rawMapUrl()) {
+    const rawUrl = this.rawMapUrl();
+    if (!rawUrl) {
       return;
     }
 
-    if (this.popoutWindow && !this.popoutWindow.closed) {
-      this.popoutWindow.focus();
+    if (this.popoutHandle && this.popoutHandle.isOpen()) {
+      this.popoutHandle.focus();
       if (!this.isPoppedOut()) {
         this.isPoppedOut.set(true);
         this.popoutChange.emit(true);
@@ -87,107 +171,187 @@ export class EmergencyMap implements OnDestroy {
     const features =
       'popup=yes,resizable=yes,scrollbars=no,menubar=no,toolbar=no,location=no,status=no,width=960,height=640';
 
-    const popup = window.open('', 'rg-emergency-map-popout', features);
-    if (!popup) {
+    const handle = this.popoutService.openPopout({
+      windowName: 'rg-emergency-map-popout',
+      features,
+      title: 'RescueGuide+ – Einsatzort-Karte',
+      headingText: 'Einsatzort-Karte',
+      extraCss: POPOUT_MAP_CSS,
+      onClose: () => this.handlePopoutClosed(),
+    });
+
+    if (!handle) {
       this.popoutBlocked.set(true);
-      if (this.popoutBlockedTimer) {
-        clearTimeout(this.popoutBlockedTimer);
-      }
-      this.popoutBlockedTimer = setTimeout(() => {
-        this.popoutBlocked.set(false);
-        this.popoutBlockedTimer = undefined;
-      }, 5000);
+      this.openInlineFallback();
       return;
     }
 
     this.popoutBlocked.set(false);
-    this.popoutWindow = popup;
-    this.buildPopoutDocument(popup);
+    this.isInlineOpen.set(false);
+    this.popoutHandle = handle;
+    this.populatePopoutDocument(handle);
     if (!this.isPoppedOut()) {
       this.isPoppedOut.set(true);
       this.popoutChange.emit(true);
     }
     this.syncPopoutContent();
-    popup.focus();
+    handle.focus();
+  }
 
-    popup.addEventListener('beforeunload', () => this.handlePopoutClosed());
-    popup.addEventListener('pagehide', () => this.handlePopoutClosed());
+  openInlineFallback(): void {
+    const rawUrl = this.rawMapUrl();
+    if (!rawUrl) return;
+    this.isInlineOpen.set(true);
+    this.inlineCopyError.set(null);
+    this.inlineCopiedLocation.set(false);
+    this.loadInlineUrl(rawUrl);
+  }
 
-    if (this.popoutClosePollTimer) {
-      clearInterval(this.popoutClosePollTimer);
-    }
-    this.popoutClosePollTimer = setInterval(() => {
-      if (!this.popoutWindow || this.popoutWindow.closed) {
-        this.handlePopoutClosed();
-      }
-    }, 500);
+  closeInlineFallback(): void {
+    this.clearInlineLoadTimeout();
+    this.isInlineOpen.set(false);
+    this.iframeLoading.set(false);
+    this.iframeTimedOut.set(false);
+    this.inlineCopyError.set(null);
+  }
+
+  dismissPopoutBlocked(): void {
+    this.popoutBlocked.set(false);
   }
 
   focusMapPopout(): void {
-    if (this.popoutWindow && !this.popoutWindow.closed) {
-      this.popoutWindow.focus();
+    if (this.popoutHandle && this.popoutHandle.isOpen()) {
+      this.popoutHandle.focus();
     } else {
       this.handlePopoutClosed();
     }
   }
 
   closeMapPopout(): void {
-    if (this.popoutClosePollTimer) {
-      clearInterval(this.popoutClosePollTimer);
-      this.popoutClosePollTimer = undefined;
-    }
-    const win = this.popoutWindow;
-    this.handlePopoutClosed();
-    if (win && !win.closed) {
-      win.close();
+    this.clearTimers();
+    this.closeInlineFallback();
+    this.popoutBlocked.set(false);
+
+    const handle = this.popoutHandle;
+    if (handle) {
+      handle.close();
+    } else {
+      this.handlePopoutClosed();
     }
   }
 
-  copyPopoutAddress(): void {
-    const address = this.displayAddress().trim();
-    if (!address || !this.rawMapUrl()) {
+  recenterMap(): void {
+    const rawUrl = this.rawMapUrl();
+    if (!rawUrl) return;
+
+    this.lastLoadedCoords = parseCoordinatesFromMapUrl(rawUrl);
+    this.hasPendingLocationShift.set(false);
+
+    if (this.popoutHandle?.isOpen() && this.popoutIframeEl) {
+      this.loadPopoutUrl(rawUrl, true);
+    }
+    if (this.isInlineOpen()) {
+      this.loadInlineUrl(rawUrl, true);
+    }
+  }
+
+  onInlineIframeLoad(): void {
+    this.clearInlineLoadTimeout();
+    this.iframeLoading.set(false);
+    this.iframeTimedOut.set(false);
+  }
+
+  getCopyableCoordinatesText(): string {
+    const parsed = parseCoordinatesFromMapUrl(this.rawMapUrl());
+    if (parsed) {
+      return `${parsed.lat.toFixed(6)}, ${parsed.lng.toFixed(6)}`;
+    }
+    return this.formattedCoordinates().trim();
+  }
+
+  copyInlineLocation(): void {
+    const coordsText = this.getCopyableCoordinatesText();
+    if (!coordsText) return;
+
+    this.inlineCopyError.set(null);
+    copyTextVerified(coordsText, {
+      onSuccess: () => {
+        this.inlineCopiedLocation.set(true);
+        if (this.inlineCopyTimer) {
+          clearTimeout(this.inlineCopyTimer);
+        }
+        this.inlineCopyTimer = setTimeout(() => {
+          this.inlineCopiedLocation.set(false);
+          this.inlineCopyTimer = undefined;
+        }, 2500);
+      },
+      onError: () => {
+        this.inlineCopiedLocation.set(false);
+        this.inlineCopyError.set('Kopieren fehlgeschlagen – Koordinaten manuell markieren (Strg+C).');
+        selectElementText(this.inlineCoordsTextEl?.nativeElement);
+      },
+    });
+  }
+
+  copyPopoutLocation(): void {
+    const coordsText = this.getCopyableCoordinatesText();
+    if (!coordsText || !this.rawMapUrl()) {
       return;
     }
 
-    const clipboard = this.popoutWindow?.navigator?.clipboard ?? navigator.clipboard;
-    const applyCopiedState = () => {
-      if (!this.popoutCopyBtnEl) return;
-      this.popoutCopyBtnEl.classList.add('copied');
-      this.popoutCopyBtnEl.textContent = 'Adresse kopiert';
-      this.popoutCopyBtnEl.setAttribute('aria-label', 'Adresse kopiert');
-      if (this.popoutCopyTimer) {
-        clearTimeout(this.popoutCopyTimer);
-      }
-      this.popoutCopyTimer = setTimeout(() => {
+    const doc = this.popoutHandle?.document ?? document;
+    const win = this.popoutHandle?.window ?? window;
+
+    copyTextVerified(coordsText, {
+      targetDoc: doc,
+      targetWin: win,
+      onSuccess: () => {
+        this.clearPopoutAlert();
+        if (!this.popoutCopyBtnEl) return;
+        this.popoutCopyBtnEl.classList.remove('copy-error');
+        this.popoutCopyBtnEl.classList.add('copied');
+        this.setPopoutButtonContent(doc, this.popoutCopyBtnEl, 'check', 'Standort kopiert');
+        this.popoutCopyBtnEl.setAttribute('aria-label', 'Standort kopiert');
+        if (this.popoutCopyTimer) {
+          clearTimeout(this.popoutCopyTimer);
+        }
+        this.popoutCopyTimer = setTimeout(() => {
+          if (this.popoutCopyBtnEl) {
+            this.popoutCopyBtnEl.classList.remove('copied');
+            this.setPopoutButtonContent(
+              doc,
+              this.popoutCopyBtnEl,
+              'content_copy',
+              'Standort kopieren',
+            );
+            this.popoutCopyBtnEl.setAttribute(
+              'aria-label',
+              'GPS-Koordinaten in Zwischenablage kopieren',
+            );
+          }
+          this.popoutCopyTimer = undefined;
+        }, 2500);
+      },
+      onError: () => {
         if (this.popoutCopyBtnEl) {
           this.popoutCopyBtnEl.classList.remove('copied');
-          this.popoutCopyBtnEl.textContent = 'Adresse kopieren';
-          this.popoutCopyBtnEl.setAttribute('aria-label', 'Einsatzadresse in Zwischenablage kopieren');
+          this.popoutCopyBtnEl.classList.add('copy-error');
+          this.setPopoutButtonContent(
+            doc,
+            this.popoutCopyBtnEl,
+            'content_copy',
+            'Kopieren fehlgeschlagen',
+          );
         }
-        this.popoutCopyTimer = undefined;
-      }, 2500);
-    };
-
-    if (clipboard?.writeText) {
-      clipboard
-        .writeText(address)
-        .then(applyCopiedState)
-        .catch(applyCopiedState);
-    } else {
-      applyCopiedState();
-    }
+        this.showPopoutAlert('Kopieren fehlgeschlagen – Koordinaten manuell markieren.');
+        selectElementText(this.popoutCoordsEl, doc, win);
+      },
+    });
   }
 
   private handlePopoutClosed(): void {
-    if (this.popoutClosePollTimer) {
-      clearInterval(this.popoutClosePollTimer);
-      this.popoutClosePollTimer = undefined;
-    }
-    if (this.popoutCopyTimer) {
-      clearTimeout(this.popoutCopyTimer);
-      this.popoutCopyTimer = undefined;
-    }
-    this.popoutWindow = null;
+    this.clearPopoutTimers();
+    this.popoutHandle = null;
     this.popoutIframeEl = null;
     this.popoutStandbyEl = null;
     this.popoutStandbyTitleEl = null;
@@ -195,7 +359,9 @@ export class EmergencyMap implements OnDestroy {
     this.popoutHeadingEl = null;
     this.popoutMetaEl = null;
     this.popoutAddressEl = null;
+    this.popoutCoordsEl = null;
     this.popoutCopyBtnEl = null;
+    this.popoutAlertBarEl = null;
     this.popoutCurrentSrc = null;
 
     if (this.isPoppedOut()) {
@@ -204,215 +370,41 @@ export class EmergencyMap implements OnDestroy {
     }
   }
 
-  private buildPopoutDocument(popup: Window): void {
-    const doc = popup.document;
-    doc.title = 'RescueGuide+ – Einsatzort-Karte';
-    doc.head.replaceChildren();
-    doc.body.replaceChildren();
-
-    const style = doc.createElement('style');
-    style.textContent = `
-      *, *::before, *::after { box-sizing: border-box; }
-      html, body {
-        margin: 0;
-        padding: 0;
-        width: 100%;
-        height: 100%;
-        background: #0f172a;
-        color: #f8fafc;
-        font-family: Roboto, "Segoe UI", system-ui, sans-serif;
-        overflow: hidden;
-      }
-      body {
-        display: flex;
-        flex-direction: column;
-        height: 100dvh;
-      }
-      .popout-topbar {
-        flex-shrink: 0;
-        height: 42px;
-        padding: 0 12px;
-        background: #131c2e;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-      }
-      .popout-title-group {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        min-width: 0;
-      }
-      .popout-heading {
-        font-size: 0.84rem;
-        font-weight: 700;
-        color: #e2e8f0;
-        white-space: nowrap;
-      }
-      .popout-live {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        min-width: 0;
-      }
-      .popout-live-badge {
-        display: inline-flex;
-        align-items: center;
-        background: #2353a1;
-        color: #ffffff;
-        font-size: 0.72rem;
-        font-weight: 800;
-        letter-spacing: 0.08em;
-        padding: 3px 8px;
-        border-radius: 4px;
-        flex-shrink: 0;
-      }
-      .popout-caller {
-        color: #cbd5e1;
-        font-size: 0.78rem;
-        font-weight: 600;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .popout-controls {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-shrink: 0;
-      }
-      .popout-copy-btn,
-      .popout-return-btn {
-        appearance: none;
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        background: rgba(255, 255, 255, 0.06);
-        color: #f8fafc;
-        font-family: inherit;
-        font-size: 0.76rem;
-        font-weight: 600;
-        min-height: 28px;
-        padding: 4px 10px;
-        border-radius: 4px;
-        cursor: pointer;
-        transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
-      }
-      .popout-copy-btn:hover:not(:disabled) {
-        background: #2353a1;
-        border-color: rgba(255, 255, 255, 0.25);
-        color: #ffffff;
-      }
-      .popout-copy-btn.copied {
-        background: rgba(34, 197, 94, 0.2);
-        border-color: #16a34a;
-        color: #bbf7d0;
-      }
-      .popout-copy-btn:disabled {
-        opacity: 0.45;
-        cursor: not-allowed;
-      }
-      .popout-return-btn:hover {
-        background: rgba(255, 255, 255, 0.94);
-        color: #0f172a;
-      }
-      .popout-copy-btn:focus-visible,
-      .popout-return-btn:focus-visible {
-        outline: 2px solid #ffffff;
-        outline-offset: 1px;
-      }
-      .popout-stage {
-        flex: 1;
-        min-height: 0;
-        width: 100%;
-        position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: #0f172a;
-      }
-      .popout-map-frame {
-        position: relative;
-        z-index: 2;
-        width: 100%;
-        height: 100%;
-        border: 0;
-        display: block;
-      }
-      .popout-standby {
-        position: absolute;
-        inset: 0;
-        z-index: 1;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        color: #cbd5e1;
-        text-align: center;
-        padding: 24px;
-        pointer-events: none;
-      }
-      .popout-standby strong {
-        font-size: 0.92rem;
-        color: #f8fafc;
-      }
-      .popout-standby span {
-        font-size: 0.8rem;
-        color: #94a3b8;
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .popout-copy-btn,
-        .popout-return-btn {
-          transition: none;
-        }
-      }
-    `;
-    doc.head.appendChild(style);
-
-    const topbar = doc.createElement('header');
-    topbar.className = 'popout-topbar';
-
-    const titleGroup = doc.createElement('div');
-    titleGroup.className = 'popout-title-group';
-
-    const heading = doc.createElement('span');
-    heading.className = 'popout-heading';
-    heading.textContent = 'Einsatzort-Karte';
+  private populatePopoutDocument(handle: PopoutWindowHandle): void {
+    const doc = handle.document;
 
     const metaOverlay = doc.createElement('div');
-    metaOverlay.className = 'popout-live';
-    const mapBadge = doc.createElement('span');
-    mapBadge.className = 'popout-live-badge';
-    mapBadge.textContent = 'KARTE';
+    metaOverlay.className = 'popout-identity-pill popout-live';
+    const iconBubble = doc.createElement('div');
+    iconBubble.className = 'popout-icon-bubble is-danger';
+    iconBubble.appendChild(createPopoutIcon(doc, 'location_on'));
+    const pillText = doc.createElement('div');
+    pillText.className = 'popout-pill-text';
     const addressLabel = doc.createElement('span');
     addressLabel.className = 'popout-caller';
-    metaOverlay.append(mapBadge, addressLabel);
-    titleGroup.append(heading, metaOverlay);
-
-    const controls = doc.createElement('div');
-    controls.className = 'popout-controls';
+    const coordsChip = doc.createElement('span');
+    coordsChip.className = 'popout-coords-chip';
+    pillText.append(addressLabel, coordsChip);
+    metaOverlay.append(iconBubble, pillText);
+    handle.titleGroupEl.appendChild(metaOverlay);
 
     const copyBtn = doc.createElement('button');
     copyBtn.type = 'button';
     copyBtn.className = 'popout-copy-btn';
-    copyBtn.textContent = 'Adresse kopieren';
-    copyBtn.title = 'Einsatzadresse in Zwischenablage kopieren';
-    copyBtn.setAttribute('aria-label', 'Einsatzadresse in Zwischenablage kopieren');
-    copyBtn.addEventListener('click', () => this.copyPopoutAddress());
+    this.setPopoutButtonContent(doc, copyBtn, 'content_copy', 'Standort kopieren');
+    copyBtn.title = 'GPS-Koordinaten in Zwischenablage kopieren';
+    copyBtn.setAttribute('aria-label', 'GPS-Koordinaten in Zwischenablage kopieren');
+    copyBtn.addEventListener('click', () => this.copyPopoutLocation());
 
     const returnBtn = doc.createElement('button');
     returnBtn.type = 'button';
     returnBtn.className = 'popout-return-btn';
-    returnBtn.textContent = 'Schließen';
-    returnBtn.title = 'Karten-Fenster schließen';
+    this.setPopoutButtonContent(doc, returnBtn, 'close', 'Schließen');
+    returnBtn.title = 'Karten-Fenster schließen (Esc)';
     returnBtn.addEventListener('click', () => this.closeMapPopout());
 
-    controls.append(copyBtn, returnBtn);
-    topbar.append(titleGroup, controls);
-
-    const stage = doc.createElement('div');
-    stage.className = 'popout-stage';
+    handle.headerActionsEl.appendChild(returnBtn);
+    handle.controlsEl.appendChild(copyBtn);
 
     const iframe = doc.createElement('iframe');
     iframe.className = 'popout-map-frame';
@@ -420,6 +412,8 @@ export class EmergencyMap implements OnDestroy {
     iframe.setAttribute('allowfullscreen', '');
     iframe.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
     iframe.addEventListener('load', () => {
+      this.clearPopoutLoadTimeout();
+      this.clearPopoutAlert();
       if (this.popoutStandbyEl && this.rawMapUrl() !== null) {
         this.popoutStandbyEl.style.display = 'none';
       }
@@ -433,22 +427,28 @@ export class EmergencyMap implements OnDestroy {
     standbySub.textContent = 'Die Einsatzort-Karte wird aktualisiert.';
     standby.append(standbyTitle, standbySub);
 
-    stage.append(iframe, standby);
-    doc.body.append(topbar, stage);
+    const alertBar = doc.createElement('div');
+    alertBar.className = 'popout-alert-bar';
+    alertBar.setAttribute('role', 'alert');
+    alertBar.style.display = 'none';
+
+    handle.stageEl.append(iframe, standby, alertBar);
 
     this.popoutIframeEl = iframe;
     this.popoutStandbyEl = standby;
     this.popoutStandbyTitleEl = standbyTitle;
     this.popoutStandbySubEl = standbySub;
-    this.popoutHeadingEl = heading;
+    this.popoutHeadingEl = handle.headingEl;
     this.popoutMetaEl = metaOverlay;
     this.popoutAddressEl = addressLabel;
+    this.popoutCoordsEl = coordsChip;
     this.popoutCopyBtnEl = copyBtn;
+    this.popoutAlertBarEl = alertBar;
     this.popoutCurrentSrc = null;
   }
 
   private syncPopoutContent(): void {
-    if (!this.popoutWindow || this.popoutWindow.closed || !this.popoutIframeEl) {
+    if (!this.popoutHandle?.isOpen() || !this.popoutIframeEl) {
       return;
     }
 
@@ -459,20 +459,27 @@ export class EmergencyMap implements OnDestroy {
 
     if (this.popoutMetaEl && this.popoutAddressEl) {
       const hasLocation = rawUrl !== null;
-      this.popoutMetaEl.style.display = hasLocation ? 'flex' : 'none';
+      this.popoutMetaEl.style.display = hasLocation ? 'inline-flex' : 'none';
       this.popoutAddressEl.textContent = address;
       this.popoutAddressEl.title = tooltip;
+      if (this.popoutCoordsEl) {
+        this.popoutCoordsEl.textContent = coords;
+        this.popoutCoordsEl.style.display = coords ? 'block' : 'none';
+      }
       if (this.popoutHeadingEl) {
-        this.popoutHeadingEl.style.display = hasLocation ? 'none' : 'inline';
+        this.popoutHeadingEl.classList.toggle('sr-only', hasLocation);
       }
     }
 
     if (this.popoutCopyBtnEl) {
-      this.popoutCopyBtnEl.disabled = !rawUrl || address.trim().length === 0;
+      this.popoutCopyBtnEl.disabled = !rawUrl || this.getCopyableCoordinatesText().length === 0;
     }
 
     if (!rawUrl) {
       this.popoutCurrentSrc = null;
+      this.lastLoadedCoords = null;
+      this.hasPendingLocationShift.set(false);
+      this.clearPopoutLoadTimeout();
       this.popoutIframeEl.style.display = 'none';
       if (this.popoutStandbyTitleEl) {
         this.popoutStandbyTitleEl.textContent = 'Kein Standort verfügbar';
@@ -489,17 +496,192 @@ export class EmergencyMap implements OnDestroy {
 
     this.popoutIframeEl.style.display = 'block';
     if (this.popoutCurrentSrc !== rawUrl) {
-      this.popoutCurrentSrc = rawUrl;
-      if (this.popoutStandbyTitleEl) {
-        this.popoutStandbyTitleEl.textContent = 'Karte wird geladen…';
+      if (this.shouldReloadMapForUrl(rawUrl, this.popoutCurrentSrc)) {
+        this.loadPopoutUrl(rawUrl);
+      } else {
+        this.hasPendingLocationShift.set(true);
       }
-      if (this.popoutStandbySubEl) {
-        this.popoutStandbySubEl.textContent = 'Die Einsatzort-Karte wird aktualisiert.';
+    }
+  }
+
+  private syncInlineContent(rawUrl: string | null): void {
+    if (!rawUrl) {
+      this.activeInlineUrl.set(null);
+      this.lastLoadedCoords = null;
+      this.hasPendingLocationShift.set(false);
+      this.clearInlineLoadTimeout();
+      return;
+    }
+
+    const current = this.activeInlineUrl();
+    if (current !== rawUrl) {
+      if (this.shouldReloadMapForUrl(rawUrl, current)) {
+        this.loadInlineUrl(rawUrl);
+      } else {
+        this.hasPendingLocationShift.set(true);
       }
-      if (this.popoutStandbyEl) {
-        this.popoutStandbyEl.style.display = 'flex';
-      }
+    }
+  }
+
+  private shouldReloadMapForUrl(nextUrl: string, currentUrl: string | null): boolean {
+    if (!currentUrl || !this.lastLoadedCoords) {
+      return true;
+    }
+    const nextCoords = parseCoordinatesFromMapUrl(nextUrl);
+    if (!nextCoords) {
+      return true;
+    }
+    return haversineDistanceMeters(this.lastLoadedCoords, nextCoords) >= MAP_JITTER_THRESHOLD_METERS;
+  }
+
+  private loadPopoutUrl(rawUrl: string, force = false): void {
+    if (!this.popoutIframeEl) return;
+    if (!force && this.popoutCurrentSrc === rawUrl) return;
+
+    const needsSameUrlBounce = force && this.popoutIframeEl.getAttribute('src') === rawUrl;
+    this.popoutCurrentSrc = rawUrl;
+    this.lastLoadedCoords = parseCoordinatesFromMapUrl(rawUrl);
+    this.hasPendingLocationShift.set(false);
+    this.clearPopoutAlert();
+
+    if (this.popoutStandbyTitleEl) {
+      this.popoutStandbyTitleEl.textContent = 'Karte wird geladen…';
+    }
+    if (this.popoutStandbySubEl) {
+      this.popoutStandbySubEl.textContent = 'Die Einsatzort-Karte wird aktualisiert.';
+    }
+    if (this.popoutStandbyEl) {
+      this.popoutStandbyEl.style.display = 'flex';
+    }
+
+    this.clearPopoutLoadTimeout();
+    this.popoutLoadTimeoutTimer = setTimeout(() => {
+      this.showPopoutAlert(
+        'Karten-Vorschau reagiert nicht – bitte extern öffnen oder erneut laden.',
+        true,
+      );
+    }, IFRAME_LOAD_TIMEOUT_MS);
+
+    if (needsSameUrlBounce) {
+      this.popoutIframeEl.src = 'about:blank';
+      setTimeout(() => {
+        if (this.popoutIframeEl && this.popoutCurrentSrc === rawUrl) {
+          this.popoutIframeEl.src = rawUrl;
+        }
+      }, 0);
+    } else {
       this.popoutIframeEl.src = rawUrl;
+    }
+  }
+
+  private loadInlineUrl(rawUrl: string, force = false): void {
+    if (!force && this.activeInlineUrl() === rawUrl) return;
+    if (force) {
+      this.inlineReloadNonce.update((n) => n + 1);
+    }
+    this.lastLoadedCoords = parseCoordinatesFromMapUrl(rawUrl);
+    this.hasPendingLocationShift.set(false);
+    this.iframeLoading.set(true);
+    this.iframeTimedOut.set(false);
+    this.activeInlineUrl.set(rawUrl);
+
+    this.clearInlineLoadTimeout();
+    this.inlineLoadTimeoutTimer = setTimeout(() => {
+      this.iframeLoading.set(false);
+      this.iframeTimedOut.set(true);
+    }, IFRAME_LOAD_TIMEOUT_MS);
+  }
+
+  private setPopoutButtonContent(
+    doc: Document,
+    el: HTMLButtonElement | HTMLAnchorElement,
+    iconName: PopoutIconName,
+    label: string,
+  ): void {
+    const labelSpan = doc.createElement('span');
+    labelSpan.textContent = label;
+    el.replaceChildren(createPopoutIcon(doc, iconName), labelSpan);
+  }
+
+  private showPopoutAlert(message: string, includeRetry = false): void {
+    const bar = this.popoutAlertBarEl;
+    const doc = this.popoutHandle?.document;
+    if (!bar || !doc) return;
+
+    bar.replaceChildren();
+    const msgSpan = doc.createElement('span');
+    msgSpan.textContent = message;
+    bar.appendChild(msgSpan);
+
+    const actions = doc.createElement('div');
+    actions.className = 'popout-alert-actions';
+
+    if (includeRetry) {
+      const retryBtn = doc.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'popout-btn';
+      retryBtn.textContent = 'Erneut laden';
+      retryBtn.addEventListener('click', () => this.recenterMap());
+      actions.appendChild(retryBtn);
+    }
+
+    const extUrl = this.externalMapUrl();
+    if (includeRetry && extUrl) {
+      const link = doc.createElement('a');
+      link.className = 'popout-btn';
+      link.href = extUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'In Google Maps öffnen';
+      actions.appendChild(link);
+    }
+
+    const dismissBtn = doc.createElement('button');
+    dismissBtn.type = 'button';
+    dismissBtn.className = 'popout-btn';
+    dismissBtn.textContent = 'OK';
+    dismissBtn.addEventListener('click', () => this.clearPopoutAlert());
+    actions.appendChild(dismissBtn);
+
+    bar.appendChild(actions);
+    bar.style.display = 'flex';
+  }
+
+  private clearPopoutAlert(): void {
+    if (this.popoutAlertBarEl) {
+      this.popoutAlertBarEl.style.display = 'none';
+      this.popoutAlertBarEl.replaceChildren();
+    }
+  }
+
+  private clearPopoutLoadTimeout(): void {
+    if (this.popoutLoadTimeoutTimer) {
+      clearTimeout(this.popoutLoadTimeoutTimer);
+      this.popoutLoadTimeoutTimer = undefined;
+    }
+  }
+
+  private clearInlineLoadTimeout(): void {
+    if (this.inlineLoadTimeoutTimer) {
+      clearTimeout(this.inlineLoadTimeoutTimer);
+      this.inlineLoadTimeoutTimer = undefined;
+    }
+  }
+
+  private clearPopoutTimers(): void {
+    this.clearPopoutLoadTimeout();
+    if (this.popoutCopyTimer) {
+      clearTimeout(this.popoutCopyTimer);
+      this.popoutCopyTimer = undefined;
+    }
+  }
+
+  private clearTimers(): void {
+    this.clearPopoutTimers();
+    this.clearInlineLoadTimeout();
+    if (this.inlineCopyTimer) {
+      clearTimeout(this.inlineCopyTimer);
+      this.inlineCopyTimer = undefined;
     }
   }
 }

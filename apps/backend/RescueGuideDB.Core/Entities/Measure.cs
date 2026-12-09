@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace RescueGuideDB.Core.Entities;
 
 public class Measure
@@ -11,6 +13,9 @@ public class Measure
     public string? ImageUrl { get; set; }
     public List<string> Tags { get; set; } = [];
 
+    [JsonIgnore]
     public ICollection<Plan> Plans { get; set; } = [];
+
+    [JsonIgnore]
     public ICollection<PlanMeasure> PlanMeasures { get; set; } = [];
 }
