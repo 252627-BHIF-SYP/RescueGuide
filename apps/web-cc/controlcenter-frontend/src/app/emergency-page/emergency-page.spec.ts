@@ -428,4 +428,52 @@ describe('EmergencyPage', () => {
     expect(component.geocodeFallbackActive()).toBeTrue();
     expect(compiled.querySelector('.geocode-fallback-hint')).toBeTruthy();
   });
+
+  it('should guard route deactivation and beforeunload during active call or unsaved review', () => {
+    component.emergencyService.isActive.set(false);
+    component.isPostEmergencyReview.set(false);
+    component.hasUnsavedChanges.set(false);
+    expect(component.canDeactivate()).toBeTrue();
+
+    const idleEvent = { preventDefault: jasmine.createSpy('preventDefault'), returnValue: '' } as any;
+    component.onBeforeUnload(idleEvent);
+    expect(idleEvent.preventDefault).not.toHaveBeenCalled();
+
+    component.emergencyService.isActive.set(true);
+    expect(component.canDeactivate()).toBeFalse();
+    expect(component.showEndConfirm()).toBeTrue();
+
+    const activeEvent = { preventDefault: jasmine.createSpy('preventDefault'), returnValue: '' } as any;
+    component.onBeforeUnload(activeEvent);
+    expect(activeEvent.preventDefault).toHaveBeenCalled();
+
+    component.emergencyService.isActive.set(false);
+    component.showEndConfirm.set(false);
+    component.isPostEmergencyReview.set(true);
+    component.hasUnsavedChanges.set(true);
+    spyOn(window, 'confirm').and.returnValue(false);
+    expect(component.canDeactivate()).toBeFalse();
+    expect(window.confirm).toHaveBeenCalled();
+
+    const dirtyReviewEvent = {
+      preventDefault: jasmine.createSpy('preventDefault'),
+      returnValue: '',
+    } as any;
+    component.onBeforeUnload(dirtyReviewEvent);
+    expect(dirtyReviewEvent.preventDefault).toHaveBeenCalled();
+  });
+
+  it('should attempt best-effort close and clear review flags on forceExitReviewToDashboard', () => {
+    const closeSpy = spyOn(component.emergencyService, 'closeActiveEmergency').and.returnValue(of({}));
+    const clearSpy = spyOn(component.emergencyService, 'clearActiveEmergency').and.callThrough();
+    component.isPostEmergencyReview.set(true);
+    component.hasUnsavedChanges.set(true);
+
+    component.forceExitReviewToDashboard();
+
+    expect(closeSpy).toHaveBeenCalled();
+    expect(clearSpy).toHaveBeenCalled();
+    expect(component.isPostEmergencyReview()).toBeFalse();
+    expect(component.hasUnsavedChanges()).toBeFalse();
+  });
 });

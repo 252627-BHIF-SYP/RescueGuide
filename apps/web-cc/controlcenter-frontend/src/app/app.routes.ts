@@ -31,12 +31,20 @@ const logoutGuard = () => {
 const dashboardDeactivateGuard: CanDeactivateFn<Dashboard> = (component) =>
   component.canDeactivate();
 
+const emergencyPageDeactivateGuard: CanDeactivateFn<EmergencyPage> = (component) =>
+  component.canDeactivate();
+
 export const routes: Routes = [
   // Fullscreen standalone pages (No sidebar navigation)
   { path: 'login', component: Login },
   { path: 'signup', component: Signup },
   { path: 'logout', component: Logout, canActivate: [logoutGuard] },
-  { path: 'emergency-page', component: EmergencyPage, canActivate: [authGuard] },
+  {
+    path: 'emergency-page',
+    component: EmergencyPage,
+    canActivate: [authGuard],
+    canDeactivate: [emergencyPageDeactivateGuard],
+  },
 
   // Dispatched operational pages (with Dispatcher Sidebar Navigation Rail)
   {

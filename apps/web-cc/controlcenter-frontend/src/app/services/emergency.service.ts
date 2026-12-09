@@ -58,6 +58,7 @@ export class EmergencyService implements OnDestroy {
   private saveSubjectSub?: Subscription;
   private saveSub?: Subscription;
   private pendingCreationPromise: Promise<number | null> | null = null;
+  private closedEmergencyId: number | null = null;
   private confirmedOtherProtocolKeys = new Set<string>();
 
   constructor() {
@@ -141,6 +142,7 @@ export class EmergencyService implements OnDestroy {
     this.saveState.set('saving');
     this.saveError.set(null);
     this.lastSavedAt.set(null);
+    this.closedEmergencyId = null;
 
     const emergencyPayload = {
       startedAt: new Date().toISOString(),
@@ -192,9 +194,12 @@ export class EmergencyService implements OnDestroy {
   }
 
   private createRecoveryProtocol$(): Observable<number> {
+    const isActive = this.isActive();
+    const nowIso = new Date().toISOString();
     const emergencyPayload = {
-      startedAt: new Date().toISOString(),
-      status: this.isActive() ? 0 : 1,
+      startedAt: nowIso,
+      endedAt: isActive ? null : nowIso,
+      status: isActive ? 0 : 1,
     };
 
     return this.http.post<any>(`${environment.apiUrl}/Emergency`, emergencyPayload).pipe(
@@ -205,6 +210,9 @@ export class EmergencyService implements OnDestroy {
         }
         if (res?.id) {
           this.activeEmergencyId.set(res.id);
+          if (!isActive) {
+            this.closedEmergencyId = res.id;
+          }
         }
         this.activeProtocolId.set(protocolId);
         this.protocol.update((current) => ({
@@ -289,11 +297,25 @@ export class EmergencyService implements OnDestroy {
   }
 
   closeActiveEmergency(): Observable<unknown> {
-    const emergencyId = this.activeEmergencyId();
-    if (!emergencyId) {
+    return defer(() => {
+      const immediateId = this.activeEmergencyId();
+      if (immediateId) {
+        return of(immediateId);
+      }
+      if (this.pendingCreationPromise) {
+        return from(this.pendingCreationPromise).pipe(map(() => this.activeEmergencyId()));
+      }
       return of(null);
-    }
-    return this.http.put(`${environment.apiUrl}/Emergency/${emergencyId}/close`, {});
+    }).pipe(
+      switchMap((emergencyId) => {
+        if (!emergencyId || this.closedEmergencyId === emergencyId) {
+          return of(null);
+        }
+        return this.http
+          .put(`${environment.apiUrl}/Emergency/${emergencyId}/close`, {})
+          .pipe(tap(() => { this.closedEmergencyId = emergencyId; }));
+      }),
+    );
   }
 
   endEmergency(keepSessionForReview = false) {
@@ -303,11 +325,12 @@ export class EmergencyService implements OnDestroy {
     this.stopTimer();
     this.executeSaveProtocol();
 
+    this.closeActiveEmergency().subscribe({
+      next: () => console.log('Emergency ended in backend'),
+      error: (err) => console.error('Error ending emergency', err),
+    });
+
     if (!keepSessionForReview) {
-      this.closeActiveEmergency().subscribe({
-        next: () => console.log('Emergency ended in backend'),
-        error: (err) => console.error('Error ending emergency', err),
-      });
       this.clearActiveEmergency();
     }
   }
@@ -316,6 +339,7 @@ export class EmergencyService implements OnDestroy {
     this.saveSub?.unsubscribe();
     this.saveSub = undefined;
     this.pendingCreationPromise = null;
+    this.closedEmergencyId = null;
     this.activeEmergencyId.set(null);
     this.activeProtocolId.set(null);
     this.activeCallerId.set(null);

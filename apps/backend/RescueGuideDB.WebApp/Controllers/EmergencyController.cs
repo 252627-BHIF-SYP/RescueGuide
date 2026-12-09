@@ -78,6 +78,11 @@ public class EmergencyController : ControllerBase
             Time = DateTime.Now.ToString("HH:mm")
         };
 
+        if (emergency.Status == EmergencyStatus.Completed && emergency.EndedAt == null)
+        {
+            emergency.EndedAt = DateTime.UtcNow;
+        }
+
         _context.Emergencies.Add(emergency);
         await _context.SaveChangesAsync();
 
@@ -154,7 +159,7 @@ public class EmergencyController : ControllerBase
         var emergency = await _context.Emergencies.FindAsync(id);
         if (emergency == null) return NotFound();
 
-        emergency.EndedAt = DateTime.UtcNow;
+        emergency.EndedAt ??= DateTime.UtcNow;
         emergency.Status = EmergencyStatus.Completed;
 
         // Optionally, update Einsatzart from protocol if needed, but since protocol is auto-saving, we can just leave it as is or handle it.

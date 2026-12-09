@@ -81,6 +81,8 @@ describe('EmergencyService', () => {
 
     const postReq = httpMock.expectOne(`${environment.apiUrl}/Emergency`);
     expect(postReq.request.method).toBe('POST');
+    expect(postReq.request.body.status).toBe(1);
+    expect(postReq.request.body.endedAt).toBeTruthy();
     postReq.flush({ id: 55, protocol: { id: 88, emergencyId: 55 } });
 
     const putReq = httpMock.expectOne(`${environment.apiUrl}/EmergencyProtocol/88`);
@@ -116,7 +118,7 @@ describe('EmergencyService', () => {
     expect(service.saveState()).toBe('error');
   });
 
-  it('should defer PUT /Emergency/{id}/close when keepSessionForReview is true and close via closeActiveEmergency (F28)', () => {
+  it('should immediately close PUT /Emergency/{id}/close on endEmergency(true) idempotently while keeping session for review', () => {
     service.isActive.set(true);
     service.activeEmergencyId.set(77);
     service.activeProtocolId.set(99);
@@ -124,21 +126,63 @@ describe('EmergencyService', () => {
     service.endEmergency(true);
 
     expect(service.isActive()).toBeFalse();
+    expect(service.activeEmergencyId()).toBe(77);
     const saveReq = httpMock.expectOne(`${environment.apiUrl}/EmergencyProtocol/99`);
     expect(saveReq.request.method).toBe('PUT');
     saveReq.flush({});
 
-    // Must NOT close backend emergency prematurely while review is open
-    httpMock.expectNone(`${environment.apiUrl}/Emergency/77/close`);
-
-    let closed = false;
-    service.closeActiveEmergency().subscribe(() => {
-      closed = true;
-    });
     const closeReq = httpMock.expectOne(`${environment.apiUrl}/Emergency/77/close`);
     expect(closeReq.request.method).toBe('PUT');
     closeReq.flush({});
 
+    // Subsequent closeActiveEmergency() during finishReviewAndExit must be a no-op
+    let closed = false;
+    service.closeActiveEmergency().subscribe(() => {
+      closed = true;
+    });
+    httpMock.expectNone(`${environment.apiUrl}/Emergency/77/close`);
     expect(closed).toBeTrue();
+  });
+
+  it('should retry closeActiveEmergency if initial close failed and await pending createEmergency', async () => {
+    service.isActive.set(true);
+    service.activeEmergencyId.set(81);
+    service.activeProtocolId.set(91);
+
+    service.endEmergency(true);
+    httpMock.expectOne(`${environment.apiUrl}/EmergencyProtocol/91`).flush({});
+    httpMock
+      .expectOne(`${environment.apiUrl}/Emergency/81/close`)
+      .flush('Server Error', { status: 500, statusText: 'Error' });
+
+    let retried = false;
+    service.closeActiveEmergency().subscribe(() => {
+      retried = true;
+    });
+    const retryReq = httpMock.expectOne(`${environment.apiUrl}/Emergency/81/close`);
+    retryReq.flush({});
+    expect(retried).toBeTrue();
+
+    service.clearActiveEmergency();
+
+    // Test awaiting pendingCreationPromise when closing right after createEmergency
+    const createPromise = service.createEmergency();
+    const createReq = httpMock.expectOne(`${environment.apiUrl}/Emergency`);
+    let closedPending = false;
+    const closeSub = service.closeActiveEmergency().subscribe(() => {
+      closedPending = true;
+    });
+    httpMock.expectNone(`${environment.apiUrl}/Emergency/92/close`);
+
+    createReq.flush({ id: 92, protocol: { id: 192, emergencyId: 92 } });
+    await createPromise;
+
+    httpMock.match(`${environment.apiUrl}/EmergencyProtocol/192`).forEach((req) => req.flush({}));
+
+    const delayedCloseReq = httpMock.expectOne(`${environment.apiUrl}/Emergency/92/close`);
+    expect(delayedCloseReq.request.method).toBe('PUT');
+    delayedCloseReq.flush({});
+    expect(closedPending).toBeTrue();
+    closeSub.unsubscribe();
   });
 });
