@@ -17,7 +17,7 @@ import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { MatIcon } from '@angular/material/icon';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { VideoCall } from '../video-call/video-call';
+import { VideoCall, VideoDockStatus } from '../video-call/video-call';
 import { EmergencyMap } from '../emergency-map/emergency-map';
 import { EmergencyChecklist } from '../emergency-checklist/emergency-checklist';
 import { PlanSelector } from '../plan-selector/plan-selector';
@@ -58,6 +58,79 @@ export class EmergencyPage implements OnInit, OnDestroy {
   activeTab: 'checklist' | 'plans' = 'checklist';
   videoOrientation = signal<'portrait' | 'landscape'>('portrait');
   isVideoPoppedOut = signal<boolean>(false);
+  videoStatus = signal<VideoDockStatus>({
+    connectionState: 'idle',
+    badgeLabel: '',
+    isRemoteMuted: false,
+    remoteAudioBlocked: false,
+    isMicMuted: false,
+    hasLocalMic: false,
+    hasError: false,
+    hasIncoming: false,
+  });
+
+  readonly videoDockPillText = computed(() => {
+    const status = this.videoStatus();
+    if (status.hasIncoming) return 'ANRUF';
+    switch (status.connectionState) {
+      case 'live':
+        return 'LIVE';
+      case 'degraded':
+        return 'AUDIO';
+      case 'failed':
+        return 'FEHLER';
+      case 'ended':
+        return 'AUS';
+      case 'connecting':
+      case 'reconnecting':
+        return 'VERB';
+      default:
+        return 'WAIT';
+    }
+  });
+
+  readonly videoDockAriaLabel = computed(() => {
+    const status = this.videoStatus();
+    const parts: string[] = [];
+    if (status.hasIncoming) {
+      parts.push('Eingehender Notruf-Stream');
+    } else {
+      switch (status.connectionState) {
+        case 'live':
+          parts.push('Live-Video aktiv');
+          break;
+        case 'degraded':
+          parts.push('Nur Audio aktiv');
+          break;
+        case 'failed':
+          parts.push('Videoverbindung fehlgeschlagen');
+          break;
+        case 'ended':
+          parts.push('Videoverbindung beendet');
+          break;
+        case 'connecting':
+        case 'reconnecting':
+          parts.push('Videoverbindung wird aufgebaut');
+          break;
+        default:
+          parts.push('Warte auf Live-Video');
+          break;
+      }
+    }
+    if (status.remoteAudioBlocked) {
+      parts.push('Ton blockiert');
+    } else if (status.isRemoteMuted) {
+      parts.push('Ton stumm');
+    }
+    if (status.connectionState !== 'idle') {
+      if (!status.hasLocalMic) {
+        parts.push('kein Mikrofon');
+      } else if (status.isMicMuted) {
+        parts.push('Mikrofon stumm');
+      }
+    }
+    return `${parts.join(', ')} – Video-Fenster fokussieren`;
+  });
 
   // Karten & Standort-Zustände
   isMapPoppedOut = signal<boolean>(false);
@@ -176,12 +249,16 @@ export class EmergencyPage implements OnInit, OnDestroy {
     this.isVideoPoppedOut.set(poppedOut);
   }
 
+  onVideoStatusChange(status: VideoDockStatus): void {
+    this.videoStatus.set(status);
+  }
+
   focusExternalVideo(): void {
     this.videoCallComponent?.focusVideoPopout();
   }
 
   returnExternalVideo(): void {
-    this.videoCallComponent?.closeVideoPopout();
+    this.videoCallComponent?.closeVideoPopout(true);
   }
 
   toggleShortcutsHelp(event?: Event): void {

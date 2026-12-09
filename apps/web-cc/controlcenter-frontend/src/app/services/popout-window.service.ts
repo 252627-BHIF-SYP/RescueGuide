@@ -29,6 +29,8 @@ export const RG_POPOUT_TOKEN_NAMES = [
 export type PopoutIconName =
   | 'location_on'
   | 'videocam'
+  | 'videocam_off'
+  | 'hearing'
   | 'content_copy'
   | 'check'
   | 'my_location'
@@ -40,13 +42,27 @@ export type PopoutIconName =
   | 'mic'
   | 'mic_off'
   | 'portrait'
-  | 'landscape';
+  | 'landscape'
+  | 'rotate_right'
+  | 'fullscreen'
+  | 'fullscreen_exit'
+  | 'warning'
+  | 'phone_in_talk'
+  | 'call'
+  | 'refresh';
+
+const ROBOTO_FONT_STYLESHEET =
+  'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&display=swap';
 
 const POPOUT_ICON_PATHS: Record<PopoutIconName, string> = {
   location_on:
     'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z',
   videocam:
     'M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z',
+  videocam_off:
+    'M21 6.5l-4 4V7c0-.55-.45-1-1-1H9.82L21 17.18V6.5zM3.27 2L2 3.27 4.73 6H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.21 0 .39-.08.54-.18L19.73 21 21 19.73 3.27 2z',
+  hearing:
+    'M17 20c-.29 0-.56-.06-.76-.15-.71-.37-1.21-.88-1.71-2.38-.51-1.56-1.47-2.29-2.39-3-.79-.61-1.61-1.24-2.32-2.53C9.29 10.98 9 9.93 9 9c0-2.8 2.2-5 5-5s5 2.2 5 5h2c0-3.93-3.07-7-7-7S7 5.07 7 9c0 1.26.38 2.65 1.07 3.9.91 1.65 1.98 2.48 2.85 3.15.81.62 1.39 1.07 1.71 2.05.6 1.82 1.37 2.84 2.73 3.55.51.23 1.07.35 1.64.35 2.21 0 4-1.79 4-4h-2c0 1.1-.9 2-2 2zM7.64 2.64L6.22 1.22C4.23 3.21 3 5.96 3 9s1.23 5.79 3.22 7.78l1.41-1.41C6.01 13.74 5 11.49 5 9s1.01-4.74 2.64-6.36zM11.5 9c0 1.38 1.12 2.5 2.5 2.5s2.5-1.12 2.5-2.5-1.12-2.5-2.5-2.5-2.5 1.12-2.5 2.5z',
   content_copy:
     'M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z',
   check: 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
@@ -69,6 +85,18 @@ const POPOUT_ICON_PATHS: Record<PopoutIconName, string> = {
     'M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z',
   landscape:
     'M1.01 7L1 17c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2H3c-1.1 0-1.99.9-1.99 2zM19 7v10H5V7h14z',
+  rotate_right:
+    'M15.55 5.55L11 1v3.07C7.06 4.56 4 7.92 4 12s3.05 7.44 7 7.93v-2.02c-2.84-.48-5-2.94-5-5.91s2.16-5.43 5-5.91V10l4.55-4.45zM19.93 11c-.17-1.39-.72-2.73-1.62-3.89l-1.42 1.42c.54.75.88 1.6 1.02 2.47h2.02zM13 17.9v2.02c1.39-.17 2.74-.71 3.9-1.61l-1.44-1.44c-.75.54-1.59.89-2.46 1.03zm3.89-2.42l1.42 1.41c.9-1.16 1.45-2.5 1.62-3.89h-2.02c-.14.87-.48 1.72-1.02 2.48z',
+  fullscreen:
+    'M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z',
+  fullscreen_exit:
+    'M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z',
+  warning: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z',
+  phone_in_talk:
+    'M20 15.5c-1.25 0-2.45-.2-3.57-.57-.35-.11-.74-.03-1.02.24l-2.2 2.2c-2.83-1.44-5.15-3.75-6.59-6.59l2.2-2.21c.28-.26.36-.65.25-1C8.7 6.45 8.5 5.25 8.5 4c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1 0 9.39 7.61 17 17 17 .55 0 1-.45 1-1v-3.5c0-.55-.45-1-1-1zM19 12h2c0-4.97-4.03-9-9-9v2c3.87 0 7 3.13 7 7zm-4 0h2c0-2.76-2.24-5-5-5v2c1.66 0 3 1.34 3 3z',
+  call: 'M20.01 15.38c-1.23 0-2.42-.2-3.53-.56-.35-.12-.74-.03-1.01.24l-1.57 1.97c-2.83-1.35-5.48-3.9-6.89-6.83l1.95-1.66c.27-.28.35-.67.24-1.02-.37-1.11-.56-2.3-.56-3.53 0-.54-.45-.99-.99-.99H4.19C3.65 3 3 3.24 3 3.99 3 13.28 10.73 21 20.01 21c.71 0 .99-.63.99-1.18v-3.45c0-.54-.45-.99-.99-.99z',
+  refresh:
+    'M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
 };
 
 export function createPopoutIcon(doc: Document, name: PopoutIconName): SVGSVGElement {
@@ -94,6 +122,10 @@ export interface PopoutWindowOptions {
   title: string;
   headingText: string;
   extraCss?: string;
+  shellUrl?: string;
+  showBrandLogo?: boolean;
+  compactHeader?: boolean;
+  onReady?: (handle: PopoutWindowHandle) => void;
   onClose: () => void;
   closeOnEscape?: boolean;
 }
@@ -110,6 +142,11 @@ export interface PopoutWindowHandle {
   focus(): void;
   close(): void;
   isOpen(): boolean;
+}
+
+interface PopoutReadyHost {
+  __rgPopoutReadyCallbacks?: Record<string, (win: Window) => void>;
+  __rgPopoutReady?: (name: string, win: Window) => void;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -137,108 +174,68 @@ export class PopoutWindowService {
     return `:root {\n${lines.join('\n')}\n}`;
   }
 
-  openPopout(options: PopoutWindowOptions): PopoutWindowHandle | null {
-    const popup = window.open('', options.windowName, options.features);
-    if (!popup) {
-      return null;
+  private ensureRobotoFontLink(doc: Document): void {
+    const hasRobotoLink = Array.from(doc.head.querySelectorAll('link[rel="stylesheet"]')).some((el) =>
+      (el.getAttribute('href') ?? '').includes('Roboto'),
+    );
+    if (hasRobotoLink) {
+      return;
     }
 
-    const doc = popup.document;
-    doc.documentElement.lang = 'de';
-    doc.head.replaceChildren();
-    doc.body.replaceChildren();
-    doc.title = options.title;
+    const parentLink =
+      typeof document !== 'undefined'
+        ? Array.from(document.head.querySelectorAll('link[rel="stylesheet"]')).find((el) =>
+            (el.getAttribute('href') ?? '').includes('Roboto'),
+          )
+        : undefined;
 
-    const style = doc.createElement('style');
-    style.textContent = `${this.collectTokenCss()}\n${this.buildSharedCss()}\n${options.extraCss ?? ''}`;
-    doc.head.appendChild(style);
+    const link = doc.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = parentLink?.getAttribute('href') || ROBOTO_FONT_STYLESHEET;
+    doc.head.appendChild(link);
+  }
 
-    const topbarEl = doc.createElement('header');
-    topbarEl.className = 'popout-topbar';
+  openPopout(options: PopoutWindowOptions): PopoutWindowHandle | null {
+    const host = (typeof window !== 'undefined' ? window : {}) as unknown as PopoutReadyHost;
+    let readyCallback: ((win: Window) => void) | undefined;
 
-    const titleGroupEl = doc.createElement('div');
-    titleGroupEl.className = 'popout-header-left popout-title-group';
-
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    const brandLogo = doc.createElement('img');
-    brandLogo.className = 'popout-brand-logo';
-    brandLogo.src = `${origin}/assets/logo.png`;
-    brandLogo.alt = 'RescueGuide+';
-    brandLogo.addEventListener('error', () => {
-      brandLogo.style.display = 'none';
-      brandDivider.style.display = 'none';
-    });
-
-    const brandDivider = doc.createElement('div');
-    brandDivider.className = 'popout-header-divider';
-    brandDivider.setAttribute('aria-hidden', 'true');
-
-    const headingEl = doc.createElement('h1');
-    headingEl.className = 'popout-heading';
-    headingEl.textContent = options.headingText;
-
-    titleGroupEl.append(brandLogo, brandDivider, headingEl);
-
-    const controlsEl = doc.createElement('div');
-    controlsEl.className = 'popout-controls';
-
-    const headerActionsEl = doc.createElement('div');
-    headerActionsEl.className = 'popout-header-actions';
-
-    topbarEl.append(titleGroupEl, controlsEl, headerActionsEl);
-
-    const stageEl = doc.createElement('main');
-    stageEl.className = 'popout-stage';
-
-    doc.body.append(topbarEl, stageEl);
-
-    let closedOnce = false;
-    let pollTimer: ReturnType<typeof setInterval> | undefined;
-
-    const cleanupListeners = () => {
-      if (pollTimer !== undefined) {
-        clearInterval(pollTimer);
-        pollTimer = undefined;
+    if (options.shellUrl) {
+      host.__rgPopoutReadyCallbacks = host.__rgPopoutReadyCallbacks ?? {};
+      if (!host.__rgPopoutReady) {
+        host.__rgPopoutReady = (name: string, win: Window) => {
+          const cb = host.__rgPopoutReadyCallbacks?.[name];
+          if (cb) {
+            delete host.__rgPopoutReadyCallbacks?.[name];
+            cb(win);
+          }
+        };
       }
-      popup.removeEventListener?.('beforeunload', onWindowClose);
-      popup.removeEventListener?.('pagehide', onWindowClose);
-      doc.removeEventListener?.('keydown', onKeyDown);
+    }
+
+    const unregisterReady = () => {
+      if (
+        readyCallback &&
+        host.__rgPopoutReadyCallbacks &&
+        host.__rgPopoutReadyCallbacks[options.windowName] === readyCallback
+      ) {
+        delete host.__rgPopoutReadyCallbacks[options.windowName];
+      }
+      readyCallback = undefined;
     };
 
-    const finalizeClose = () => {
-      if (closedOnce) return;
-      closedOnce = true;
-      cleanupListeners();
-      options.onClose();
-    };
+    const tempDoc = typeof document !== 'undefined' ? document : undefined;
+    const makePlaceholderEl = <T extends HTMLElement>(tag: string): T =>
+      (tempDoc?.createElement(tag) ?? ({} as T)) as T;
+
+    let activeDoc: Document | null = null;
+    let closedOnce = false;
+    let readyOnce = false;
+    let pollTimer: ReturnType<typeof setInterval> | undefined;
+    let readyFallbackTimer: ReturnType<typeof setTimeout> | undefined;
+    let popupRef: Window | null = null;
 
     const onWindowClose = () => {
       finalizeClose();
-    };
-
-    const handle: PopoutWindowHandle = {
-      window: popup,
-      document: doc,
-      topbarEl,
-      titleGroupEl,
-      headingEl,
-      headerActionsEl,
-      controlsEl,
-      stageEl,
-      focus: () => {
-        if (!popup.closed) {
-          popup.focus();
-        } else {
-          finalizeClose();
-        }
-      },
-      close: () => {
-        finalizeClose();
-        if (!popup.closed) {
-          popup.close();
-        }
-      },
-      isOpen: () => !closedOnce && !popup.closed,
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -253,10 +250,181 @@ export class PopoutWindowService {
       }
     };
 
-    popup.addEventListener('beforeunload', onWindowClose);
-    popup.addEventListener('pagehide', onWindowClose);
-    if (options.closeOnEscape !== false) {
-      doc.addEventListener?.('keydown', onKeyDown);
+    const cleanupListeners = () => {
+      unregisterReady();
+      if (readyFallbackTimer !== undefined) {
+        clearTimeout(readyFallbackTimer);
+        readyFallbackTimer = undefined;
+      }
+      if (pollTimer !== undefined) {
+        clearInterval(pollTimer);
+        pollTimer = undefined;
+      }
+      popupRef?.removeEventListener?.('beforeunload', onWindowClose);
+      popupRef?.removeEventListener?.('pagehide', onWindowClose);
+      activeDoc?.removeEventListener?.('keydown', onKeyDown);
+    };
+
+    const finalizeClose = () => {
+      if (closedOnce) return;
+      closedOnce = true;
+      cleanupListeners();
+      options.onClose();
+    };
+
+    const handle: PopoutWindowHandle = {
+      window: null as unknown as Window,
+      document: null as unknown as Document,
+      topbarEl: makePlaceholderEl<HTMLElement>('header'),
+      titleGroupEl: makePlaceholderEl<HTMLElement>('div'),
+      headingEl: makePlaceholderEl<HTMLHeadingElement>('h1'),
+      headerActionsEl: makePlaceholderEl<HTMLElement>('div'),
+      controlsEl: makePlaceholderEl<HTMLElement>('div'),
+      stageEl: makePlaceholderEl<HTMLElement>('main'),
+      focus: () => {
+        if (!popupRef) return;
+        if (!popupRef.closed) {
+          popupRef.focus();
+        } else {
+          finalizeClose();
+        }
+      },
+      close: () => {
+        finalizeClose();
+        if (popupRef && !popupRef.closed) {
+          popupRef.close();
+        }
+      },
+      isOpen: () => popupRef !== null && !closedOnce && !popupRef.closed,
+    };
+
+    const initializeDocument = (targetDoc: Document) => {
+      if (activeDoc && activeDoc !== targetDoc) {
+        activeDoc.removeEventListener?.('keydown', onKeyDown);
+      }
+      activeDoc = targetDoc;
+      targetDoc.documentElement.lang = 'de';
+      targetDoc.title = options.title;
+      this.ensureRobotoFontLink(targetDoc);
+
+      targetDoc.head
+        .querySelectorAll('style[data-rg-popout-style]')
+        .forEach((node) => node.remove());
+      const style = targetDoc.createElement('style');
+      style.setAttribute('data-rg-popout-style', 'true');
+      style.textContent = `${this.collectTokenCss()}\n${this.buildSharedCss()}\n${options.extraCss ?? ''}`;
+      targetDoc.head.appendChild(style);
+
+      targetDoc.body.replaceChildren();
+
+      const topbarEl = targetDoc.createElement('header');
+      topbarEl.className = options.compactHeader
+        ? 'popout-topbar is-compact'
+        : 'popout-topbar';
+
+      const titleGroupEl = targetDoc.createElement('div');
+      titleGroupEl.className = 'popout-header-left popout-title-group';
+
+      if (options.showBrandLogo !== false) {
+        const origin = typeof window !== 'undefined' ? window.location.origin : '';
+        const brandLogo = targetDoc.createElement('img');
+        brandLogo.className = 'popout-brand-logo';
+        brandLogo.src = `${origin}/assets/logo.png`;
+        brandLogo.alt = 'RescueGuide+';
+
+        const brandDivider = targetDoc.createElement('div');
+        brandDivider.className = 'popout-header-divider';
+        brandDivider.setAttribute('aria-hidden', 'true');
+
+        brandLogo.addEventListener('error', () => {
+          brandLogo.style.display = 'none';
+          brandDivider.style.display = 'none';
+        });
+
+        titleGroupEl.append(brandLogo, brandDivider);
+      }
+
+      const headingEl = targetDoc.createElement('h1');
+      headingEl.className = 'popout-heading';
+      headingEl.textContent = options.headingText;
+      titleGroupEl.appendChild(headingEl);
+
+      const controlsEl = targetDoc.createElement('div');
+      controlsEl.className = 'popout-controls';
+
+      const headerActionsEl = targetDoc.createElement('div');
+      headerActionsEl.className = 'popout-header-actions';
+
+      topbarEl.append(titleGroupEl, controlsEl, headerActionsEl);
+
+      const stageEl = targetDoc.createElement('main');
+      stageEl.className = 'popout-stage';
+
+      targetDoc.body.append(topbarEl, stageEl);
+
+      handle.document = targetDoc;
+      handle.topbarEl = topbarEl;
+      handle.titleGroupEl = titleGroupEl;
+      handle.headingEl = headingEl;
+      handle.headerActionsEl = headerActionsEl;
+      handle.controlsEl = controlsEl;
+      handle.stageEl = stageEl;
+
+      popupRef?.removeEventListener?.('beforeunload', onWindowClose);
+      popupRef?.removeEventListener?.('pagehide', onWindowClose);
+      popupRef?.addEventListener('beforeunload', onWindowClose);
+      popupRef?.addEventListener('pagehide', onWindowClose);
+      if (options.closeOnEscape !== false) {
+        targetDoc.addEventListener?.('keydown', onKeyDown);
+      }
+    };
+
+    const completeReady = (readyWin?: Window) => {
+      if (readyOnce || closedOnce) return;
+      if (!popupRef || popupRef.closed) {
+        finalizeClose();
+        return;
+      }
+      readyOnce = true;
+      unregisterReady();
+      if (readyFallbackTimer !== undefined) {
+        clearTimeout(readyFallbackTimer);
+        readyFallbackTimer = undefined;
+      }
+      const targetDoc = readyWin?.document ?? popupRef.document;
+      initializeDocument(targetDoc);
+      options.onReady?.(handle);
+    };
+
+    if (options.shellUrl && host.__rgPopoutReadyCallbacks) {
+      readyCallback = (readyWin: Window) => completeReady(readyWin);
+      host.__rgPopoutReadyCallbacks[options.windowName] = readyCallback;
+    }
+
+    const popup = window.open(options.shellUrl ?? '', options.windowName, options.features);
+    if (!popup) {
+      unregisterReady();
+      return null;
+    }
+
+    popupRef = popup;
+    handle.window = popup;
+    handle.document = popup.document;
+
+    let currentHref = '';
+    try {
+      currentHref = popup.location?.href ?? '';
+    } catch {
+      currentHref = '';
+    }
+    const willNavigateAsync = Boolean(options.shellUrl && currentHref === 'about:blank');
+
+    if (willNavigateAsync) {
+      readyFallbackTimer = setTimeout(() => {
+        completeReady();
+      }, 600);
+    } else {
+      completeReady(popup);
     }
 
     pollTimer = setInterval(() => {
@@ -318,12 +486,26 @@ export class PopoutWindowService {
         row-gap: 8px;
         z-index: 20;
       }
+      .popout-topbar.is-compact {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: nowrap;
+        min-height: 48px;
+        padding: 6px 10px;
+        gap: 8px;
+      }
       .popout-header-left,
       .popout-title-group {
         display: flex;
         align-items: center;
         gap: 10px;
         min-width: 0;
+      }
+      .popout-topbar.is-compact .popout-header-left {
+        flex: 1 1 auto;
+        min-width: 0;
+        gap: 8px;
       }
       .popout-brand-logo {
         height: 22px;
@@ -353,13 +535,19 @@ export class PopoutWindowService {
         gap: 8px;
         min-width: 0;
       }
+      .popout-topbar.is-compact .popout-controls {
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+        gap: 8px;
+      }
       .popout-controls:empty {
         display: none;
       }
-      .popout-media-group {
+      .popout-media-group,
+      .popout-tools-group {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 8px;
         flex-shrink: 0;
       }
       .popout-header-actions {
@@ -369,6 +557,9 @@ export class PopoutWindowService {
         flex-shrink: 0;
         border-left: 1px solid var(--rg-popout-border);
         padding-left: 12px;
+      }
+      .popout-topbar.is-compact .popout-header-actions {
+        padding-left: 8px;
       }
       .popout-controls:empty + .popout-header-actions {
         border-left: none;
@@ -484,6 +675,14 @@ export class PopoutWindowService {
         white-space: nowrap;
         transition: var(--rg-transition-ui, background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out);
       }
+      .popout-btn::after,
+      .popout-seg-btn::after,
+      .popout-copy-btn::after,
+      .popout-return-btn::after {
+        content: '';
+        position: absolute;
+        inset: -4px -2px;
+      }
       .popout-icon-btn {
         width: 36px;
         min-width: 36px;
@@ -514,20 +713,18 @@ export class PopoutWindowService {
         white-space: nowrap;
         transition: var(--rg-transition-ui, background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out);
       }
-      .popout-btn::after,
-      .popout-seg-btn::after,
-      .popout-copy-btn::after,
-      .popout-return-btn::after {
-        content: '';
-        position: absolute;
-        inset: -4px -2px;
-      }
       .popout-btn:hover:not(:disabled),
       .popout-copy-btn:hover:not(:disabled),
       .popout-seg-btn:hover:not(:disabled):not(.active) {
         background: var(--rg-primary-soft, #eef4fc);
         border-color: var(--rg-primary-border, #bfdbfe);
         color: var(--rg-primary, #2353a1);
+      }
+      .popout-btn.is-active,
+      .popout-seg-btn.active {
+        background: var(--rg-primary-soft, #eef4fc);
+        color: var(--rg-primary, #2353a1);
+        border-color: var(--rg-primary-border, #bfdbfe);
       }
       .popout-seg-btn.active {
         background: var(--rg-primary, #2353a1);
@@ -557,6 +754,16 @@ export class PopoutWindowService {
         background: #fee2e2;
         border-color: var(--rg-danger, #dc2626);
         color: var(--rg-danger-dark, #b91c1c);
+      }
+      .popout-btn.is-warning {
+        background: #fef3c7;
+        border-color: #f59e0b;
+        color: #92400e;
+      }
+      .popout-btn.is-warning:hover:not(:disabled) {
+        background: #fde68a;
+        border-color: #d97706;
+        color: #78350f;
       }
       .popout-copy-btn.copied,
       .popout-btn.copied {
@@ -624,6 +831,7 @@ export class PopoutWindowService {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        flex-wrap: wrap;
         gap: 10px;
         padding: 10px 14px;
         border-radius: var(--rg-radius-md, 8px);
@@ -634,33 +842,41 @@ export class PopoutWindowService {
         font-weight: 600;
         box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
       }
-      .popout-alert-bar[data-tone='info'],
+      .popout-bottom-stack .popout-alert-bar {
+        position: static;
+        width: 100%;
+      }
+      .popout-alert-bar[data-tone='info'] {
+        background: #eff6ff;
+        border-color: #93c5fd;
+        color: #1e3a8a;
+      }
       .popout-alert-bar[data-tone='warning'] {
-        background: var(--rg-surface, #ffffff);
-        border-color: var(--rg-popout-border);
-        color: var(--rg-popout-text);
+        background: #fef3c7;
+        border-color: #f59e0b;
+        color: #78350f;
       }
       @keyframes popoutLivePulse {
         0%, 100% { opacity: 1; transform: scale(1); }
         50% { opacity: 0.35; transform: scale(0.8); }
       }
       @media (max-width: 680px) {
-        .popout-topbar {
+        .popout-topbar:not(.is-compact) {
           grid-template-columns: minmax(0, 1fr) auto;
           padding: 8px 12px;
           gap: 8px;
         }
-        .popout-header-left {
+        .popout-topbar:not(.is-compact) .popout-header-left {
           grid-column: 1;
           grid-row: 1;
         }
-        .popout-header-actions {
+        .popout-topbar:not(.is-compact) .popout-header-actions {
           grid-column: 2;
           grid-row: 1;
           border-left: none;
           padding-left: 0;
         }
-        .popout-controls {
+        .popout-topbar:not(.is-compact) .popout-controls {
           grid-column: 1 / -1;
           grid-row: 2;
           justify-content: space-between;
@@ -668,7 +884,7 @@ export class PopoutWindowService {
           border-top: 1px solid var(--rg-popout-border-light);
         }
       }
-      @media (max-width: 410px) {
+      @media (max-width: 420px) {
         .popout-brand-logo {
           height: 18px;
         }
@@ -677,10 +893,43 @@ export class PopoutWindowService {
         }
         .popout-return-btn {
           width: 36px;
+          min-width: 36px;
           padding: 0;
         }
         .popout-return-btn span {
           display: none;
+        }
+      }
+      @media (max-width: 340px) {
+        .popout-topbar.is-compact {
+          padding: 6px;
+          gap: 4px;
+        }
+        .popout-topbar.is-compact .popout-controls,
+        .popout-topbar.is-compact .popout-media-group,
+        .popout-topbar.is-compact .popout-tools-group {
+          gap: 6px;
+        }
+        .popout-topbar.is-compact .popout-header-actions {
+          padding-left: 6px;
+        }
+      }
+      @media (forced-colors: active) {
+        .popout-btn,
+        .popout-seg-btn,
+        .popout-copy-btn,
+        .popout-return-btn,
+        .popout-alert-bar,
+        .popout-live-badge {
+          border: 1px solid ButtonText;
+          forced-color-adjust: auto;
+        }
+        .popout-btn:focus-visible,
+        .popout-seg-btn:focus-visible,
+        .popout-copy-btn:focus-visible,
+        .popout-return-btn:focus-visible {
+          outline: 2px solid Highlight;
+          outline-offset: 2px;
         }
       }
       @media (prefers-reduced-motion: reduce) {

@@ -353,4 +353,32 @@ describe('EmergencyPage', () => {
     expect(wrap.getAttribute('title')).toContain('Warte auf GPS');
     expect(mapBtn.getAttribute('aria-label')).toContain('warte auf GPS');
   });
+
+  it('should display live status indicators on Monitor 1 video dock strip and document video shortcuts (F7, F9)', () => {
+    component.onVideoPopoutChange(true);
+    component.onVideoStatusChange({
+      connectionState: 'live',
+      badgeLabel: 'LIVE',
+      isRemoteMuted: true,
+      remoteAudioBlocked: false,
+      isMicMuted: false,
+      hasLocalMic: false,
+      hasError: true,
+      hasIncoming: false,
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const dockStrip = compiled.querySelector('.video-dock-strip') as HTMLElement;
+    expect(dockStrip).toBeTruthy();
+    expect(dockStrip.querySelector('.dock-status-pill')?.textContent?.trim()).toBe('LIVE');
+    expect(dockStrip.querySelector('.dock-indicator.is-danger')).toBeTruthy();
+    expect(dockStrip.querySelector('.dock-indicator.is-warning')).toBeTruthy();
+
+    component.toggleShortcutsHelp();
+    fixture.detectChanges();
+    const popover = compiled.querySelector('#header-shortcuts-popover') as HTMLElement;
+    expect(popover.textContent).toContain('Live-Video-Fenster');
+    expect(popover.textContent).toContain('Video 90° drehen');
+  });
 });

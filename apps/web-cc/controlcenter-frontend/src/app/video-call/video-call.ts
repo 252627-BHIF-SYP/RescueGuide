@@ -20,6 +20,7 @@ import { environment } from '../../environments/environment';
 import { CallContextService } from '../services/call-context.service';
 import { EmergencyService } from '../services/emergency.service';
 import {
+  PopoutIconName,
   PopoutWindowHandle,
   PopoutWindowService,
   createPopoutIcon,
@@ -41,19 +42,64 @@ export type WebRtcConnectionState =
   | 'failed'
   | 'ended';
 
+export type VideoRotation = 0 | 90 | 180 | 270;
+
+export interface VideoDockStatus {
+  connectionState: WebRtcConnectionState;
+  badgeLabel: string;
+  isRemoteMuted: boolean;
+  remoteAudioBlocked: boolean;
+  isMicMuted: boolean;
+  hasLocalMic: boolean;
+  hasError: boolean;
+  hasIncoming: boolean;
+}
+
 const POPOUT_VIDEO_CSS = `
   .popout-stage {
     background: var(--rg-surface-dark, #0f172a);
+    container-type: size;
+    overflow: hidden;
+  }
+  .popout-video-identity {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    height: 36px;
   }
   .popout-standby {
     background: var(--rg-surface-dark, #0f172a);
     color: #cbd5e1;
   }
+  .popout-standby-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #94a3b8;
+  }
   .popout-standby strong {
+    font-size: 0.94rem;
     color: #f8fafc;
   }
   .popout-standby span {
-    color: #94a3b8;
+    max-width: 320px;
+    line-height: 1.4;
+    color: #cbd5e1;
+  }
+  .popout-standby-actions {
+    pointer-events: auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 6px;
   }
   .popout-live-badge[data-state='connecting'],
   .popout-live-badge[data-state='reconnecting'] {
@@ -75,17 +121,209 @@ const POPOUT_VIDEO_CSS = `
     object-fit: contain;
     background: var(--rg-surface-dark, #0f172a);
     display: block;
+    transform-origin: center center;
+    transition: transform 150ms ease-out;
+  }
+  .popout-video[data-rotation='0'] {
+    transform: none;
+  }
+  .popout-video[data-rotation='180'] {
+    transform: rotate(180deg);
+  }
+  .popout-video[data-rotation='90'] {
+    width: 100cqh;
+    height: 100cqw;
+    max-width: none;
+    max-height: none;
+    flex-shrink: 0;
+    transform: rotate(90deg);
+  }
+  .popout-video[data-rotation='270'] {
+    width: 100cqh;
+    height: 100cqw;
+    max-width: none;
+    max-height: none;
+    flex-shrink: 0;
+    transform: rotate(270deg);
+  }
+  .popout-btn.is-warning::before {
+    content: '';
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #d97706;
+    border: 1px solid #ffffff;
+  }
+  .popout-bottom-stack {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    z-index: 14;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .popout-bottom-stack > * {
+    pointer-events: auto;
+  }
+  .popout-audio-unlock-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: var(--rg-radius-md, 8px);
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #f8fafc;
+    font-size: 0.8rem;
+    font-weight: 600;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.35);
   }
   .popout-audio-unlock-btn {
+    background: var(--rg-primary, #2353a1);
+    border-color: rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+  }
+  .popout-audio-unlock-btn:hover:not(:disabled) {
+    background: var(--rg-primary-dark, #1d4ed8);
+    border-color: rgba(255, 255, 255, 0.45);
+    color: #ffffff;
+  }
+  .popout-alert-text {
+    flex: 1 1 180px;
+    min-width: 0;
+  }
+  .popout-alert-actions {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .popout-alert-btn {
+    position: relative;
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 30px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    border: 1px solid currentColor;
+    background: rgba(255, 255, 255, 0.16);
+    color: inherit;
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .popout-alert-btn::after {
+    content: '';
     position: absolute;
-    bottom: 16px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 14;
+    inset: -7px -2px;
+  }
+  .popout-alert-bar[data-tone='info'] .popout-alert-btn,
+  .popout-alert-bar[data-tone='warning'] .popout-alert-btn {
+    background: rgba(15, 23, 42, 0.08);
+  }
+  .popout-alert-btn.primary,
+  .popout-standby-actions .popout-alert-btn.primary {
     background: var(--rg-primary, #2353a1);
     border-color: var(--rg-primary, #2353a1);
     color: #ffffff;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  }
+  .popout-standby-actions .popout-alert-btn {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.28);
+    color: #f8fafc;
+  }
+  .popout-alert-btn:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+  .popout-incoming-banner {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    z-index: 16;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: var(--rg-radius-md, 8px);
+    background: #fef2f2;
+    border: 1px solid var(--rg-danger-border, #fecaca);
+    color: #0f172a;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.28);
+  }
+  .popout-incoming-text {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .popout-incoming-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+  }
+  .popout-incoming-meta strong {
+    font-size: 0.86rem;
+    color: #0f172a;
+  }
+  .popout-incoming-meta span {
+    font-size: 0.78rem;
+    color: #475569;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .popout-incoming-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .popout-incoming-accept {
+    background: var(--rg-primary, #2353a1);
+    border-color: var(--rg-primary, #2353a1);
+    color: #ffffff;
+  }
+  .popout-incoming-accept:hover:not(:disabled) {
+    background: var(--rg-primary-dark, #1d4ed8);
+    border-color: var(--rg-primary-dark, #1d4ed8);
+    color: #ffffff;
+  }
+  .popout-incoming-reject {
+    background: #ffffff;
+    border-color: var(--rg-danger-border, #fecaca);
+    color: var(--rg-danger-dark, #b91c1c);
+  }
+  .popout-incoming-reject:hover:not(:disabled) {
+    background: var(--rg-danger-soft, #fef2f2);
+    border-color: var(--rg-danger, #dc2626);
+    color: var(--rg-danger-dark, #b91c1c);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .popout-video {
+      transition: none;
+    }
   }
 `;
 
@@ -114,6 +352,7 @@ export class VideoCall implements OnInit, OnDestroy {
   }
   set incomingFrom(value: string | null) {
     this.incomingFromSignal.set(value);
+    this.syncPopoutIncoming();
   }
 
   get activeCallId(): string | null {
@@ -126,8 +365,11 @@ export class VideoCall implements OnInit, OnDestroy {
   pendingOffer: any = null;
   readonly streamAspectRatio = signal<number | null>(null);
   readonly orientationMode = signal<'portrait' | 'landscape'>('portrait');
+  readonly videoRotation = signal<VideoRotation>(0);
+  readonly isPopoutFullscreen = signal<boolean>(false);
   readonly orientationChange = output<'portrait' | 'landscape'>();
   readonly popoutChange = output<boolean>();
+  readonly statusChange = output<VideoDockStatus>();
   readonly isPoppedOut = signal<boolean>(false);
   readonly popoutBlocked = signal<boolean>(false);
 
@@ -177,24 +419,45 @@ export class VideoCall implements OnInit, OnDestroy {
     return Boolean(targetCaller) && (state === 'reconnecting' || state === 'failed' || state === 'ended');
   });
 
-  private manualOrientationOverride = false;
+  private naturalOrientation: 'portrait' | 'landscape' = 'portrait';
   private popoutHandle: PopoutWindowHandle | null = null;
+  private popoutHeadingEl: HTMLElement | null = null;
   private popoutVideoEl: HTMLVideoElement | null = null;
   private popoutStandbyEl: HTMLElement | null = null;
+  private popoutStandbyIconEl: HTMLElement | null = null;
   private popoutStandbyTitleEl: HTMLElement | null = null;
   private popoutStandbySubEl: HTMLElement | null = null;
+  private popoutStandbyActionsEl: HTMLElement | null = null;
   private popoutLiveOverlayEl: HTMLElement | null = null;
   private popoutLiveBadgeEl: HTMLElement | null = null;
+  private popoutLiveDotEl: HTMLElement | null = null;
+  private popoutLiveBadgeTextEl: HTMLElement | null = null;
   private popoutCallerLabelEl: HTMLElement | null = null;
-  private popoutPortraitBtnEl: HTMLButtonElement | null = null;
-  private popoutLandscapeBtnEl: HTMLButtonElement | null = null;
+  private popoutMediaGroupEl: HTMLElement | null = null;
   private popoutSpeakerBtnEl: HTMLButtonElement | null = null;
   private popoutMicBtnEl: HTMLButtonElement | null = null;
-  private popoutAudioUnlockBtnEl: HTMLButtonElement | null = null;
-  private popoutStatusAlertEl: HTMLElement | null = null;
+  private popoutRotateBtnEl: HTMLButtonElement | null = null;
+  private popoutFullscreenBtnEl: HTMLButtonElement | null = null;
+  private popoutIncomingBannerEl: HTMLElement | null = null;
+  private popoutIncomingCallerEl: HTMLElement | null = null;
+  private popoutAudioUnlockBannerEl: HTMLElement | null = null;
+  private popoutConnectionAlertEl: HTMLElement | null = null;
+  private popoutConnectionAlertTextEl: HTMLElement | null = null;
+  private popoutConnectionAlertActionsEl: HTMLElement | null = null;
+  private popoutMicAlertEl: HTMLElement | null = null;
+  private popoutMicAlertTextEl: HTMLElement | null = null;
+  private popoutMicAlertActionsEl: HTMLElement | null = null;
+  private popoutDocCleanup?: () => void;
+  private lastStandbyIcon = '';
+  private lastStandbyActionsSig = '';
+  private lastConnAlertActionsSig = '';
+  private lastMicAlertSig = '';
 
   readonly effectiveAspectRatio = computed(() => {
-    const ratio = this.streamAspectRatio();
+    const rawRatio = this.streamAspectRatio();
+    const isQuarterTurn = this.videoRotation() === 90 || this.videoRotation() === 270;
+    const ratio =
+      rawRatio !== null && rawRatio > 0 ? (isQuarterTurn ? 1 / rawRatio : rawRatio) : null;
     if (this.orientationMode() === 'landscape') {
       if (ratio !== null && ratio > 1) {
         return Math.min(Math.max(ratio, 4 / 3), 21 / 9);
@@ -244,8 +507,35 @@ export class VideoCall implements OnInit, OnDestroy {
 
   constructor() {
     effect(() => {
-      this.callerDisplayLabel();
-      untracked(() => this.syncPopoutState());
+      const label = this.callerDisplayLabel();
+      untracked(() => {
+        if (this.popoutCallerLabelEl) {
+          this.popoutCallerLabelEl.textContent = label;
+          this.popoutCallerLabelEl.title = label;
+        }
+        if (this.popoutIncomingCallerEl) {
+          this.popoutIncomingCallerEl.textContent = label;
+        }
+      });
+    });
+
+    effect(() => {
+      const state = this.connectionState();
+      const status: VideoDockStatus = {
+        connectionState: state,
+        badgeLabel: this.statusBadgeLabel(),
+        isRemoteMuted: this.isRemoteMuted(),
+        remoteAudioBlocked: this.remoteAudioBlocked(),
+        isMicMuted: this.isMicMuted(),
+        hasLocalMic: this.hasLocalMic(),
+        hasError:
+          Boolean(this.micError()) ||
+          state === 'failed' ||
+          state === 'ended' ||
+          state === 'reconnecting',
+        hasIncoming: Boolean(this.incomingFromSignal()) && !this.activeCallIdSignal(),
+      };
+      untracked(() => this.statusChange.emit(status));
     });
   }
 
@@ -301,7 +591,7 @@ export class VideoCall implements OnInit, OnDestroy {
     if (this.activeCallId) {
       this.signaling.emit('call-end', { to: this.activeCallId, from: this.myId });
     }
-    this.closeVideoPopout();
+    this.closeVideoPopout(false);
     this.closeConnection('idle', null);
   }
 
@@ -683,36 +973,90 @@ export class VideoCall implements OnInit, OnDestroy {
       }
 
       this.streamAspectRatio.set(w / h);
-      if (!this.manualOrientationOverride) {
-        const detected: 'portrait' | 'landscape' = w > h ? 'landscape' : 'portrait';
-        if (detected !== this.orientationMode()) {
-          this.orientationMode.set(detected);
-          this.orientationChange.emit(detected);
-          this.syncPopoutOrientation(false);
-        }
-      }
+      this.naturalOrientation = w > h ? 'landscape' : 'portrait';
+      this.syncEffectiveOrientation(false);
       this.evaluateConnectionState();
     }
   }
 
-  toggleOrientation() {
-    const next: 'portrait' | 'landscape' =
-      this.orientationMode() === 'portrait' ? 'landscape' : 'portrait';
-    this.setOrientation(next, true);
+  private syncEffectiveOrientation(resizePopup = false): void {
+    const isQuarterTurn = this.videoRotation() === 90 || this.videoRotation() === 270;
+    const effective: 'portrait' | 'landscape' = isQuarterTurn
+      ? this.naturalOrientation === 'portrait'
+        ? 'landscape'
+        : 'portrait'
+      : this.naturalOrientation;
+
+    if (this.orientationMode() !== effective) {
+      this.orientationMode.set(effective);
+      this.orientationChange.emit(effective);
+    }
+
+    if (resizePopup && this.popoutHandle?.isOpen() && !this.isPopoutFullscreen()) {
+      try {
+        const isLandscape = effective === 'landscape';
+        this.popoutHandle.window.resizeTo(isLandscape ? 960 : 460, isLandscape ? 560 : 800);
+      } catch {
+        // Ignore if browser restricts programmatic window resize
+      }
+    }
   }
 
-  setOrientation(mode: 'portrait' | 'landscape', resizePopup = false) {
-    this.manualOrientationOverride = true;
-    if (this.orientationMode() !== mode) {
-      this.orientationMode.set(mode);
-      this.orientationChange.emit(mode);
+  rotateVideo() {
+    const next = ((this.videoRotation() + 90) % 360) as VideoRotation;
+    this.videoRotation.set(next);
+    this.syncEffectiveOrientation(true);
+    this.syncPopoutVideoTransform();
+  }
+
+  togglePopoutFullscreen() {
+    const doc = this.popoutHandle?.document as
+      | (Document & {
+          fullscreenElement?: Element | null;
+          exitFullscreen?: () => Promise<void>;
+        })
+      | undefined;
+    if (!doc) return;
+
+    const root = doc.documentElement as HTMLElement & {
+      requestFullscreen?: () => Promise<void>;
+    };
+    if (doc.fullscreenElement) {
+      this.isPopoutFullscreen.set(false);
+      this.syncPopoutTools();
+      doc.exitFullscreen?.().catch(() => {});
+    } else if (typeof root?.requestFullscreen === 'function') {
+      this.isPopoutFullscreen.set(true);
+      this.syncPopoutTools();
+      root
+        .requestFullscreen()
+        .catch(() => {
+          this.isPopoutFullscreen.set(false);
+          this.syncPopoutTools();
+        });
     }
-    this.syncPopoutOrientation(resizePopup);
+  }
+
+  standbyTitleText(state: WebRtcConnectionState = this.connectionState()): string {
+    switch (state) {
+      case 'connecting':
+        return 'Verbindung wird aufgebaut';
+      case 'reconnecting':
+        return 'Verbindung unterbrochen';
+      case 'degraded':
+        return 'Nur Audio-Verbindung aktiv';
+      case 'failed':
+        return 'Verbindung fehlgeschlagen';
+      case 'ended':
+        return 'Verbindung beendet';
+      default:
+        return 'Warte auf Video-Feed';
+    }
   }
 
   @HostListener('window:beforeunload')
   onWindowBeforeUnload() {
-    this.closeVideoPopout();
+    this.closeVideoPopout(false);
   }
 
   dismissPopoutBlocked() {
@@ -721,7 +1065,7 @@ export class VideoCall implements OnInit, OnDestroy {
 
   toggleVideoPopout() {
     if (this.isPoppedOut()) {
-      this.closeVideoPopout();
+      this.closeVideoPopout(true);
     } else {
       this.openVideoPopout();
     }
@@ -741,23 +1085,36 @@ export class VideoCall implements OnInit, OnDestroy {
     const features =
       `popup=yes,resizable=yes,scrollbars=no,menubar=no,toolbar=no,location=no,status=no,width=${width},height=${height}`;
 
-    const handle = this.popoutService.openPopout({
+    let handleRef: PopoutWindowHandle | null = null;
+    handleRef = this.popoutService.openPopout({
       windowName: 'rg-live-video-popout',
       features,
       title: 'RescueGuide+ – Live-Video',
       headingText: 'Live-Video',
+      shellUrl: 'popout.html',
+      showBrandLogo: false,
+      compactHeader: true,
+      closeOnEscape: false,
       extraCss: POPOUT_VIDEO_CSS,
+      onReady: (readyHandle) => {
+        this.popoutHandle = readyHandle;
+        this.populatePopoutDocument(readyHandle);
+        if (this.remoteVideo?.nativeElement) {
+          this.remoteVideo.nativeElement.muted = true;
+        }
+        this.syncPopoutStream();
+        this.syncPopoutState();
+      },
       onClose: () => this.handlePopoutClosed(),
     });
 
-    if (!handle) {
+    if (!handleRef) {
       this.popoutBlocked.set(true);
       return;
     }
 
     this.popoutBlocked.set(false);
-    this.popoutHandle = handle;
-    this.populatePopoutDocument(handle);
+    this.popoutHandle = handleRef;
     if (!this.isPoppedOut()) {
       this.isPoppedOut.set(true);
       this.popoutChange.emit(true);
@@ -767,9 +1124,7 @@ export class VideoCall implements OnInit, OnDestroy {
       this.remoteVideo.nativeElement.muted = true;
     }
 
-    this.syncPopoutStream();
-    this.syncPopoutState();
-    handle.focus();
+    handleRef.focus();
   }
 
   focusVideoPopout() {
@@ -780,30 +1135,57 @@ export class VideoCall implements OnInit, OnDestroy {
     }
   }
 
-  closeVideoPopout() {
+  closeVideoPopout(focusOpener = false) {
     const handle = this.popoutHandle;
     if (handle) {
       handle.close();
     } else {
       this.handlePopoutClosed();
     }
+    if (focusOpener) {
+      try {
+        window.focus();
+      } catch {
+        // Ignore browser focus restrictions
+      }
+    }
   }
 
   private handlePopoutClosed() {
+    this.popoutDocCleanup?.();
+    this.popoutDocCleanup = undefined;
     this.popoutHandle = null;
+    this.popoutHeadingEl = null;
     this.popoutVideoEl = null;
     this.popoutStandbyEl = null;
+    this.popoutStandbyIconEl = null;
     this.popoutStandbyTitleEl = null;
     this.popoutStandbySubEl = null;
+    this.popoutStandbyActionsEl = null;
     this.popoutLiveOverlayEl = null;
     this.popoutLiveBadgeEl = null;
+    this.popoutLiveDotEl = null;
+    this.popoutLiveBadgeTextEl = null;
     this.popoutCallerLabelEl = null;
-    this.popoutPortraitBtnEl = null;
-    this.popoutLandscapeBtnEl = null;
+    this.popoutMediaGroupEl = null;
     this.popoutSpeakerBtnEl = null;
     this.popoutMicBtnEl = null;
-    this.popoutAudioUnlockBtnEl = null;
-    this.popoutStatusAlertEl = null;
+    this.popoutRotateBtnEl = null;
+    this.popoutFullscreenBtnEl = null;
+    this.popoutIncomingBannerEl = null;
+    this.popoutIncomingCallerEl = null;
+    this.popoutAudioUnlockBannerEl = null;
+    this.popoutConnectionAlertEl = null;
+    this.popoutConnectionAlertTextEl = null;
+    this.popoutConnectionAlertActionsEl = null;
+    this.popoutMicAlertEl = null;
+    this.popoutMicAlertTextEl = null;
+    this.popoutMicAlertActionsEl = null;
+    this.lastStandbyIcon = '';
+    this.lastStandbyActionsSig = '';
+    this.lastConnAlertActionsSig = '';
+    this.lastMicAlertSig = '';
+    this.isPopoutFullscreen.set(false);
 
     if (this.isPoppedOut()) {
       this.isPoppedOut.set(false);
@@ -816,18 +1198,31 @@ export class VideoCall implements OnInit, OnDestroy {
   }
 
   private populatePopoutDocument(handle: PopoutWindowHandle) {
+    this.popoutDocCleanup?.();
+    this.popoutDocCleanup = undefined;
+
     const doc = handle.document;
+    this.lastStandbyIcon = '';
+    this.lastStandbyActionsSig = '';
+    this.lastConnAlertActionsSig = '';
+    this.lastMicAlertSig = '';
 
     const liveOverlay = doc.createElement('div');
-    liveOverlay.className = 'popout-identity-pill popout-live';
-    const iconBubble = doc.createElement('div');
-    iconBubble.className = 'popout-icon-bubble';
-    iconBubble.appendChild(createPopoutIcon(doc, 'videocam'));
+    liveOverlay.className = 'popout-video-identity';
     const liveBadge = doc.createElement('span');
     liveBadge.className = 'popout-live-badge';
+    liveBadge.setAttribute('aria-live', 'polite');
+    liveBadge.setAttribute('aria-atomic', 'true');
+    const liveDot = doc.createElement('span');
+    liveDot.className = 'live-pulse-dot';
+    liveDot.setAttribute('aria-hidden', 'true');
+    const liveBadgeText = doc.createElement('span');
+    liveBadgeText.className = 'popout-live-badge-text';
+    liveBadge.append(liveDot, liveBadgeText);
+
     const callerLabel = doc.createElement('span');
     callerLabel.className = 'popout-caller';
-    liveOverlay.append(iconBubble, liveBadge, callerLabel);
+    liveOverlay.append(liveBadge, callerLabel);
     handle.titleGroupEl.appendChild(liveOverlay);
 
     const mediaGroup = doc.createElement('div');
@@ -838,113 +1233,315 @@ export class VideoCall implements OnInit, OnDestroy {
     const speakerBtn = doc.createElement('button');
     speakerBtn.type = 'button';
     speakerBtn.className = 'popout-btn popout-icon-btn popout-speaker-btn';
-    speakerBtn.addEventListener('click', () => this.toggleRemoteMute());
+    speakerBtn.addEventListener('click', () => {
+      if (this.remoteAudioBlocked()) {
+        this.enableRemoteAudio();
+      } else {
+        this.toggleRemoteMute();
+      }
+    });
 
     const micBtn = doc.createElement('button');
     micBtn.type = 'button';
     micBtn.className = 'popout-btn popout-icon-btn popout-mic-btn';
-    micBtn.addEventListener('click', () => this.toggleMicMute());
+    micBtn.addEventListener('click', () => {
+      if (this.hasLocalMic()) {
+        this.toggleMicMute();
+      } else {
+        void this.retryMicrophone();
+      }
+    });
 
     mediaGroup.append(speakerBtn, micBtn);
 
-    const orientSegment = doc.createElement('div');
-    orientSegment.className = 'popout-orient-segment';
-    orientSegment.setAttribute('role', 'group');
-    orientSegment.setAttribute('aria-label', 'Video-Ausrichtung');
+    const toolsGroup = doc.createElement('div');
+    toolsGroup.className = 'popout-tools-group';
+    toolsGroup.setAttribute('role', 'group');
+    toolsGroup.setAttribute('aria-label', 'Videowerkzeuge');
 
-    const portraitBtn = doc.createElement('button');
-    portraitBtn.type = 'button';
-    portraitBtn.className = 'popout-seg-btn popout-orient-portrait';
-    portraitBtn.title = 'Hochformat anzeigen';
-    const portraitLabel = doc.createElement('span');
-    portraitLabel.textContent = 'Hoch';
-    portraitBtn.append(createPopoutIcon(doc, 'portrait'), portraitLabel);
-    portraitBtn.addEventListener('click', () => this.setOrientation('portrait', true));
+    const rotateBtn = doc.createElement('button');
+    rotateBtn.type = 'button';
+    rotateBtn.className = 'popout-btn popout-icon-btn popout-rotate-btn';
+    rotateBtn.title = 'Video um 90° drehen (R)';
+    rotateBtn.setAttribute('aria-label', 'Video um 90 Grad drehen');
+    rotateBtn.appendChild(createPopoutIcon(doc, 'rotate_right'));
+    rotateBtn.addEventListener('click', () => this.rotateVideo());
 
-    const landscapeBtn = doc.createElement('button');
-    landscapeBtn.type = 'button';
-    landscapeBtn.className = 'popout-seg-btn popout-orient-landscape';
-    landscapeBtn.title = 'Querformat anzeigen';
-    const landscapeLabel = doc.createElement('span');
-    landscapeLabel.textContent = 'Quer';
-    landscapeBtn.append(createPopoutIcon(doc, 'landscape'), landscapeLabel);
-    landscapeBtn.addEventListener('click', () => this.setOrientation('landscape', true));
+    const fullscreenBtn = doc.createElement('button');
+    fullscreenBtn.type = 'button';
+    fullscreenBtn.className = 'popout-btn popout-icon-btn popout-fullscreen-btn';
+    fullscreenBtn.title = 'Vollbild umschalten (F)';
+    fullscreenBtn.setAttribute('aria-label', 'Vollbild umschalten');
+    fullscreenBtn.setAttribute('aria-pressed', 'false');
+    fullscreenBtn.appendChild(createPopoutIcon(doc, 'fullscreen'));
+    fullscreenBtn.addEventListener('click', () => this.togglePopoutFullscreen());
 
-    orientSegment.append(portraitBtn, landscapeBtn);
+    toolsGroup.append(rotateBtn, fullscreenBtn);
 
     const returnBtn = doc.createElement('button');
     returnBtn.type = 'button';
     returnBtn.className = 'popout-return-btn';
-    returnBtn.title = 'Zurück ins Hauptfenster (Esc)';
-    returnBtn.setAttribute('aria-label', 'Live-Video zurück ins Hauptfenster holen');
+    returnBtn.title = 'Live-Video im Hauptfenster andocken';
+    returnBtn.setAttribute('aria-label', 'Live-Video im Hauptfenster andocken');
     const returnLabel = doc.createElement('span');
-    returnLabel.textContent = 'Hauptfenster';
+    returnLabel.textContent = 'Andocken';
     returnBtn.append(createPopoutIcon(doc, 'close_fullscreen'), returnLabel);
-    returnBtn.addEventListener('click', () => this.closeVideoPopout());
+    returnBtn.addEventListener('click', () => this.closeVideoPopout(true));
 
     handle.headerActionsEl.appendChild(returnBtn);
-    handle.controlsEl.append(mediaGroup, orientSegment);
+    handle.controlsEl.append(mediaGroup, toolsGroup);
 
     const video = doc.createElement('video');
     video.className = 'popout-video';
     video.autoplay = true;
     video.playsInline = true;
     video.muted = this.isRemoteMuted();
+    video.setAttribute('data-rotation', String(this.videoRotation()));
     video.setAttribute('aria-label', 'Live-Video vom Ersthelfer');
+
+    const incomingBanner = doc.createElement('div');
+    incomingBanner.className = 'popout-incoming-banner';
+    incomingBanner.setAttribute('role', 'region');
+    incomingBanner.setAttribute('aria-label', 'Eingehender Notruf-Stream');
+    incomingBanner.style.display = 'none';
+
+    const incomingText = doc.createElement('div');
+    incomingText.className = 'popout-incoming-text';
+    const incomingBubble = doc.createElement('div');
+    incomingBubble.className = 'popout-icon-bubble is-danger';
+    incomingBubble.appendChild(createPopoutIcon(doc, 'phone_in_talk'));
+    const incomingMeta = doc.createElement('div');
+    incomingMeta.className = 'popout-incoming-meta';
+    const incomingHeading = doc.createElement('strong');
+    incomingHeading.textContent = 'Eingehender Notruf-Stream';
+    const incomingCaller = doc.createElement('span');
+    incomingCaller.className = 'popout-incoming-caller';
+    incomingMeta.append(incomingHeading, incomingCaller);
+    incomingText.append(incomingBubble, incomingMeta);
+
+    const incomingActions = doc.createElement('div');
+    incomingActions.className = 'popout-incoming-actions';
+    const incomingAcceptBtn = doc.createElement('button');
+    incomingAcceptBtn.type = 'button';
+    incomingAcceptBtn.className = 'popout-btn popout-incoming-accept';
+    const acceptText = doc.createElement('span');
+    acceptText.textContent = 'Annehmen';
+    incomingAcceptBtn.append(createPopoutIcon(doc, 'videocam'), acceptText);
+    incomingAcceptBtn.addEventListener('click', () => {
+      void this.acceptCall();
+    });
+    const incomingRejectBtn = doc.createElement('button');
+    incomingRejectBtn.type = 'button';
+    incomingRejectBtn.className = 'popout-btn popout-incoming-reject';
+    const rejectText = doc.createElement('span');
+    rejectText.textContent = 'Ablehnen';
+    incomingRejectBtn.append(createPopoutIcon(doc, 'close'), rejectText);
+    incomingRejectBtn.addEventListener('click', () => this.rejectCall());
+    incomingActions.append(incomingAcceptBtn, incomingRejectBtn);
+    incomingBanner.append(incomingText, incomingActions);
 
     const standby = doc.createElement('div');
     standby.className = 'popout-standby';
+    const standbyIcon = doc.createElement('div');
+    standbyIcon.className = 'popout-standby-icon';
+    standbyIcon.appendChild(createPopoutIcon(doc, 'videocam'));
     const standbyTitle = doc.createElement('strong');
     standbyTitle.textContent = 'Warte auf Video-Feed';
     const standbySub = doc.createElement('span');
     standbySub.textContent = 'Sobald der Ersthelfer streamt, erscheint das Bild automatisch hier.';
-    standby.append(standbyTitle, standbySub);
+    const standbyActions = doc.createElement('div');
+    standbyActions.className = 'popout-standby-actions';
+    standby.append(standbyIcon, standbyTitle, standbySub, standbyActions);
 
+    const bottomStack = doc.createElement('div');
+    bottomStack.className = 'popout-bottom-stack';
+
+    const audioUnlockBanner = doc.createElement('div');
+    audioUnlockBanner.className = 'popout-audio-unlock-banner';
+    audioUnlockBanner.setAttribute('role', 'alert');
+    audioUnlockBanner.style.display = 'none';
+    const audioUnlockMsg = doc.createElement('span');
+    audioUnlockMsg.textContent = 'Browser blockiert automatische Tonwiedergabe.';
     const audioUnlockBtn = doc.createElement('button');
     audioUnlockBtn.type = 'button';
     audioUnlockBtn.className = 'popout-btn popout-audio-unlock-btn';
-    audioUnlockBtn.textContent = 'Ton aktivieren';
-    audioUnlockBtn.style.display = 'none';
+    audioUnlockBtn.appendChild(createPopoutIcon(doc, 'volume_up'));
+    const audioUnlockLabel = doc.createElement('span');
+    audioUnlockLabel.textContent = 'Ton aktivieren';
+    audioUnlockBtn.appendChild(audioUnlockLabel);
     audioUnlockBtn.addEventListener('click', () => this.enableRemoteAudio());
+    audioUnlockBanner.append(audioUnlockMsg, audioUnlockBtn);
 
-    const statusAlert = doc.createElement('div');
-    statusAlert.className = 'popout-alert-bar';
-    statusAlert.style.display = 'none';
+    const connectionAlert = doc.createElement('div');
+    connectionAlert.className = 'popout-alert-bar popout-connection-alert';
+    connectionAlert.style.display = 'none';
+    const connectionAlertText = doc.createElement('span');
+    connectionAlertText.className = 'popout-alert-text';
+    const connectionAlertActions = doc.createElement('div');
+    connectionAlertActions.className = 'popout-alert-actions';
+    connectionAlert.append(connectionAlertText, connectionAlertActions);
 
-    handle.stageEl.append(video, standby, audioUnlockBtn, statusAlert);
+    const micAlert = doc.createElement('div');
+    micAlert.className = 'popout-alert-bar popout-mic-alert';
+    micAlert.setAttribute('data-tone', 'warning');
+    micAlert.setAttribute('role', 'alert');
+    micAlert.style.display = 'none';
+    const micAlertText = doc.createElement('span');
+    micAlertText.className = 'popout-alert-text';
+    const micAlertActions = doc.createElement('div');
+    micAlertActions.className = 'popout-alert-actions';
+    micAlert.append(micAlertText, micAlertActions);
 
+    bottomStack.append(audioUnlockBanner, connectionAlert, micAlert);
+    handle.stageEl.append(video, incomingBanner, standby, bottomStack);
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+      const hasCall = Boolean(this.activeCallIdSignal()) || this.connectionState() !== 'idle';
+      if (key === 'm' && hasCall) {
+        event.preventDefault();
+        if (this.hasLocalMic()) {
+          this.toggleMicMute();
+        } else {
+          void this.retryMicrophone();
+        }
+      } else if (key === 't' && hasCall) {
+        event.preventDefault();
+        this.toggleRemoteMute();
+      } else if (key === 'r') {
+        event.preventDefault();
+        this.rotateVideo();
+      } else if (key === 'f') {
+        event.preventDefault();
+        this.togglePopoutFullscreen();
+      }
+    };
+
+    const onFullscreenChange = () => {
+      const fsDoc = doc as Document & { fullscreenElement?: Element | null };
+      this.isPopoutFullscreen.set(Boolean(fsDoc.fullscreenElement));
+      this.syncPopoutTools();
+    };
+
+    doc.addEventListener?.('keydown', onKeyDown);
+    doc.addEventListener?.('fullscreenchange', onFullscreenChange);
+    this.popoutDocCleanup = () => {
+      doc.removeEventListener?.('keydown', onKeyDown);
+      doc.removeEventListener?.('fullscreenchange', onFullscreenChange);
+    };
+
+    this.popoutHeadingEl = handle.headingEl;
     this.popoutVideoEl = video;
     this.popoutStandbyEl = standby;
-    this.popoutStandbyTitleEl = handle.headingEl;
+    this.popoutStandbyIconEl = standbyIcon;
+    this.popoutStandbyTitleEl = standbyTitle;
     this.popoutStandbySubEl = standbySub;
+    this.popoutStandbyActionsEl = standbyActions;
     this.popoutLiveOverlayEl = liveOverlay;
     this.popoutLiveBadgeEl = liveBadge;
+    this.popoutLiveDotEl = liveDot;
+    this.popoutLiveBadgeTextEl = liveBadgeText;
     this.popoutCallerLabelEl = callerLabel;
-    this.popoutPortraitBtnEl = portraitBtn;
-    this.popoutLandscapeBtnEl = landscapeBtn;
+    this.popoutMediaGroupEl = mediaGroup;
     this.popoutSpeakerBtnEl = speakerBtn;
     this.popoutMicBtnEl = micBtn;
-    this.popoutAudioUnlockBtnEl = audioUnlockBtn;
-    this.popoutStatusAlertEl = statusAlert;
-    this.syncPopoutOrientation(false);
+    this.popoutRotateBtnEl = rotateBtn;
+    this.popoutFullscreenBtnEl = fullscreenBtn;
+    this.popoutIncomingBannerEl = incomingBanner;
+    this.popoutIncomingCallerEl = incomingCaller;
+    this.popoutAudioUnlockBannerEl = audioUnlockBanner;
+    this.popoutConnectionAlertEl = connectionAlert;
+    this.popoutConnectionAlertTextEl = connectionAlertText;
+    this.popoutConnectionAlertActionsEl = connectionAlertActions;
+    this.popoutMicAlertEl = micAlert;
+    this.popoutMicAlertTextEl = micAlertText;
+    this.popoutMicAlertActionsEl = micAlertActions;
+
+    this.syncPopoutVideoTransform();
+    this.syncPopoutTools();
   }
 
-  private syncPopoutOrientation(resizePopup = false) {
-    const isLandscape = this.orientationMode() === 'landscape';
-    if (this.popoutPortraitBtnEl) {
-      this.popoutPortraitBtnEl.classList.toggle('active', !isLandscape);
-      this.popoutPortraitBtnEl.setAttribute('aria-pressed', String(!isLandscape));
+  private syncPopoutVideoTransform() {
+    if (this.popoutVideoEl) {
+      this.popoutVideoEl.setAttribute('data-rotation', String(this.videoRotation()));
     }
-    if (this.popoutLandscapeBtnEl) {
-      this.popoutLandscapeBtnEl.classList.toggle('active', isLandscape);
-      this.popoutLandscapeBtnEl.setAttribute('aria-pressed', String(isLandscape));
+    this.syncPopoutTools();
+  }
+
+  private syncPopoutTools() {
+    const doc = this.popoutHandle?.document;
+    if (!doc) return;
+
+    const rotation = this.videoRotation();
+    if (this.popoutRotateBtnEl) {
+      this.popoutRotateBtnEl.classList.toggle('is-active', rotation !== 0);
+      this.popoutRotateBtnEl.setAttribute('aria-pressed', String(rotation !== 0));
+      const rotateLabel =
+        rotation === 0
+          ? 'Video um 90 Grad drehen'
+          : `Video um 90 Grad weiterdrehen (aktuell ${rotation} Grad)`;
+      this.popoutRotateBtnEl.setAttribute('aria-label', rotateLabel);
+      this.popoutRotateBtnEl.title = `${rotateLabel} (R)`;
     }
-    if (resizePopup && this.popoutHandle?.isOpen()) {
-      try {
-        this.popoutHandle.window.resizeTo(isLandscape ? 960 : 460, isLandscape ? 560 : 800);
-      } catch {
-        // Ignore if browser restricts programmatic window resize
+
+    if (this.popoutFullscreenBtnEl) {
+      const fs = this.isPopoutFullscreen();
+      const nextIcon: PopoutIconName = fs ? 'fullscreen_exit' : 'fullscreen';
+      if (this.popoutFullscreenBtnEl.dataset['icon'] !== nextIcon) {
+        this.popoutFullscreenBtnEl.dataset['icon'] = nextIcon;
+        this.popoutFullscreenBtnEl.replaceChildren(createPopoutIcon(doc, nextIcon));
       }
+      this.popoutFullscreenBtnEl.classList.toggle('is-active', fs);
+      this.popoutFullscreenBtnEl.setAttribute('aria-pressed', String(fs));
+      const fsLabel = fs ? 'Vollbild beenden' : 'Vollbild aktivieren';
+      this.popoutFullscreenBtnEl.setAttribute('aria-label', fsLabel);
+      this.popoutFullscreenBtnEl.title = `${fsLabel} (F)`;
+    }
+  }
+
+  private syncPopoutIncoming() {
+    if (!this.popoutHandle?.isOpen() || !this.popoutIncomingBannerEl) {
+      return;
+    }
+    const showIncoming = Boolean(this.incomingFromSignal()) && !this.activeCallIdSignal();
+    this.popoutIncomingBannerEl.style.display = showIncoming ? 'flex' : 'none';
+    if (this.popoutIncomingCallerEl) {
+      this.popoutIncomingCallerEl.textContent = this.callerDisplayLabel();
+    }
+  }
+
+  private renderRecoveryButtons(
+    doc: Document,
+    container: HTMLElement,
+    includeReconnect: boolean,
+    callback: string,
+  ) {
+    container.replaceChildren();
+    if (includeReconnect) {
+      const reconnectBtn = doc.createElement('button');
+      reconnectBtn.type = 'button';
+      reconnectBtn.className = 'popout-alert-btn primary';
+      const label = doc.createElement('span');
+      label.textContent = 'Neu verbinden';
+      reconnectBtn.append(createPopoutIcon(doc, 'refresh'), label);
+      reconnectBtn.addEventListener('click', () => this.reconnectCall());
+      container.appendChild(reconnectBtn);
+    }
+    if (callback) {
+      const callbackLink = doc.createElement('a');
+      callbackLink.className = 'popout-alert-btn';
+      callbackLink.href = `tel:${callback}`;
+      const label = doc.createElement('span');
+      label.textContent = 'Rückruf';
+      callbackLink.append(createPopoutIcon(doc, 'call'), label);
+      container.appendChild(callbackLink);
     }
   }
 
@@ -970,89 +1567,202 @@ export class VideoCall implements OnInit, OnDestroy {
 
     const doc = this.popoutHandle.document;
     const state = this.connectionState();
-    const badgeText = this.statusBadgeLabel();
+    const badgeText = this.statusBadgeLabel() || 'STATUS';
     const hasCall = Boolean(this.activeCallIdSignal()) || state !== 'idle';
+    const showStandby = !this.hasVideoTrack();
+    const callerLabel = this.callerDisplayLabel();
+    const callback =
+      state === 'failed' || state === 'ended' ? this.callbackNumber() : '';
+    const allowReconnect = this.canAttemptReconnect();
 
-    if (this.popoutLiveOverlayEl && this.popoutLiveBadgeEl && this.popoutCallerLabelEl) {
+    if (
+      this.popoutLiveOverlayEl &&
+      this.popoutLiveBadgeEl &&
+      this.popoutLiveDotEl &&
+      this.popoutLiveBadgeTextEl &&
+      this.popoutCallerLabelEl
+    ) {
       this.popoutLiveOverlayEl.style.display = hasCall ? 'inline-flex' : 'none';
-      this.popoutLiveBadgeEl.replaceChildren();
-      if (state === 'live') {
-        const dot = doc.createElement('span');
-        dot.className = 'live-pulse-dot';
-        dot.setAttribute('aria-hidden', 'true');
-        this.popoutLiveBadgeEl.appendChild(dot);
+      this.popoutLiveDotEl.style.display = state === 'live' ? '' : 'none';
+      if (this.popoutLiveBadgeTextEl.textContent !== badgeText) {
+        this.popoutLiveBadgeTextEl.textContent = badgeText;
       }
-      const badgeTextEl = doc.createElement('span');
-      badgeTextEl.textContent = badgeText || 'STATUS';
-      this.popoutLiveBadgeEl.appendChild(badgeTextEl);
-      this.popoutLiveBadgeEl.setAttribute('data-state', state);
-      this.popoutCallerLabelEl.textContent = this.callerDisplayLabel();
-      if (this.popoutStandbyTitleEl) {
-        this.popoutStandbyTitleEl.classList.toggle('sr-only', hasCall);
+      if (this.popoutLiveBadgeEl.getAttribute('data-state') !== state) {
+        this.popoutLiveBadgeEl.setAttribute('data-state', state);
+      }
+      if (this.popoutCallerLabelEl.textContent !== callerLabel) {
+        this.popoutCallerLabelEl.textContent = callerLabel;
+        this.popoutCallerLabelEl.title = callerLabel;
+      }
+      if (this.popoutHeadingEl) {
+        this.popoutHeadingEl.classList.toggle('sr-only', hasCall);
       }
     }
 
+    if (this.popoutMediaGroupEl) {
+      this.popoutMediaGroupEl.style.display = hasCall ? 'inline-flex' : 'none';
+    }
+
+    this.syncPopoutIncoming();
+    this.syncPopoutVideoTransform();
+
     if (this.popoutStandbyEl) {
-      const showStandby = !this.hasVideoTrack();
       this.popoutStandbyEl.style.display = showStandby ? 'flex' : 'none';
+      if (this.popoutStandbyIconEl) {
+        const iconName: PopoutIconName =
+          state === 'degraded'
+            ? 'hearing'
+            : state === 'failed' || state === 'ended'
+              ? 'videocam_off'
+              : 'videocam';
+        if (this.lastStandbyIcon !== iconName) {
+          this.lastStandbyIcon = iconName;
+          this.popoutStandbyIconEl.replaceChildren(createPopoutIcon(doc, iconName));
+        }
+      }
+      if (this.popoutStandbyTitleEl) {
+        const nextTitle = this.standbyTitleText(state);
+        if (this.popoutStandbyTitleEl.textContent !== nextTitle) {
+          this.popoutStandbyTitleEl.textContent = nextTitle;
+        }
+      }
       if (this.popoutStandbySubEl) {
-        this.popoutStandbySubEl.textContent =
+        const nextSub =
           this.connectionMessage() ??
           'Sobald der Ersthelfer streamt, erscheint das Bild automatisch hier.';
+        if (this.popoutStandbySubEl.textContent !== nextSub) {
+          this.popoutStandbySubEl.textContent = nextSub;
+        }
+      }
+      if (this.popoutStandbyActionsEl) {
+        const showActions = showStandby && (allowReconnect || Boolean(callback));
+        const sig = showActions ? `${allowReconnect}:${callback}` : 'none';
+        if (sig !== this.lastStandbyActionsSig) {
+          this.lastStandbyActionsSig = sig;
+          if (showActions) {
+            this.renderRecoveryButtons(doc, this.popoutStandbyActionsEl, allowReconnect, callback);
+          } else {
+            this.popoutStandbyActionsEl.replaceChildren();
+          }
+        }
+        this.popoutStandbyActionsEl.style.display = showActions ? 'flex' : 'none';
       }
     }
 
     if (this.popoutSpeakerBtnEl) {
       const muted = this.isRemoteMuted();
-      const speakerLabel = muted ? 'Ersthelfer-Ton einschalten' : 'Ersthelfer-Ton stummschalten';
+      const speakerIcon: PopoutIconName = muted ? 'volume_off' : 'volume_up';
+      const speakerLabel = this.remoteAudioBlocked()
+        ? 'Ersthelfer-Ton aktivieren (Autoplay blockiert)'
+        : muted
+          ? 'Ersthelfer-Ton einschalten'
+          : 'Ersthelfer-Ton stummschalten';
       this.popoutSpeakerBtnEl.classList.toggle('is-muted', muted);
       this.popoutSpeakerBtnEl.setAttribute('aria-pressed', String(muted));
       this.popoutSpeakerBtnEl.setAttribute('aria-label', speakerLabel);
-      this.popoutSpeakerBtnEl.title = speakerLabel;
-      this.popoutSpeakerBtnEl.replaceChildren(
-        createPopoutIcon(doc, muted ? 'volume_off' : 'volume_up'),
-      );
+      this.popoutSpeakerBtnEl.title = `${speakerLabel} (T)`;
+      if (this.popoutSpeakerBtnEl.dataset['icon'] !== speakerIcon) {
+        this.popoutSpeakerBtnEl.dataset['icon'] = speakerIcon;
+        this.popoutSpeakerBtnEl.replaceChildren(createPopoutIcon(doc, speakerIcon));
+      }
     }
 
     if (this.popoutMicBtnEl) {
       const micAvailable = this.hasLocalMic();
       const micMuted = this.isMicMuted();
+      const micIcon: PopoutIconName = !micAvailable || micMuted ? 'mic_off' : 'mic';
       const micLabel = !micAvailable
-        ? 'Kein Mikrofon verfügbar'
+        ? 'Kein Mikrofon erkannt – klicken zum erneuten Prüfen'
         : micMuted
           ? 'Eigenes Mikrofon aktivieren'
           : 'Eigenes Mikrofon stummschalten';
-      this.popoutMicBtnEl.disabled = !micAvailable;
-      this.popoutMicBtnEl.classList.toggle('is-muted', !micAvailable || micMuted);
-      this.popoutMicBtnEl.setAttribute('aria-pressed', String(micMuted));
-      this.popoutMicBtnEl.setAttribute('aria-label', micLabel);
-      this.popoutMicBtnEl.title = micLabel;
-      this.popoutMicBtnEl.replaceChildren(
-        createPopoutIcon(doc, !micAvailable || micMuted ? 'mic_off' : 'mic'),
-      );
-    }
-
-    if (this.popoutAudioUnlockBtnEl) {
-      this.popoutAudioUnlockBtnEl.style.display = this.remoteAudioBlocked() ? 'inline-flex' : 'none';
-    }
-
-    if (this.popoutStatusAlertEl) {
-      const alertText = this.micError() || (state !== 'live' ? this.connectionMessage() : null);
-      if (alertText && state !== 'idle') {
-        this.popoutStatusAlertEl.style.display = 'flex';
-        this.popoutStatusAlertEl.setAttribute(
-          'role',
-          state === 'failed' || state === 'ended' || state === 'reconnecting' || Boolean(this.micError())
-            ? 'alert'
-            : 'status',
-        );
-        this.popoutStatusAlertEl.setAttribute(
-          'data-tone',
-          state === 'connecting' ? 'info' : 'danger',
-        );
-        this.popoutStatusAlertEl.textContent = alertText;
+      this.popoutMicBtnEl.disabled = false;
+      this.popoutMicBtnEl.classList.toggle('is-warning', !micAvailable);
+      this.popoutMicBtnEl.classList.toggle('is-muted', micAvailable && micMuted);
+      if (micAvailable) {
+        this.popoutMicBtnEl.setAttribute('aria-pressed', String(micMuted));
       } else {
-        this.popoutStatusAlertEl.style.display = 'none';
+        this.popoutMicBtnEl.removeAttribute('aria-pressed');
+      }
+      this.popoutMicBtnEl.setAttribute('aria-label', micLabel);
+      this.popoutMicBtnEl.title = `${micLabel} (M)`;
+      if (this.popoutMicBtnEl.dataset['icon'] !== micIcon) {
+        this.popoutMicBtnEl.dataset['icon'] = micIcon;
+        this.popoutMicBtnEl.replaceChildren(createPopoutIcon(doc, micIcon));
+      }
+    }
+
+    if (this.popoutAudioUnlockBannerEl) {
+      this.popoutAudioUnlockBannerEl.style.display = this.remoteAudioBlocked() ? 'flex' : 'none';
+    }
+
+    if (
+      this.popoutConnectionAlertEl &&
+      this.popoutConnectionAlertTextEl &&
+      this.popoutConnectionAlertActionsEl
+    ) {
+      const connMsg = this.connectionMessage();
+      const showConnAlert =
+        !showStandby && state !== 'idle' && state !== 'live' && Boolean(connMsg);
+      if (showConnAlert && connMsg) {
+        this.popoutConnectionAlertEl.style.display = 'flex';
+        const nextRole =
+          state === 'connecting' || state === 'degraded' ? 'status' : 'alert';
+        const nextTone =
+          state === 'connecting'
+            ? 'info'
+            : state === 'degraded'
+              ? 'warning'
+              : 'danger';
+        if (this.popoutConnectionAlertEl.getAttribute('role') !== nextRole) {
+          this.popoutConnectionAlertEl.setAttribute('role', nextRole);
+        }
+        if (this.popoutConnectionAlertEl.getAttribute('data-tone') !== nextTone) {
+          this.popoutConnectionAlertEl.setAttribute('data-tone', nextTone);
+        }
+        if (this.popoutConnectionAlertTextEl.textContent !== connMsg) {
+          this.popoutConnectionAlertTextEl.textContent = connMsg;
+        }
+        const actionsSig = `${allowReconnect}:${callback}`;
+        if (actionsSig !== this.lastConnAlertActionsSig) {
+          this.lastConnAlertActionsSig = actionsSig;
+          this.renderRecoveryButtons(
+            doc,
+            this.popoutConnectionAlertActionsEl,
+            allowReconnect,
+            callback,
+          );
+        }
+        this.popoutConnectionAlertActionsEl.style.display =
+          allowReconnect || callback ? 'inline-flex' : 'none';
+      } else {
+        this.popoutConnectionAlertEl.style.display = 'none';
+      }
+    }
+
+    if (this.popoutMicAlertEl && this.popoutMicAlertTextEl && this.popoutMicAlertActionsEl) {
+      const micMsg = this.micError();
+      const showMicAlert = Boolean(micMsg) && state !== 'idle';
+      if (showMicAlert && micMsg) {
+        this.popoutMicAlertEl.style.display = 'flex';
+        if (this.popoutMicAlertTextEl.textContent !== micMsg) {
+          this.popoutMicAlertTextEl.textContent = micMsg;
+        }
+        if (this.lastMicAlertSig !== 'retry') {
+          this.lastMicAlertSig = 'retry';
+          const retryBtn = doc.createElement('button');
+          retryBtn.type = 'button';
+          retryBtn.className = 'popout-alert-btn';
+          const retryLabel = doc.createElement('span');
+          retryLabel.textContent = 'Erneut prüfen';
+          retryBtn.append(createPopoutIcon(doc, 'refresh'), retryLabel);
+          retryBtn.addEventListener('click', () => {
+            void this.retryMicrophone();
+          });
+          this.popoutMicAlertActionsEl.replaceChildren(retryBtn);
+        }
+      } else {
+        this.popoutMicAlertEl.style.display = 'none';
       }
     }
   }
@@ -1100,6 +1810,11 @@ export class VideoCall implements OnInit, OnDestroy {
       videoEl.srcObject = null;
     }
 
+    if (this.popoutVideoEl) {
+      this.popoutVideoEl.pause();
+      this.popoutVideoEl.srcObject = null;
+    }
+
     this.hasVideoTrack.set(false);
     this.hasAudioTrack.set(false);
     this.remoteAudioBlocked.set(false);
@@ -1114,16 +1829,19 @@ export class VideoCall implements OnInit, OnDestroy {
     this.iceCandidateQueue = [];
     this.isRemoteDescriptionSet = false;
     this.streamAspectRatio.set(null);
-    this.manualOrientationOverride = false;
-    if (this.orientationMode() !== 'portrait') {
-      this.orientationMode.set('portrait');
-      this.orientationChange.emit('portrait');
-    }
+    this.naturalOrientation = 'portrait';
 
     this.connectionState.set(finalState);
     this.connectionMessage.set(message);
 
-    this.closeVideoPopout();
+    if (finalState === 'idle') {
+      this.videoRotation.set(0);
+      this.syncEffectiveOrientation(false);
+      this.closeVideoPopout(false);
+    } else {
+      this.syncEffectiveOrientation(false);
+      this.syncPopoutState();
+    }
     this.callContext.clearEarlyCandidates();
   }
 

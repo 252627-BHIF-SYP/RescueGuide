@@ -51,32 +51,62 @@ describe('VideoCall', () => {
 
     expect(component.orientationMode()).toBe('landscape');
     expect(component.effectiveAspectRatio()).toBeCloseTo(16 / 9, 3);
+
+    // Rotating a 16:9 landscape stream 90° switches inline orientation & aspect ratio to portrait
+    const rotateBtn = compiled.querySelector('.rotate-video-btn') as HTMLButtonElement;
+    rotateBtn.click();
+    fixture.detectChanges();
+    expect(component.videoRotation()).toBe(90);
+    expect(component.orientationMode()).toBe('portrait');
+    expect(component.effectiveAspectRatio()).toBeCloseTo(9 / 16, 3);
   });
 
-  it('should toggle portrait/landscape orientation manually and emit change (#154)', () => {
+  it('should rotate video in 90° steps, resize inline orientation & aspect ratio, and emit changes (#154)', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const emitted: Array<'portrait' | 'landscape'> = [];
     const sub = component.orientationChange.subscribe((mode) => emitted.push(mode));
 
-    const toggleBtn = compiled.querySelector('.orientation-toggle-btn') as HTMLButtonElement;
+    expect(compiled.querySelector('.orientation-toggle-btn')).toBeNull();
+    const rotateBtn = compiled.querySelector('.rotate-video-btn') as HTMLButtonElement;
     const wrapper = compiled.querySelector('.video-wrapper') as HTMLElement;
-    expect(toggleBtn).toBeTruthy();
+    const videoEl = component.remoteVideo.nativeElement;
+    expect(rotateBtn).toBeTruthy();
     expect(wrapper.classList.contains('is-landscape')).toBeFalse();
+    expect(component.effectiveAspectRatio()).toBeCloseTo(9 / 16, 3);
 
-    toggleBtn.click();
+    rotateBtn.click();
     fixture.detectChanges();
 
+    expect(component.videoRotation()).toBe(90);
     expect(component.orientationMode()).toBe('landscape');
     expect(wrapper.classList.contains('is-landscape')).toBeTrue();
-    expect(toggleBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(component.effectiveAspectRatio()).toBeCloseTo(16 / 9, 3);
+    expect(videoEl.getAttribute('data-rotation')).toBe('90');
+    expect(rotateBtn.getAttribute('aria-pressed')).toBe('true');
     expect(emitted).toEqual(['landscape']);
 
-    toggleBtn.click();
+    rotateBtn.click();
     fixture.detectChanges();
 
+    expect(component.videoRotation()).toBe(180);
     expect(component.orientationMode()).toBe('portrait');
     expect(wrapper.classList.contains('is-landscape')).toBeFalse();
+    expect(component.effectiveAspectRatio()).toBeCloseTo(9 / 16, 3);
     expect(emitted).toEqual(['landscape', 'portrait']);
+
+    rotateBtn.click();
+    fixture.detectChanges();
+
+    expect(component.videoRotation()).toBe(270);
+    expect(component.orientationMode()).toBe('landscape');
+    expect(emitted).toEqual(['landscape', 'portrait', 'landscape']);
+
+    rotateBtn.click();
+    fixture.detectChanges();
+
+    expect(component.videoRotation()).toBe(0);
+    expect(component.orientationMode()).toBe('portrait');
+    expect(emitted).toEqual(['landscape', 'portrait', 'landscape', 'portrait']);
 
     sub.unsubscribe();
   });
@@ -113,39 +143,46 @@ describe('VideoCall', () => {
     popoutBtn.click();
     fixture.detectChanges();
 
-    expect(openSpy).toHaveBeenCalled();
+    expect(openSpy).toHaveBeenCalledWith(
+      'popout.html',
+      'rg-live-video-popout',
+      jasmine.any(String),
+    );
     expect(component.isPoppedOut()).toBeTrue();
     expect(popoutEvents).toEqual([true]);
-    expect(popoutBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(compiled.querySelector('.feed-top-bar')).toBeNull();
     expect(compiled.querySelector('.feed-popout-placeholder')).toBeTruthy();
-    expect(popoutDoc.querySelector('.popout-topbar')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-topbar.is-compact')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-brand-logo')).toBeNull();
+    expect(popoutDoc.querySelector('.popout-identity-pill')).toBeNull();
+    expect(popoutDoc.querySelector('.popout-orient-segment')).toBeNull();
     expect(popoutDoc.querySelector('.popout-video')).toBeTruthy();
 
-    // Orientation segment (Hoch | Quer) inside pop-out window switches cleanly & resizes popup
-    const portraitBtn = popoutDoc.querySelector('.popout-orient-portrait') as HTMLButtonElement;
-    const landscapeBtn = popoutDoc.querySelector('.popout-orient-landscape') as HTMLButtonElement;
-    expect(portraitBtn).toBeTruthy();
-    expect(landscapeBtn).toBeTruthy();
-    expect(portraitBtn.getAttribute('aria-pressed')).toBe('true');
-    expect(landscapeBtn.getAttribute('aria-pressed')).toBe('false');
+    // Rotation tool inside pop-out window cycles 0 -> 90 -> 180 -> 270 -> 0 and resizes popup orientation
+    const rotateBtn = popoutDoc.querySelector('.popout-rotate-btn') as HTMLButtonElement;
+    const popoutVideo = popoutDoc.querySelector('.popout-video') as HTMLVideoElement;
+    const fullscreenBtn = popoutDoc.querySelector('.popout-fullscreen-btn') as HTMLButtonElement;
+    expect(rotateBtn).toBeTruthy();
+    expect(fullscreenBtn).toBeTruthy();
+    expect(popoutVideo.getAttribute('data-rotation')).toBe('0');
 
-    landscapeBtn.click();
+    rotateBtn.click();
     fixture.detectChanges();
+    expect(component.videoRotation()).toBe(90);
     expect(component.orientationMode()).toBe('landscape');
+    expect(popoutVideo.getAttribute('data-rotation')).toBe('90');
     expect((mockPopup as any).resizeTo).toHaveBeenCalledWith(960, 560);
-    expect(landscapeBtn.getAttribute('aria-pressed')).toBe('true');
-    expect(portraitBtn.getAttribute('aria-pressed')).toBe('false');
 
-    portraitBtn.click();
+    rotateBtn.click();
     fixture.detectChanges();
+    expect(component.videoRotation()).toBe(180);
     expect(component.orientationMode()).toBe('portrait');
+    expect(popoutVideo.getAttribute('data-rotation')).toBe('180');
     expect((mockPopup as any).resizeTo).toHaveBeenCalledWith(460, 800);
-    expect(portraitBtn.getAttribute('aria-pressed')).toBe('true');
-    expect(landscapeBtn.getAttribute('aria-pressed')).toBe('false');
 
-    // Closing via placeholder "Hierher zurückholen" restores inline feed
+    // Closing via placeholder "Im Hauptfenster andocken" restores inline feed
     const returnBtn = Array.from(compiled.querySelectorAll('.popout-action-btn')).find((b) =>
-      b.textContent?.includes('Hierher zurückholen'),
+      b.textContent?.includes('Im Hauptfenster andocken'),
     ) as HTMLButtonElement;
     expect(returnBtn).toBeTruthy();
     returnBtn.click();
@@ -155,10 +192,11 @@ describe('VideoCall', () => {
     expect(component.isPoppedOut()).toBeFalse();
     expect(popoutEvents).toEqual([true, false]);
     expect(compiled.querySelector('.feed-popout-placeholder')).toBeNull();
+    expect(compiled.querySelector('.feed-top-bar')).toBeTruthy();
 
     // Also handle beforeunload from external popup close
     isPopupClosed = false;
-    popoutBtn.click();
+    (compiled.querySelector('.popout-btn') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(component.isPoppedOut()).toBeTrue();
     listeners['beforeunload']?.forEach((cb) => cb());
@@ -228,6 +266,9 @@ describe('VideoCall', () => {
 
     expect(component.hasLocalMic()).toBeFalse();
     expect(compiled.querySelector('.mic-alert[role="alert"]')).toBeTruthy();
+    expect(micBtn.disabled).toBeFalse();
+    expect(micBtn.classList.contains('is-warning')).toBeTrue();
+    expect(micBtn.classList.contains('is-muted')).toBeFalse();
   });
 
   it('should gate LIVE badge on connectionState === live and show degraded/failed/ended banners (F5)', () => {
@@ -313,7 +354,7 @@ describe('VideoCall', () => {
     expect(compiled.querySelector('.feed-status')?.textContent?.trim()).toBe('Anna Musterfrau');
   });
 
-  it('should build accessible popout with lang="de", h1, main, and close on Escape (F30)', () => {
+  it('should build compact accessible popout, keep Esc non-destructive, support shortcuts, and sync status without flicker', () => {
     const popoutDoc = document.implementation.createHTMLDocument('VideoPopout');
     let isPopupClosed = false;
     const mockPopup = {
@@ -322,7 +363,6 @@ describe('VideoCall', () => {
         return isPopupClosed;
       },
       focus: jasmine.createSpy('focus'),
-      resizeTo: jasmine.createSpy('resizeTo'),
       close: jasmine.createSpy('close').and.callFake(() => {
         isPopupClosed = true;
       }),
@@ -331,6 +371,10 @@ describe('VideoCall', () => {
     } as unknown as Window;
 
     spyOn(window, 'open').and.returnValue(mockPopup);
+    component.activeCallId = 'caller-1';
+    component.connectionState.set('live');
+    component.hasVideoTrack.set(true);
+    component.hasLocalMic.set(true);
     component.openVideoPopout();
     fixture.detectChanges();
 
@@ -338,10 +382,10 @@ describe('VideoCall', () => {
     expect(popoutDoc.querySelector('h1.popout-heading')?.textContent).toBe('Live-Video');
     expect(popoutDoc.querySelector('main.popout-stage')).toBeTruthy();
     expect(popoutDoc.querySelector('.popout-video')?.getAttribute('aria-label')).toBe('Live-Video vom Ersthelfer');
-    expect(popoutDoc.querySelector('.popout-header-left .popout-identity-pill')).toBeTruthy();
-    expect(popoutDoc.querySelector('.popout-header-actions .popout-return-btn')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-header-left .popout-video-identity')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-header-actions .popout-return-btn span')?.textContent).toBe('Andocken');
     expect(popoutDoc.querySelector('.popout-controls .popout-media-group')).toBeTruthy();
-    expect(popoutDoc.querySelector('.popout-controls .popout-orient-segment')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-controls .popout-tools-group')).toBeTruthy();
 
     const popoutSpeakerBtn = popoutDoc.querySelector('.popout-speaker-btn') as HTMLButtonElement;
     const popoutMicBtn = popoutDoc.querySelector('.popout-mic-btn') as HTMLButtonElement;
@@ -350,14 +394,109 @@ describe('VideoCall', () => {
     expect(popoutSpeakerBtn.getAttribute('aria-label')).toContain('Ton');
     expect(popoutMicBtn.getAttribute('aria-label')).toContain('Mikrofon');
 
+    const pulseDotBefore = popoutDoc.querySelector('.popout-live-badge .live-pulse-dot');
     const emergencyService = TestBed.inject(EmergencyService);
     emergencyService.updateProtocol({ callerName: 'Max Muster' });
     TestBed.flushEffects();
     fixture.detectChanges();
     expect(popoutDoc.querySelector('.popout-caller')?.textContent).toBe('Max Muster');
+    expect(popoutDoc.querySelector('.popout-live-badge .live-pulse-dot')).toBe(pulseDotBefore);
+
+    // Operational shortcuts M / T / R work in pop-out, while Escape must NOT close it
+    popoutDoc.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', cancelable: true }));
+    expect(component.isMicMuted()).toBeTrue();
+    popoutDoc.dispatchEvent(new KeyboardEvent('keydown', { key: 't', cancelable: true }));
+    expect(component.isRemoteMuted()).toBeTrue();
+    popoutDoc.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', cancelable: true }));
+    expect(component.videoRotation()).toBe(90);
 
     popoutDoc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
     fixture.detectChanges();
+    expect(component.isPoppedOut()).toBeTrue();
+    expect((mockPopup as any).close).not.toHaveBeenCalled();
+  });
+
+  it('should update standby title, keep mic warning separate from connection alerts, render recovery actions, and keep popout open on hangup', async () => {
+    const popoutDoc = document.implementation.createHTMLDocument('VideoPopoutRecovery');
+    let isPopupClosed = false;
+    const mockPopup = {
+      document: popoutDoc,
+      get closed() {
+        return isPopupClosed;
+      },
+      focus: jasmine.createSpy('focus'),
+      close: jasmine.createSpy('close').and.callFake(() => {
+        isPopupClosed = true;
+      }),
+      addEventListener: jasmine.createSpy('addEventListener'),
+      removeEventListener: jasmine.createSpy('removeEventListener'),
+    } as unknown as Window;
+
+    spyOn(window, 'open').and.returnValue(mockPopup);
+    const emergencyService = TestBed.inject(EmergencyService);
+    emergencyService.updateProtocol({ callbackNumber: '+431234567' });
+
+    component.openVideoPopout();
+    fixture.detectChanges();
+
+    // Media group hidden in idle standby (F4)
+    const mediaGroup = popoutDoc.querySelector('.popout-media-group') as HTMLElement;
+    expect(mediaGroup.style.display).toBe('none');
+
+    // Incoming call banner appears in pop-out (F14)
+    component.incomingFrom = 'caller-99';
+    fixture.detectChanges();
+    const incomingBanner = popoutDoc.querySelector('.popout-incoming-banner') as HTMLElement;
+    expect(incomingBanner.style.display).toBe('flex');
+
+    // Degraded with missing mic + blocked autoplay (F1, F2, F3, F4)
+    component.incomingFrom = null;
+    component.activeCallId = 'caller-99';
+    component.lastCallerId.set('caller-99');
+    component.hasVideoTrack.set(true);
+    component.connectionState.set('degraded');
+    component.connectionMessage.set('Nur Audio aktiv – kein Videosignal.');
+    component.micError.set('Kein Mikrofon verfügbar');
+    component.remoteAudioBlocked.set(true);
+    (component as any).syncPopoutState();
+    fixture.detectChanges();
+
+    const bottomStack = popoutDoc.querySelector('.popout-bottom-stack') as HTMLElement;
+    const audioBanner = popoutDoc.querySelector('.popout-audio-unlock-banner') as HTMLElement;
+    const connAlert = popoutDoc.querySelector('.popout-connection-alert') as HTMLElement;
+    const micAlert = popoutDoc.querySelector('.popout-mic-alert') as HTMLElement;
+    expect(bottomStack.contains(audioBanner)).toBeTrue();
+    expect(bottomStack.contains(connAlert)).toBeTrue();
+    expect(bottomStack.contains(micAlert)).toBeTrue();
+    expect(audioBanner.style.display).toBe('flex');
+    expect(connAlert.style.display).toBe('flex');
+    expect(connAlert.getAttribute('data-tone')).toBe('warning');
+    expect(micAlert.style.display).toBe('flex');
+    expect(micAlert.textContent).toContain('Erneut prüfen');
+
+    const popoutMicBtn = popoutDoc.querySelector('.popout-mic-btn') as HTMLButtonElement;
+    expect(popoutMicBtn.disabled).toBeFalse();
+    expect(popoutMicBtn.classList.contains('is-warning')).toBeTrue();
+    const retrySpy = spyOn(component, 'retryMicrophone').and.returnValue(Promise.resolve());
+    popoutMicBtn.click();
+    expect(retrySpy).toHaveBeenCalled();
+
+    // Standby title reflects degraded/ended state instead of freezing at "Warte auf Video-Feed" (F2, F10)
+    (component as any).closeConnection('ended', 'Ersthelfer hat die Verbindung getrennt.');
+    fixture.detectChanges();
+
+    expect(component.isPoppedOut()).toBeTrue();
+    expect((mockPopup as any).close).not.toHaveBeenCalled();
+    const standbyTitle = popoutDoc.querySelector('.popout-standby strong') as HTMLElement;
+    expect(standbyTitle.textContent).toBe('Verbindung beendet');
+    expect(connAlert.style.display).toBe('none');
+    const standbyActions = popoutDoc.querySelector('.popout-standby-actions') as HTMLElement;
+    expect(standbyActions.textContent).toContain('Neu verbinden');
+    expect(standbyActions.textContent).toContain('Rückruf');
+
+    // Explicit endCall closes pop-out
+    component.endCall(false);
     expect(component.isPoppedOut()).toBeFalse();
+    expect((mockPopup as any).close).toHaveBeenCalledTimes(1);
   });
 });

@@ -122,6 +122,17 @@ $border-dark:  oklch(0.3078 0.0685 260.86);
   box-shadow: 0 8px 24px rgba(11, 17, 28, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.05);
   transition: width 200ms ease-out;
 
+  .video-viewport {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    container-type: size;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
   .remote-feed {
     width: 100%;
     height: 100%;
@@ -129,8 +140,31 @@ $border-dark:  oklch(0.3078 0.0685 260.86);
     object-position: center;
     background: $surface-dark;
     z-index: 2;
-    position: absolute;
-    inset: 0;
+    position: relative;
+    transform-origin: center center;
+    transition: transform 150ms ease-out;
+
+    &[data-rotation='90'] {
+      width: 100cqh;
+      height: 100cqw;
+      max-width: none;
+      max-height: none;
+      flex-shrink: 0;
+      transform: rotate(90deg);
+    }
+
+    &[data-rotation='180'] {
+      transform: rotate(180deg);
+    }
+
+    &[data-rotation='270'] {
+      width: 100cqh;
+      height: 100cqw;
+      max-width: none;
+      max-height: none;
+      flex-shrink: 0;
+      transform: rotate(270deg);
+    }
 
     &.is-popped-out,
     &.is-hidden {
@@ -427,6 +461,30 @@ $border-dark:  oklch(0.3078 0.0685 260.86);
         }
       }
 
+      &.is-warning {
+        background: #fef3c7;
+        border-color: #f59e0b;
+        color: #92400e;
+
+        &::before {
+          content: '';
+          position: absolute;
+          top: 4px;
+          right: 4px;
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: #d97706;
+          border: 1px solid #ffffff;
+        }
+
+        &:hover:not(:disabled) {
+          background: #fde68a;
+          border-color: #d97706;
+          color: #78350f;
+        }
+      }
+
       &:disabled {
         background: rgba(11, 17, 28, 0.65);
         border-color: rgba(255, 255, 255, 0.14);
@@ -648,6 +706,7 @@ $border-dark:  oklch(0.3078 0.0685 260.86);
 
 @media (prefers-reduced-motion: reduce) {
   .video-wrapper,
+  .video-wrapper .remote-feed,
   .video-wrapper .feed-media-bar .media-ctrl-btn {
     transition: none;
   }
