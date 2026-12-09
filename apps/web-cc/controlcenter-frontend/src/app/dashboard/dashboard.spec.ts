@@ -1,0 +1,363 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { Observable, of, Subject, throwError } from 'rxjs';
+import { Dashboard } from './dashboard';
+import { DashboardEmergency, DashboardService } from '../services/dashboard.service';
+import { EmergencyProtocol, EmergencyService } from '../services/emergency.service';
+import { PdfExportService } from '../services/pdf-export.service';
+
+describe('Dashboard', () => {
+  let component: Dashboard;
+  let fixture: ComponentFixture<Dashboard>;
+  let dashboardServiceSpy: jasmine.SpyObj<DashboardService>;
+  let emergencyServiceSpy: jasmine.SpyObj<EmergencyService>;
+  let pdfExportServiceSpy: jasmine.SpyObj<PdfExportService>;
+
+  const makeEmergency = (overrides: Partial<DashboardEmergency> = {}): DashboardEmergency => ({
+    id: 1,
+    status: 'Completed',
+    startedAt: '2026-10-26T14:00:00.000Z',
+    endedAt: '2026-10-26T14:25:00.000Z',
+    emergencyType: 'Verkehrsunfall',
+    handlerName: 'Max Leitner',
+    address: 'Ringstraße 1, 1010 Wien',
+    protocolId: 101,
+    isArchived: false,
+    archivedAt: null,
+    ...overrides,
+  });
+
+  const makeProtocol = (overrides: Partial<EmergencyProtocol> = {}): EmergencyProtocol => ({
+    id: 101,
+    emergencyId: 1,
+    type: 'Verkehrsunfall',
+    callerName: 'Anna Muster',
+    callerType: 'Ersthelfer',
+    callbackNumber: '+43 664 111222',
+    address: 'Ringstraße 1, 1010 Wien',
+    injuredCount: 1,
+    description: 'Leichte Kollision',
+    dispatcherName: 'Max Leitner',
+    date: '2026-10-26',
+    time: '14:00',
+    alarmedRD: true,
+    alarmedNA: false,
+    alarmedPol: true,
+    alarmedFW: false,
+    ...overrides,
+  });
+
+  const sampleList: DashboardEmergency[] = [
+    makeEmergency({
+      id: 10,
+      status: 'Active',
+      startedAt: new Date(Date.now() - 12 * 60_000).toISOString(),
+      endedAt: null,
+      emergencyType: 'Atemnot',
+      handlerName: 'Clara Huber',
+      address: 'Mariahilfer Straße 20, 1070 Wien',
+    }),
+    makeEmergency({
+      id: 21,
+      status: 'Completed',
+      startedAt: '2026-10-26T12:00:00.000Z',
+      endedAt: '2026-10-26T12:20:00.000Z',
+      emergencyType: 'Sturz',
+      handlerName: 'Bernd Kurz',
+      address: 'Landstraße 5, 1030 Wien',
+    }),
+    makeEmergency({
+      id: 22,
+      status: 'Completed',
+      startedAt: '2026-10-25T10:00:00.000Z',
+      endedAt: '2026-10-25T10:30:00.000Z',
+      emergencyType: 'Brand',
+      handlerName: 'Anton Bauer',
+      address: 'Praterstern 2, 1020 Wien',
+      isArchived: true,
+      archivedAt: '2026-10-25T11:00:00.000Z',
+    }),
+  ];
+
+  beforeEach(async () => {
+    dashboardServiceSpy = jasmine.createSpyObj<DashboardService>('DashboardService', [
+      'getEmergencies',
+      'archiveEmergency',
+      'unarchiveEmergency',
+    ]);
+    emergencyServiceSpy = jasmine.createSpyObj<EmergencyService>('EmergencyService', [
+      'getProtocolByEmergencyId',
+      'saveProtocolById',
+    ]);
+    pdfExportServiceSpy = jasmine.createSpyObj<PdfExportService>('PdfExportService', [
+      'exportProtocol',
+      'exportMultipleProtocols',
+    ]);
+
+    dashboardServiceSpy.getEmergencies.and.returnValue(of(sampleList));
+    dashboardServiceSpy.archiveEmergency.and.returnValue(of(void 0));
+    dashboardServiceSpy.unarchiveEmergency.and.returnValue(of(void 0));
+    emergencyServiceSpy.getProtocolByEmergencyId.and.callFake((id) =>
+      of(makeProtocol({ id: id + 100, emergencyId: id })),
+    );
+    emergencyServiceSpy.saveProtocolById.and.returnValue(of({}));
+    pdfExportServiceSpy.exportProtocol.and.resolveTo();
+    pdfExportServiceSpy.exportMultipleProtocols.and.resolveTo();
+
+    await TestBed.configureTestingModule({
+      imports: [Dashboard],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: DashboardService, useValue: dashboardServiceSpy },
+        { provide: EmergencyService, useValue: emergencyServiceSpy },
+        { provide: PdfExportService, useValue: pdfExportServiceSpy },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(Dashboard);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+  });
+
+  it('should keep tables visible and show non-blocking stale banner when silent refresh fails (F10)', () => {
+    expect(component.emergencies().length).toBe(3);
+
+    dashboardServiceSpy.getEmergencies.and.returnValue(
+      throwError(() => new Error('Network error')),
+    );
+    component.loadEmergencies(true);
+    fixture.detectChanges();
+
+    expect(component.error()).toBe('');
+    expect(component.refreshError()).toContain('Verbindung unterbrochen');
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.stale-banner[role="alert"]')).toBeTruthy();
+    expect(el.querySelectorAll('table.emergency-table').length).toBe(2);
+  });
+
+  it('should prevent slow/fast protocol dialog HTTP race condition and cancel on close (F11)', () => {
+    const slow$ = new Subject<EmergencyProtocol>();
+    const fast$ = new Subject<EmergencyProtocol>();
+    emergencyServiceSpy.getProtocolByEmergencyId.and.callFake((id): Observable<EmergencyProtocol> => {
+      return id === 10 ? slow$.asObservable() : fast$.asObservable();
+    });
+
+    const first = sampleList[0];
+    const second = sampleList[1];
+
+    component.openProtocolDialog(first);
+    component.openProtocolDialog(second);
+
+    fast$.next(makeProtocol({ id: 999, emergencyId: second.id, callerName: 'Schnell' }));
+    fast$.complete();
+    expect(component.selectedProtocol()?.callerName).toBe('Schnell');
+
+    // Verspätete Antwort für ersten Notruf darf das aktuelle Protokoll nicht überschreiben
+    slow$.next(makeProtocol({ id: 888, emergencyId: first.id, callerName: 'Veraltet' }));
+    slow$.complete();
+    expect(component.selectedProtocol()?.callerName).toBe('Schnell');
+    expect(component.selectedEmergency()?.id).toBe(second.id);
+
+    // Schließen während laufendem Load ignoriert späte Antworten
+    const pending$ = new Subject<EmergencyProtocol>();
+    emergencyServiceSpy.getProtocolByEmergencyId.and.returnValue(pending$.asObservable());
+    component.openProtocolDialog(first);
+    component.closeProtocolDialog(true);
+    pending$.next(makeProtocol({ id: 777, emergencyId: first.id, callerName: 'Nach Close' }));
+    expect(component.selectedProtocol()).toBeNull();
+  });
+
+  it('should keep failed IDs selected and show role="alert" on partial batch PDF export failure (F12)', async () => {
+    emergencyServiceSpy.getProtocolByEmergencyId.and.callFake((id) =>
+      id === 21
+        ? throwError(() => new Error('500'))
+        : of(makeProtocol({ id: id + 100, emergencyId: id })),
+    );
+
+    component.toggleSelection(10);
+    component.toggleSelection(21);
+    component.exportSelectedPdfs();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(pdfExportServiceSpy.exportMultipleProtocols).toHaveBeenCalledTimes(1);
+    expect(component.selectedIds().has(21)).toBeTrue();
+    expect(component.selectedIds().has(10)).toBeFalse();
+    expect(component.batchExportError()).toContain('#21');
+
+    const el = fixture.nativeElement as HTMLElement;
+    const errEl = el.querySelector('.selection-error[role="alert"]');
+    expect(errEl?.textContent).toContain('#21');
+  });
+
+  it('should block archiving active emergencies and emit undo toast when archiving from modal (F13)', () => {
+    const activeEmergency = sampleList[0];
+    component.openProtocolDialog(activeEmergency);
+    fixture.detectChanges();
+
+    component.toggleArchiveSelectedEmergency();
+    expect(dashboardServiceSpy.archiveEmergency).not.toHaveBeenCalled();
+    expect(component.protocolActionError()).toContain('Aktive Notrufe');
+
+    const completedEmergency = sampleList[1];
+    component.openProtocolDialog(completedEmergency);
+    fixture.detectChanges();
+
+    component.toggleArchiveSelectedEmergency();
+    expect(dashboardServiceSpy.archiveEmergency).toHaveBeenCalledWith(completedEmergency.id);
+    expect(component.actionNotice()?.message).toContain(`#${completedEmergency.id}`);
+    expect(component.actionNotice()?.undoEmergency?.id).toBe(completedEmergency.id);
+  });
+
+  it('should block closing protocol modal while saving or archiving (F31)', () => {
+    const save$ = new Subject<Record<string, unknown>>();
+    emergencyServiceSpy.saveProtocolById.and.returnValue(save$.asObservable());
+
+    component.openProtocolDialog(sampleList[1]);
+    component.startEditingProtocol();
+    component.onProtocolChanged(makeProtocol({ id: 121, emergencyId: 21, address: 'Neu' }));
+    component.saveSelectedProtocol();
+    fixture.detectChanges();
+
+    expect(component.isSavingProtocol()).toBeTrue();
+    component.closeProtocolDialog();
+    component.onEscapeKey();
+    expect(component.isClosingProtocolModal()).toBeFalse();
+    expect(component.selectedEmergency()?.id).toBe(21);
+
+    save$.next({});
+    save$.complete();
+  });
+
+  it('should reset typeFilter to all when switching to archive view without that type (F40)', () => {
+    component.onTypeFilterChange('Sturz');
+    expect(component.typeFilter()).toBe('Sturz');
+
+    component.onArchiveFilterChange('archived');
+    expect(component.typeFilter()).toBe('all');
+    expect(component.filteredCompletedEmergencies().length).toBe(1);
+  });
+
+  it('should display #ID, active count badge, elapsed duration, Abgeschlossen label, and sortable history headers (F41)', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('#10');
+    expect(el.textContent).toContain('#21');
+    expect(el.querySelector('.active-count.has-active')?.textContent?.trim()).toBe('1');
+    expect(el.textContent).toContain('seit 12 Min.');
+    expect(el.textContent).toContain('Abgeschlossen');
+
+    // Sortierung nach Notrufbehandler testen
+    component.onArchiveFilterChange('all');
+    fixture.detectChanges();
+    component.toggleSort('handler');
+    fixture.detectChanges();
+
+    const rows = Array.from(el.querySelectorAll('.history-section tbody tr'));
+    expect(rows[0].textContent).toContain('Anton Bauer');
+    expect(rows[1].textContent).toContain('Bernd Kurz');
+
+    const handlerHeader = el.querySelector('.history-section thead th.col-handler');
+    expect(handlerHeader?.getAttribute('aria-sort')).toBe('ascending');
+  });
+
+  it('should keep undo/error notices persistent, pause timed info notices on hover/focus, and use dynamic aria-live (F42)', () => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date(2026, 9, 26, 12, 0, 0));
+    try {
+      // Undo-Toast verschwindet nicht automatisch
+      component.archiveEmergency(sampleList[1]);
+      fixture.detectChanges();
+      jasmine.clock().tick(15000);
+      expect(component.actionNotice()).not.toBeNull();
+
+      // Wiederherstellen-Toast ist zeitgesteuert, pausiert aber bei Hover/Focus
+      component.unarchiveEmergency({ ...sampleList[2] });
+      fixture.detectChanges();
+      expect(component.actionNotice()?.kind).toBe('info');
+
+      const el = fixture.nativeElement as HTMLElement;
+      const toast = el.querySelector('.action-toast');
+      expect(toast?.getAttribute('aria-live')).toBe('polite');
+
+      jasmine.clock().tick(3000);
+      component.pauseNoticeTimer();
+      jasmine.clock().tick(10000);
+      expect(component.actionNotice()).not.toBeNull();
+
+      component.resumeNoticeTimer();
+      jasmine.clock().tick(2500);
+      expect(component.actionNotice()).toBeNull();
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
+  it('should protect unsaved modal changes on beforeunload and route deactivation (F43)', () => {
+    expect(component.canDeactivate()).toBeTrue();
+
+    component.openProtocolDialog(sampleList[1]);
+    component.startEditingProtocol();
+    component.onProtocolChanged(makeProtocol({ id: 121, emergencyId: 21, address: 'Geändert' }));
+
+    const unloadEvent = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+    component.onBeforeUnload(unloadEvent);
+    expect(unloadEvent.defaultPrevented).toBeTrue();
+
+    const confirmSpy = spyOn(window, 'confirm').and.returnValue(false);
+    expect(component.canDeactivate()).toBeFalse();
+    expect(confirmSpy).toHaveBeenCalled();
+
+    confirmSpy.and.returnValue(true);
+    expect(component.canDeactivate()).toBeTrue();
+    expect(component.hasUnsavedChanges()).toBeFalse();
+  });
+
+  it('should block PDF export from modal while unsaved changes exist (F44)', () => {
+    component.openProtocolDialog(sampleList[1]);
+    component.startEditingProtocol();
+    component.onProtocolChanged(makeProtocol({ id: 121, emergencyId: 21, description: 'Entwurf' }));
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const exportBtn = el.querySelector('.modal-header .btn-export-pdf') as HTMLButtonElement;
+    expect(exportBtn.disabled).toBeTrue();
+
+    component.exportEmergencyPdf(sampleList[1]);
+    expect(pdfExportServiceSpy.exportProtocol).not.toHaveBeenCalled();
+    expect(component.protocolActionError()).toContain('speichern');
+  });
+
+  it('should sync open selectedEmergency on refresh, render skeleton aria-hidden, and show history Protokoll button (F64)', () => {
+    component.openProtocolDialog(sampleList[1]);
+    fixture.detectChanges();
+
+    const updated = makeEmergency({ id: 21, status: 'Completed', isArchived: true });
+    dashboardServiceSpy.getEmergencies.and.returnValue(of([sampleList[0], updated, sampleList[2]]));
+    component.loadEmergencies(true);
+    expect(component.selectedEmergency()?.isArchived).toBeTrue();
+
+    // History row Protokoll button & tooltips
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.history-section .row-btn.protocol-btn')).toBeTruthy();
+    const addrEl = el.querySelector('.history-section .incident-address');
+    expect(addrEl?.getAttribute('title')).toBe('Landstraße 5, 1030 Wien');
+
+    // Empty archive state message when no archived items exist
+    dashboardServiceSpy.getEmergencies.and.returnValue(of([sampleList[0], sampleList[1]]));
+    component.loadEmergencies(true);
+    component.onArchiveFilterChange('archived');
+    fixture.detectChanges();
+    expect(el.querySelector('.empty-filtered')?.textContent).toContain(
+      'Keine archivierten Notrufe vorhanden.',
+    );
+
+    // Skeleton aria-hidden during loading
+    component.loading.set(true);
+    fixture.detectChanges();
+    expect(el.querySelector('table.emergency-table')?.getAttribute('aria-hidden')).toBe('true');
+  });
+});

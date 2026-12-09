@@ -897,6 +897,10 @@ a.nav-link:focus-visible {
 }
 
 // ── Shared Protocol Modal Shell (Dashboard & EmergencyPage Review) ──
+body:has(.modal-backdrop) {
+  overflow: hidden !important;
+}
+
 .modal-backdrop:has(> .protocol-modal) {
   position: fixed;
   inset: 0;
