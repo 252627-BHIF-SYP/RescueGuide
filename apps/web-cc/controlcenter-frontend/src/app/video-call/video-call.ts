@@ -20,7 +20,6 @@ import { environment } from '../../environments/environment';
 import { CallContextService } from '../services/call-context.service';
 import { EmergencyService } from '../services/emergency.service';
 import {
-  PopoutIconName,
   PopoutWindowHandle,
   PopoutWindowService,
   createPopoutIcon,
@@ -831,15 +830,22 @@ export class VideoCall implements OnInit, OnDestroy {
     liveOverlay.append(iconBubble, liveBadge, callerLabel);
     handle.titleGroupEl.appendChild(liveOverlay);
 
+    const mediaGroup = doc.createElement('div');
+    mediaGroup.className = 'popout-media-group';
+    mediaGroup.setAttribute('role', 'group');
+    mediaGroup.setAttribute('aria-label', 'Audio und Mikrofon');
+
     const speakerBtn = doc.createElement('button');
     speakerBtn.type = 'button';
-    speakerBtn.className = 'popout-btn popout-speaker-btn';
+    speakerBtn.className = 'popout-btn popout-icon-btn popout-speaker-btn';
     speakerBtn.addEventListener('click', () => this.toggleRemoteMute());
 
     const micBtn = doc.createElement('button');
     micBtn.type = 'button';
-    micBtn.className = 'popout-btn popout-mic-btn';
+    micBtn.className = 'popout-btn popout-icon-btn popout-mic-btn';
     micBtn.addEventListener('click', () => this.toggleMicMute());
+
+    mediaGroup.append(speakerBtn, micBtn);
 
     const orientSegment = doc.createElement('div');
     orientSegment.className = 'popout-orient-segment';
@@ -877,7 +883,7 @@ export class VideoCall implements OnInit, OnDestroy {
     returnBtn.addEventListener('click', () => this.closeVideoPopout());
 
     handle.headerActionsEl.appendChild(returnBtn);
-    handle.controlsEl.append(speakerBtn, micBtn, orientSegment);
+    handle.controlsEl.append(mediaGroup, orientSegment);
 
     const video = doc.createElement('video');
     video.className = 'popout-video';
@@ -998,27 +1004,31 @@ export class VideoCall implements OnInit, OnDestroy {
 
     if (this.popoutSpeakerBtnEl) {
       const muted = this.isRemoteMuted();
+      const speakerLabel = muted ? 'Ersthelfer-Ton einschalten' : 'Ersthelfer-Ton stummschalten';
       this.popoutSpeakerBtnEl.classList.toggle('is-muted', muted);
       this.popoutSpeakerBtnEl.setAttribute('aria-pressed', String(muted));
-      this.setPopoutButtonContent(
-        doc,
-        this.popoutSpeakerBtnEl,
-        muted ? 'volume_off' : 'volume_up',
-        muted ? 'Ton aus' : 'Ton an',
+      this.popoutSpeakerBtnEl.setAttribute('aria-label', speakerLabel);
+      this.popoutSpeakerBtnEl.title = speakerLabel;
+      this.popoutSpeakerBtnEl.replaceChildren(
+        createPopoutIcon(doc, muted ? 'volume_off' : 'volume_up'),
       );
     }
 
     if (this.popoutMicBtnEl) {
       const micAvailable = this.hasLocalMic();
       const micMuted = this.isMicMuted();
+      const micLabel = !micAvailable
+        ? 'Kein Mikrofon verfügbar'
+        : micMuted
+          ? 'Eigenes Mikrofon aktivieren'
+          : 'Eigenes Mikrofon stummschalten';
       this.popoutMicBtnEl.disabled = !micAvailable;
       this.popoutMicBtnEl.classList.toggle('is-muted', !micAvailable || micMuted);
       this.popoutMicBtnEl.setAttribute('aria-pressed', String(micMuted));
-      this.setPopoutButtonContent(
-        doc,
-        this.popoutMicBtnEl,
-        !micAvailable || micMuted ? 'mic_off' : 'mic',
-        !micAvailable ? 'Kein Mikro' : micMuted ? 'Mikro stumm' : 'Mikro aktiv',
+      this.popoutMicBtnEl.setAttribute('aria-label', micLabel);
+      this.popoutMicBtnEl.title = micLabel;
+      this.popoutMicBtnEl.replaceChildren(
+        createPopoutIcon(doc, !micAvailable || micMuted ? 'mic_off' : 'mic'),
       );
     }
 
@@ -1045,17 +1055,6 @@ export class VideoCall implements OnInit, OnDestroy {
         this.popoutStatusAlertEl.style.display = 'none';
       }
     }
-  }
-
-  private setPopoutButtonContent(
-    doc: Document,
-    btn: HTMLButtonElement,
-    iconName: PopoutIconName,
-    label: string,
-  ): void {
-    const labelSpan = doc.createElement('span');
-    labelSpan.textContent = label;
-    btn.replaceChildren(createPopoutIcon(doc, iconName), labelSpan);
   }
 
   endCall(navigate = true) {

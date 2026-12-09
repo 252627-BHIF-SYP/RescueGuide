@@ -179,21 +179,13 @@ export class PopoutWindowService {
 
     titleGroupEl.append(brandLogo, brandDivider, headingEl);
 
-    const rightZoneEl = doc.createElement('div');
-    rightZoneEl.className = 'popout-header-right';
-
     const controlsEl = doc.createElement('div');
     controlsEl.className = 'popout-controls';
-
-    const actionsDivider = doc.createElement('div');
-    actionsDivider.className = 'popout-header-divider';
-    actionsDivider.setAttribute('aria-hidden', 'true');
 
     const headerActionsEl = doc.createElement('div');
     headerActionsEl.className = 'popout-header-actions';
 
-    rightZoneEl.append(controlsEl, actionsDivider, headerActionsEl);
-    topbarEl.append(titleGroupEl, rightZoneEl);
+    topbarEl.append(titleGroupEl, controlsEl, headerActionsEl);
 
     const stageEl = doc.createElement('main');
     stageEl.className = 'popout-stage';
@@ -319,20 +311,19 @@ export class PopoutWindowService {
         border-top: 3px solid var(--rg-primary, #2353a1);
         border-bottom: 1px solid oklch(0.2077 0.0398 265.75 / 0.14);
         box-shadow: 0 2px 10px rgba(35, 83, 161, 0.07);
-        display: flex;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
         align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        flex-wrap: wrap;
+        column-gap: 12px;
+        row-gap: 8px;
         z-index: 20;
       }
       .popout-header-left,
       .popout-title-group {
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 10px;
         min-width: 0;
-        flex: 1 1 auto;
       }
       .popout-brand-logo {
         height: 22px;
@@ -355,32 +346,33 @@ export class PopoutWindowService {
         white-space: nowrap;
         flex-shrink: 0;
       }
-      .popout-header-right {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-        margin-left: auto;
-        flex-shrink: 0;
-        max-width: 100%;
-      }
       .popout-controls {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
-        gap: 6px;
+        gap: 8px;
+        min-width: 0;
       }
       .popout-controls:empty {
         display: none;
       }
-      .popout-controls:empty + .popout-header-divider {
-        display: none;
+      .popout-media-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
       }
       .popout-header-actions {
         display: flex;
         align-items: center;
         gap: 6px;
         flex-shrink: 0;
+        border-left: 1px solid var(--rg-popout-border);
+        padding-left: 12px;
+      }
+      .popout-controls:empty + .popout-header-actions {
+        border-left: none;
+        padding-left: 0;
       }
       .popout-identity-pill,
       .popout-live {
@@ -461,10 +453,10 @@ export class PopoutWindowService {
       .popout-orient-segment {
         display: inline-flex;
         align-items: center;
-        height: 44px;
-        padding: 3px;
-        gap: 4px;
-        border-radius: 8px;
+        height: 36px;
+        padding: 2px;
+        gap: 2px;
+        border-radius: 6px;
         background: oklch(0.948 0.016 256);
         border: 1px solid var(--rg-primary-border, #bfdbfe);
       }
@@ -492,6 +484,15 @@ export class PopoutWindowService {
         white-space: nowrap;
         transition: var(--rg-transition-ui, background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out);
       }
+      .popout-icon-btn {
+        width: 36px;
+        min-width: 36px;
+        height: 36px;
+        padding: 0;
+      }
+      .popout-icon-btn::after {
+        inset: -4px;
+      }
       .popout-seg-btn {
         position: relative;
         appearance: none;
@@ -499,15 +500,15 @@ export class PopoutWindowService {
         align-items: center;
         justify-content: center;
         gap: 5px;
-        height: 36px;
-        min-height: 36px;
-        padding: 0 12px;
-        border-radius: 6px;
+        height: 30px;
+        min-height: 30px;
+        padding: 0 10px;
+        border-radius: 4px;
         border: 1px solid transparent;
         background: transparent;
         color: #334155;
         font-family: inherit;
-        font-size: 0.82rem;
+        font-size: 0.8rem;
         font-weight: 700;
         cursor: pointer;
         white-space: nowrap;
@@ -643,14 +644,43 @@ export class PopoutWindowService {
         0%, 100% { opacity: 1; transform: scale(1); }
         50% { opacity: 0.35; transform: scale(0.8); }
       }
-      @media (max-width: 640px) {
+      @media (max-width: 680px) {
         .popout-topbar {
+          grid-template-columns: minmax(0, 1fr) auto;
           padding: 8px 12px;
           gap: 8px;
         }
-        .popout-header-right {
-          width: 100%;
+        .popout-header-left {
+          grid-column: 1;
+          grid-row: 1;
+        }
+        .popout-header-actions {
+          grid-column: 2;
+          grid-row: 1;
+          border-left: none;
+          padding-left: 0;
+        }
+        .popout-controls {
+          grid-column: 1 / -1;
+          grid-row: 2;
           justify-content: space-between;
+          padding-top: 8px;
+          border-top: 1px solid var(--rg-popout-border-light);
+        }
+      }
+      @media (max-width: 410px) {
+        .popout-brand-logo {
+          height: 18px;
+        }
+        .popout-header-divider {
+          height: 18px;
+        }
+        .popout-return-btn {
+          width: 36px;
+          padding: 0;
+        }
+        .popout-return-btn span {
+          display: none;
         }
       }
       @media (prefers-reduced-motion: reduce) {

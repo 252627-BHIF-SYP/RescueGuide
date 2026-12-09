@@ -173,7 +173,6 @@
                 [title]="isRemoteMuted() ? 'Ton einschalten' : 'Ton stummschalten'"
               >
                 <mat-icon aria-hidden="true">{{ isRemoteMuted() ? 'volume_off' : 'volume_up' }}</mat-icon>
-                <span>{{ isRemoteMuted() ? 'Ton aus' : 'Ton an' }}</span>
               </button>
 
               <button
@@ -187,7 +186,6 @@
                 [title]="!hasLocalMic() ? 'Kein Mikrofon verfügbar' : (isMicMuted() ? 'Mikrofon aktivieren' : 'Mikrofon stummschalten')"
               >
                 <mat-icon aria-hidden="true">{{ !hasLocalMic() || isMicMuted() ? 'mic_off' : 'mic' }}</mat-icon>
-                <span>{{ !hasLocalMic() ? 'Kein Mikro' : (isMicMuted() ? 'Mikro stumm' : 'Mikro aktiv') }}</span>
               </button>
             </div>
           }

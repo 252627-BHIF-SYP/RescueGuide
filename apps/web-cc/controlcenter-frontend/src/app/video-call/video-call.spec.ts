@@ -201,6 +201,10 @@ describe('VideoCall', () => {
     const micBtn = compiled.querySelector('.mic-btn') as HTMLButtonElement;
     expect(speakerBtn).toBeTruthy();
     expect(micBtn).toBeTruthy();
+    expect(speakerBtn.querySelector('span')).toBeNull();
+    expect(micBtn.querySelector('span')).toBeNull();
+    expect(speakerBtn.getAttribute('aria-label')).toContain('Ton');
+    expect(micBtn.getAttribute('aria-label')).toContain('Mikrofon');
     expect(component.isRemoteMuted()).toBeFalse();
 
     speakerBtn.click();
@@ -335,8 +339,16 @@ describe('VideoCall', () => {
     expect(popoutDoc.querySelector('main.popout-stage')).toBeTruthy();
     expect(popoutDoc.querySelector('.popout-video')?.getAttribute('aria-label')).toBe('Live-Video vom Ersthelfer');
     expect(popoutDoc.querySelector('.popout-header-left .popout-identity-pill')).toBeTruthy();
-    expect(popoutDoc.querySelector('.popout-header-right .popout-return-btn')).toBeTruthy();
-    expect(popoutDoc.querySelector('.popout-header-right .popout-orient-segment')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-header-actions .popout-return-btn')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-controls .popout-media-group')).toBeTruthy();
+    expect(popoutDoc.querySelector('.popout-controls .popout-orient-segment')).toBeTruthy();
+
+    const popoutSpeakerBtn = popoutDoc.querySelector('.popout-speaker-btn') as HTMLButtonElement;
+    const popoutMicBtn = popoutDoc.querySelector('.popout-mic-btn') as HTMLButtonElement;
+    expect(popoutSpeakerBtn.textContent?.trim()).toBe('');
+    expect(popoutMicBtn.textContent?.trim()).toBe('');
+    expect(popoutSpeakerBtn.getAttribute('aria-label')).toContain('Ton');
+    expect(popoutMicBtn.getAttribute('aria-label')).toContain('Mikrofon');
 
     const emergencyService = TestBed.inject(EmergencyService);
     emergencyService.updateProtocol({ callerName: 'Max Muster' });

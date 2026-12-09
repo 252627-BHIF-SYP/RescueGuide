@@ -63,8 +63,8 @@ describe('PopoutWindowService', () => {
     expect(popoutDoc.querySelector('header.popout-topbar')).toBeTruthy();
     expect(popoutDoc.querySelector('.popout-header-left .popout-brand-logo')).toBeTruthy();
     expect(popoutDoc.querySelector('.popout-header-left.popout-title-group')).toBeTruthy();
-    expect(popoutDoc.querySelector('.popout-header-right .popout-header-actions')).toBeTruthy();
-    expect(popoutDoc.querySelector('.popout-header-right .popout-controls')).toBeTruthy();
+    expect(popoutDoc.querySelector('header.popout-topbar > .popout-controls')).toBeTruthy();
+    expect(popoutDoc.querySelector('header.popout-topbar > .popout-header-actions')).toBeTruthy();
     expect(popoutDoc.querySelector('h1.popout-heading')?.textContent).toBe('Live-Video');
     expect(popoutDoc.querySelector('main.popout-stage')).toBeTruthy();
 
