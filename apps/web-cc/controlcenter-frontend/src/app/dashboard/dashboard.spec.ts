@@ -141,10 +141,10 @@ describe('Dashboard', () => {
     expect(component.refreshError()).toContain('Verbindung unterbrochen');
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.stale-banner[role="alert"]')).toBeTruthy();
-    expect(el.querySelector('.active-triage-list')).toBeTruthy();
+    expect(el.querySelector('#panel-active table.emergency-table')).toBeTruthy();
     component.setActiveTab('history');
     fixture.detectChanges();
-    expect(el.querySelector('.history-section table.emergency-table')).toBeTruthy();
+    expect(el.querySelector('#panel-history table.emergency-table')).toBeTruthy();
   });
 
   it('should prevent slow/fast protocol dialog HTTP race condition and cancel on close (F11)', () => {
@@ -257,7 +257,7 @@ describe('Dashboard', () => {
   it('should display #ID, active count badge, elapsed duration, Abgeschlossen label, and sortable history headers (F41)', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('#10');
-    expect(el.querySelector('.active-count.has-active')?.textContent?.trim()).toBe('1');
+    expect(el.querySelector('#tab-active .tab-count')?.textContent?.trim()).toBe('1');
     expect(el.textContent).toContain('12 Min.');
 
     component.setActiveTab('history');
@@ -386,7 +386,7 @@ describe('Dashboard', () => {
     expect(el.querySelector('table.emergency-table')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('should render active triage strip without checkboxes/PDF/Aktiv pill and highlight unassigned & own emergencies (F2, F5, F13)', () => {
+  it('should render unified active table without checkboxes/PDF and highlight unassigned & own emergencies', () => {
     const unassignedActive = makeEmergency({
       id: 11,
       status: 'Active',
@@ -401,17 +401,17 @@ describe('Dashboard', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    const activeSection = el.querySelector('.active-section')!;
-    expect(activeSection.querySelectorAll('.triage-row').length).toBe(2);
+    const activeSection = el.querySelector('#panel-active')!;
+    expect(activeSection.querySelectorAll('tbody tr.emergency-row').length).toBe(2);
     expect(activeSection.querySelector('input[type="checkbox"]')).toBeNull();
     expect(activeSection.querySelector('.pdf-btn')).toBeNull();
-    expect(activeSection.querySelector('.active-status')).toBeNull();
-    expect(activeSection.querySelector('.handler-pill.is-unassigned')).toBeTruthy();
-    expect(activeSection.querySelector('.handler-pill.is-own')?.textContent).toContain('Clara Huber (Du)');
+    expect(activeSection.querySelector('.col-id .incident-id')?.textContent).toContain('#');
+    expect(activeSection.querySelector('.cell-value.is-unassigned')?.textContent?.trim()).toBe('Nicht zugewiesen');
+    expect(activeSection.querySelector('.handler-self')?.textContent?.trim()).toBe('(Du)');
   });
 
-  it('should promote address when emergencyType is missing and show subtle Einsatzart offen tag (F3)', () => {
-    const noTypeActive = makeEmergency({
+  it('should display consistent Nicht klassifiziert and Kein Standort labels without headline duplication', () => {
+    const noTypeWithAddr = makeEmergency({
       id: 12,
       status: 'Active',
       startedAt: new Date(Date.now() - 3 * 60_000).toISOString(),
@@ -420,24 +420,49 @@ describe('Dashboard', () => {
       handlerName: null,
       address: 'Brandmairstraße 42, 4642 Sattledt',
     });
-    dashboardServiceSpy.getEmergencies.and.returnValue(of([noTypeActive]));
+    const noTypeNoAddr = makeEmergency({
+      id: 13,
+      status: 'Active',
+      startedAt: new Date(Date.now() - 4 * 60_000).toISOString(),
+      endedAt: null,
+      emergencyType: null,
+      handlerName: null,
+      address: null,
+    });
+    dashboardServiceSpy.getEmergencies.and.returnValue(of([noTypeWithAddr, noTypeNoAddr]));
     component.loadEmergencies(true);
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    const headline = el.querySelector('.active-section .incident-title')?.textContent?.trim();
-    expect(headline).toBe('Brandmairstraße 42, 4642 Sattledt');
-    expect(el.querySelector('.active-section .tag-type-open')?.textContent?.trim()).toBe('Einsatzart offen');
-    expect(el.textContent).not.toContain('Einsatzart nicht erfasst');
+    const titles = Array.from(el.querySelectorAll('#panel-active .incident-title.is-unclassified')).map((n) =>
+      n.textContent?.trim(),
+    );
+    const addresses = Array.from(el.querySelectorAll('#panel-active .incident-address')).map((n) =>
+      n.textContent?.trim(),
+    );
+    expect(titles).toEqual(['Nicht klassifiziert', 'Nicht klassifiziert']);
+    expect(addresses).toEqual(['Brandmairstraße 42, 4642 Sattledt', 'Kein Standort']);
+    expect(el.textContent).not.toContain('Notruf #');
+    expect(el.textContent).not.toContain('Einsatzart offen');
   });
 
-  it('should highlight stale active emergencies (>=2h), show completed duration, and handle open end times (F4)', () => {
-    const staleActive = makeEmergency({
-      id: 13,
+  it('should format compact multi-day and exact-hour durations, completed durations, and open end times', () => {
+    const fixedNow = new Date('2026-12-09T12:00:00.000Z').getTime();
+    component.nowMs.set(fixedNow);
+    const multiDayActive = makeEmergency({
+      id: 14,
       status: 'Active',
-      startedAt: new Date(Date.now() - 195 * 60_000).toISOString(),
+      startedAt: new Date(fixedNow - (5 * 1440 + 6 * 60) * 60_000).toISOString(),
       endedAt: null,
       emergencyType: 'Sturz',
+      handlerName: 'erik',
+    });
+    const exactTwoHours = makeEmergency({
+      id: 15,
+      status: 'Active',
+      startedAt: new Date(fixedNow - 120 * 60_000).toISOString(),
+      endedAt: null,
+      emergencyType: 'Atemnot',
       handlerName: 'erik',
     });
     const openEndCompleted = makeEmergency({
@@ -447,82 +472,118 @@ describe('Dashboard', () => {
       endedAt: null,
       emergencyType: 'Atemnot',
     });
-    dashboardServiceSpy.getEmergencies.and.returnValue(of([staleActive, sampleList[1], openEndCompleted]));
+    dashboardServiceSpy.getEmergencies.and.returnValue(of([multiDayActive, exactTwoHours, sampleList[1], openEndCompleted]));
     component.loadEmergencies(true);
+    component.nowMs.set(fixedNow);
     fixture.detectChanges();
 
-    const el = fixture.nativeElement as HTMLElement;
-    // Lange offene (>2 Std.) starten eingeklappt und werden nach Aufklappen sichtbar
-    expect(el.querySelector('#stale-active-list')).toBeNull();
-    component.toggleStaleGroup();
-    fixture.detectChanges();
-    expect(el.querySelector('.triage-row.is-stale .stale-chip')?.textContent?.trim()).toBe('Lange offen');
+    expect(component.getTimeframe(multiDayActive).primary).toBe('5 T, 6 Std.');
+    expect(component.getTimeframe(exactTwoHours).primary).toBe('2 Std.');
+    expect(component.getTimeframe(multiDayActive).fullTooltip).toContain('126 Std. 0 Min.');
 
     component.setActiveTab('history');
     fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.history-section')?.textContent).toContain('20 Min.');
     expect(el.querySelector('.history-section')?.textContent).toContain('Ende offen');
     expect(el.querySelector('.history-section')?.textContent).not.toContain('– –');
   });
 
-  it('should filter and sort active triage emergencies via quick-filter chips (F6)', () => {
-    const unassignedActive = makeEmergency({
-      id: 14,
+  it('should filter active emergencies by assignment, duration, search query, and sort columns', () => {
+    const fixedNow = new Date('2026-12-09T12:00:00.000Z').getTime();
+    const under30m = makeEmergency({
+      id: 16,
       status: 'Active',
-      startedAt: new Date(Date.now() - 2 * 60_000).toISOString(),
+      startedAt: new Date(fixedNow - 15 * 60_000).toISOString(),
       endedAt: null,
       handlerName: null,
+      emergencyType: 'Verbrennung',
     });
-    const staleActive = makeEmergency({
-      id: 15,
+    const under2h = makeEmergency({
+      id: 17,
       status: 'Active',
-      startedAt: new Date(Date.now() - 180 * 60_000).toISOString(),
+      startedAt: new Date(fixedNow - 75 * 60_000).toISOString(),
+      endedAt: null,
+      handlerName: 'Clara Huber',
+      emergencyType: 'Sturz',
+    });
+    const over24h = makeEmergency({
+      id: 18,
+      status: 'Active',
+      startedAt: new Date(fixedNow - 1500 * 60_000).toISOString(),
       endedAt: null,
       handlerName: 'Max',
+      emergencyType: 'Atemnot',
     });
-    dashboardServiceSpy.getEmergencies.and.returnValue(of([sampleList[0], unassignedActive, staleActive]));
+    dashboardServiceSpy.getEmergencies.and.returnValue(of([under30m, under2h, over24h]));
     component.loadEmergencies(true);
+    component.nowMs.set(fixedNow);
     fixture.detectChanges();
 
-    expect(component.filteredActiveEmergencies()[0].id).toBe(14);
-    component.onActiveFilterChange('mine');
-    expect(component.filteredActiveEmergencies().map((e) => e.id)).toEqual([10]);
-    component.onActiveFilterChange('stale');
-    expect(component.filteredActiveEmergencies().map((e) => e.id)).toEqual([15]);
+    component.onActiveAssignmentChange('mine');
+    expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([17]);
+
+    component.onActiveAssignmentChange('unassigned');
+    expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([16]);
+
+    component.onActiveAssignmentChange('all');
+    component.onActiveDurationChange('under30m');
+    expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([16]);
+
+    component.onActiveDurationChange('under2h');
+    expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([16, 17]);
+
+    component.onActiveDurationChange('over2h');
+    expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([18]);
+
+    component.onActiveDurationChange('over24h');
+    expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([18]);
+
+    component.resetActiveFilters();
+    component.onActiveSearchInput('#17');
+    expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([17]);
+
+    component.clearActiveSearch();
+    component.toggleActiveSort('id');
+    expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([18, 17, 16]);
+    component.toggleActiveSort('id');
+    expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([16, 17, 18]);
   });
 
-  it('should support keyboard shortcuts (/, 1, 2, R) and batch archive completed selections (F15)', () => {
-    jasmine.clock().install();
-    try {
-      component.onKeyDown(new KeyboardEvent('keydown', { key: '2' }));
-      fixture.detectChanges();
-      expect(component.activeTab()).toBe('history');
+  it('should support keyboard shortcuts (/, 1, 2, R) on the active tab and batch archive completed selections (F15)', () => {
+    // '/' fokussiert im aktiven Tab direkt das aktive Suchfeld
+    const activeSearchEl = fixture.nativeElement.querySelector('#panel-active input[type="search"]') as HTMLInputElement;
+    const activeFocusSpy = spyOn(activeSearchEl, 'focus');
+    component.onKeyDown(new KeyboardEvent('keydown', { key: '/' }));
+    expect(component.activeTab()).toBe('active');
+    expect(activeFocusSpy).toHaveBeenCalled();
 
-      component.onKeyDown(new KeyboardEvent('keydown', { key: '1' }));
-      fixture.detectChanges();
-      expect(component.activeTab()).toBe('active');
+    component.onKeyDown(new KeyboardEvent('keydown', { key: '2' }));
+    fixture.detectChanges();
+    expect(component.activeTab()).toBe('history');
 
-      // '/' wechselt auf Einsatzverlauf und fokussiert das Suchfeld
-      component.onKeyDown(new KeyboardEvent('keydown', { key: '/' }));
-      fixture.detectChanges();
-      expect(component.activeTab()).toBe('history');
-      const searchEl = fixture.nativeElement.querySelector('input[type="search"]') as HTMLInputElement;
-      const focusSpy = spyOn(searchEl, 'focus');
-      jasmine.clock().tick(0);
-      expect(focusSpy).toHaveBeenCalled();
+    const historySearchEl = fixture.nativeElement.querySelector('#panel-history input[type="search"]') as HTMLInputElement;
+    const historyFocusSpy = spyOn(historySearchEl, 'focus');
+    component.onKeyDown(new KeyboardEvent('keydown', { key: '/' }));
+    expect(component.activeTab()).toBe('history');
+    expect(historyFocusSpy).toHaveBeenCalled();
 
-      const initialCalls = dashboardServiceSpy.getEmergencies.calls.count();
-      component.onKeyDown(new KeyboardEvent('keydown', { key: 'r' }));
-      expect(dashboardServiceSpy.getEmergencies.calls.count()).toBe(initialCalls + 1);
+    component.onKeyDown(new KeyboardEvent('keydown', { key: '1' }));
+    fixture.detectChanges();
+    expect(component.activeTab()).toBe('active');
 
-      component.toggleSelection(21);
-      fixture.detectChanges();
-      component.archiveSelectedEmergencies();
-      expect(dashboardServiceSpy.archiveEmergency).toHaveBeenCalledWith(21);
-      expect(component.emergencies().find((e) => e.id === 21)?.isArchived).toBeTrue();
-    } finally {
-      jasmine.clock().uninstall();
-    }
+    component.onKeyDown(new KeyboardEvent('keydown', { key: '2' }));
+    fixture.detectChanges();
+
+    const initialCalls = dashboardServiceSpy.getEmergencies.calls.count();
+    component.onKeyDown(new KeyboardEvent('keydown', { key: 'r' }));
+    expect(dashboardServiceSpy.getEmergencies.calls.count()).toBe(initialCalls + 1);
+
+    component.toggleSelection(21);
+    fixture.detectChanges();
+    component.archiveSelectedEmergencies();
+    expect(dashboardServiceSpy.archiveEmergency).toHaveBeenCalledWith(21);
+    expect(component.emergencies().find((e) => e.id === 21)?.isArchived).toBeTrue();
   });
 
   it('should open active emergencies directly in edit mode and simplify editing modal header (F16)', () => {
@@ -569,8 +630,8 @@ describe('Dashboard', () => {
     freshFixture.destroy();
   });
 
-  it('should collapse stale active emergencies (>2h) by default and provide header live/unassigned jump buttons', () => {
-    const freshActive = makeEmergency({
+  it('should provide header unassigned alert jump button without live-sync pill or redundant section heading', () => {
+    const unassignedActive = makeEmergency({
       id: 31,
       status: 'Active',
       startedAt: new Date(Date.now() - 8 * 60_000).toISOString(),
@@ -578,40 +639,24 @@ describe('Dashboard', () => {
       emergencyType: 'Atemnot',
       handlerName: null,
     });
-    const staleOne = makeEmergency({
-      id: 32,
-      status: 'Active',
-      startedAt: new Date(Date.now() - 180 * 60_000).toISOString(),
-      endedAt: null,
-      emergencyType: 'Sturz',
-      handlerName: 'erik',
-    });
-    dashboardServiceSpy.getEmergencies.and.returnValue(of([freshActive, staleOne, sampleList[1]]));
+    dashboardServiceSpy.getEmergencies.and.returnValue(of([unassignedActive, sampleList[1]]));
     component.loadEmergencies(true);
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelectorAll('#panel-active > .active-triage-surface .triage-row').length).toBe(1);
-    const toggleBtn = el.querySelector('.stale-group-toggle') as HTMLButtonElement;
-    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
-    expect(el.querySelector('#stale-active-list')).toBeNull();
+    expect(el.querySelector('.live-sync-pill')).toBeNull();
+    expect(el.querySelector('.header-live-status')).toBeNull();
+    expect(el.querySelector('.sync-status')).toBeTruthy();
 
-    // Header Unbetreut-Button springt auf Aktive Einsätze mit Unbetreut-Filter
     component.setActiveTab('history');
     fixture.detectChanges();
-    const alertJumpBtn = el.querySelector('.header-live-alert') as HTMLButtonElement;
+    expect(el.querySelector('#panel-history .section-title h2')).toBeNull();
+
+    const alertJumpBtn = el.querySelector('.header-unassigned-alert') as HTMLButtonElement;
     expect(alertJumpBtn.textContent).toContain('1 unbetreut');
     alertJumpBtn.click();
     fixture.detectChanges();
     expect(component.activeTab()).toBe('active');
-    expect(component.activeFilter()).toBe('unassigned');
-
-    // Aufklappen der Lange-offen-Gruppe
-    component.onActiveFilterChange('all');
-    fixture.detectChanges();
-    (el.querySelector('.stale-group-toggle') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(el.querySelector('#stale-active-list')).toBeTruthy();
-    expect(el.querySelectorAll('#stale-active-list .triage-row').length).toBe(1);
+    expect(component.activeAssignmentFilter()).toBe('unassigned');
   });
 });

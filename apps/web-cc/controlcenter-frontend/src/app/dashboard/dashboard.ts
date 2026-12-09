@@ -17,9 +17,9 @@ import {
 } from '../utils/dialog-origin.util';
 
 export type DashboardTab = 'active' | 'history';
-export type DashboardSortColumn = 'incident' | 'handler' | 'startedAt';
-export type ActiveFilterMode = 'all' | 'unassigned' | 'mine' | 'stale';
-export type ActiveSortMode = 'urgency' | 'newest' | 'oldest';
+export type DashboardSortColumn = 'id' | 'incident' | 'handler' | 'startedAt';
+export type ActiveAssignmentFilter = 'all' | 'mine' | 'unassigned';
+export type ActiveDurationFilter = 'all' | 'under30m' | 'under2h' | 'over2h' | 'over24h';
 
 @Component({
   selector: 'app-dashboard',
@@ -78,12 +78,15 @@ export class Dashboard implements OnInit, OnDestroy {
   });
   readonly nowMs = signal<number>(Date.now());
 
-  // Aktive Triage, Tabs, Suche, Filter, Sortierung & Paginierung
+  // Tabs, Suche, Filter, Sortierung & Paginierung
   readonly activeTab = signal<DashboardTab>('active');
-  readonly staleGroupExpanded = signal<boolean>(false);
   private hasUserSelectedTab = false;
-  readonly activeFilter = signal<ActiveFilterMode>('all');
-  readonly activeSort = signal<ActiveSortMode>('urgency');
+  readonly activeSearchQuery = signal<string>('');
+  readonly activeAssignmentFilter = signal<ActiveAssignmentFilter>('all');
+  readonly activeDurationFilter = signal<ActiveDurationFilter>('all');
+  readonly activeSortColumn = signal<DashboardSortColumn>('startedAt');
+  readonly activeSortDirection = signal<'asc' | 'desc'>('desc');
+  @ViewChild('activeSearchInput') activeSearchInput?: ElementRef<HTMLInputElement>;
   readonly searchQuery = signal<string>('');
   readonly dateFilter = signal<'all' | 'today' | '7d' | '30d'>('all');
   readonly typeFilter = signal<string>('all');
@@ -146,59 +149,58 @@ export class Dashboard implements OnInit, OnDestroy {
   readonly mineActiveCount = computed(
     () => this.activeEmergencies().filter((e) => this.isOwnEmergency(e)).length,
   );
-  readonly staleActiveCount = computed(
-    () => this.activeEmergencies().filter((e) => this.isStaleActive(e)).length,
+  readonly hasActiveTabFilters = computed(
+    () =>
+      this.activeSearchQuery().trim().length > 0 ||
+      this.activeAssignmentFilter() !== 'all' ||
+      this.activeDurationFilter() !== 'all',
   );
-  readonly freshActiveCount = computed(
-    () => this.activeEmergencies().filter((e) => !this.isStaleActive(e)).length,
-  );
+
   readonly filteredActiveEmergencies = computed(() => {
-    const mode = this.activeFilter();
-    const sortMode = this.activeSort();
-    const filtered = this.activeEmergencies().filter((e) => {
-      if (mode === 'unassigned') return !e.handlerName?.trim();
-      if (mode === 'mine') return this.isOwnEmergency(e);
-      if (mode === 'stale') return this.isStaleActive(e);
+    const query = this.activeSearchQuery().trim().toLowerCase();
+    const assignment = this.activeAssignmentFilter();
+    const duration = this.activeDurationFilter();
+
+    return this.activeEmergencies().filter((e) => {
+      if (assignment === 'unassigned' && e.handlerName?.trim()) return false;
+      if (assignment === 'mine' && !this.isOwnEmergency(e)) return false;
+
+      if (duration !== 'all') {
+        const elapsed = this.getElapsedMinutes(e);
+        if (elapsed === null) return false;
+        if (duration === 'under30m' && elapsed >= 30) return false;
+        if (duration === 'under2h' && elapsed >= 120) return false;
+        if (duration === 'over2h' && elapsed < 120) return false;
+        if (duration === 'over24h' && elapsed < 1440) return false;
+      }
+
+      if (query) {
+        const tf = this.getTimeframe(e);
+        const haystack = [
+          this.getIncidentTypeLabel(e),
+          this.getLocationLabel(e),
+          e.handlerName?.trim() || 'Nicht zugewiesen',
+          `#${e.id}`,
+          String(e.id),
+          tf.date,
+          tf.primary,
+          tf.secondary,
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(query)) return false;
+      }
+
       return true;
-    });
-
-    return [...filtered].sort((a, b) => {
-      const timeA = new Date(a.startedAt).getTime();
-      const timeB = new Date(b.startedAt).getTime();
-      const safeA = Number.isNaN(timeA) ? 0 : timeA;
-      const safeB = Number.isNaN(timeB) ? 0 : timeB;
-
-      if (sortMode === 'newest') {
-        return safeB - safeA || b.id - a.id;
-      }
-      if (sortMode === 'oldest') {
-        return safeA - safeB || a.id - b.id;
-      }
-
-      // 'urgency': Nicht zugewiesene zuerst, dann frische aktive Einsätze (neueste oben), dann lange offene (>2 Std.)
-      const unA = !a.handlerName?.trim() ? 0 : 1;
-      const unB = !b.handlerName?.trim() ? 0 : 1;
-      if (unA !== unB) return unA - unB;
-
-      const staleA = this.isStaleActive(a) ? 1 : 0;
-      const staleB = this.isStaleActive(b) ? 1 : 0;
-      if (staleA !== staleB) return staleA - staleB;
-
-      if (staleA === 1) {
-        return safeA - safeB || a.id - b.id;
-      }
-      return safeB - safeA || b.id - a.id;
     });
   });
 
-  readonly freshActiveEmergencies = computed(() =>
-    this.filteredActiveEmergencies().filter((e) => !this.isStaleActive(e)),
-  );
-  readonly staleActiveEmergencies = computed(() =>
-    this.filteredActiveEmergencies().filter((e) => this.isStaleActive(e)),
-  );
-  readonly showStaleGroupExpanded = computed(
-    () => this.activeFilter() === 'stale' || this.staleGroupExpanded(),
+  readonly sortedActiveEmergencies = computed(() =>
+    this.sortEmergencyList(
+      [...this.filteredActiveEmergencies()],
+      this.activeSortColumn(),
+      this.activeSortDirection(),
+    ),
   );
 
   readonly completedNonArchivedCount = computed(
@@ -239,8 +241,7 @@ export class Dashboard implements OnInit, OnDestroy {
   readonly availableEmergencyTypes = computed(() => {
     const types = new Set<string>();
     for (const emergency of this.completedEmergencies()) {
-      const label = emergency.emergencyType?.trim() || 'Ohne Einsatzart';
-      types.add(label);
+      types.add(this.getIncidentTypeLabel(emergency));
     }
     return Array.from(types).sort((a, b) => a.localeCompare(b, 'de'));
   });
@@ -280,16 +281,15 @@ export class Dashboard implements OnInit, OnDestroy {
       }
 
       if (type !== 'all' && this.availableEmergencyTypes().includes(type)) {
-        const label = emergency.emergencyType?.trim() || 'Ohne Einsatzart';
-        if (label !== type) return false;
+        if (this.getIncidentTypeLabel(emergency) !== type) return false;
       }
 
       if (query) {
         const tf = this.getTimeframe(emergency);
         const haystack = [
-          emergency.emergencyType || 'Ohne Einsatzart',
+          this.getIncidentTypeLabel(emergency),
           this.getLocationLabel(emergency),
-          emergency.handlerName || 'Nicht zugewiesen',
+          emergency.handlerName?.trim() || 'Nicht zugewiesen',
           `#${emergency.id}`,
           String(emergency.id),
           tf.date,
@@ -304,17 +304,27 @@ export class Dashboard implements OnInit, OnDestroy {
     });
   });
 
-  readonly sortedCompletedEmergencies = computed(() => {
-    const items = [...this.filteredCompletedEmergencies()];
-    const column = this.sortColumn();
-    const factor = this.sortDirection() === 'asc' ? 1 : -1;
+  readonly sortedCompletedEmergencies = computed(() =>
+    this.sortEmergencyList(
+      [...this.filteredCompletedEmergencies()],
+      this.sortColumn(),
+      this.sortDirection(),
+    ),
+  );
+
+  private sortEmergencyList(
+    items: DashboardEmergency[],
+    column: DashboardSortColumn,
+    direction: 'asc' | 'desc',
+  ): DashboardEmergency[] {
+    const factor = direction === 'asc' ? 1 : -1;
 
     return items.sort((a, b) => {
       let cmp = 0;
-      if (column === 'incident') {
-        const labelA = this.getPrimaryHeadline(a);
-        const labelB = this.getPrimaryHeadline(b);
-        cmp = labelA.localeCompare(labelB, 'de');
+      if (column === 'id') {
+        cmp = a.id - b.id;
+      } else if (column === 'incident') {
+        cmp = this.getIncidentTypeLabel(a).localeCompare(this.getIncidentTypeLabel(b), 'de');
       } else if (column === 'handler') {
         const handlerA = a.handlerName?.trim() || '';
         const handlerB = b.handlerName?.trim() || '';
@@ -330,7 +340,7 @@ export class Dashboard implements OnInit, OnDestroy {
       if (cmp !== 0) return cmp * factor;
       return (a.id - b.id) * factor;
     });
-  });
+  }
 
   readonly totalFilteredCount = computed(() => this.sortedCompletedEmergencies().length);
   readonly totalPages = computed(() =>
@@ -358,26 +368,56 @@ export class Dashboard implements OnInit, OnDestroy {
 
   jumpToLiveEmergencies(onlyUnassigned = false): void {
     this.setActiveTab('active');
-    this.activeFilter.set(onlyUnassigned ? 'unassigned' : 'all');
+    this.activeAssignmentFilter.set(onlyUnassigned ? 'unassigned' : 'all');
   }
 
-  toggleStaleGroup(): void {
-    if (this.activeFilter() === 'stale') {
-      this.activeFilter.set('all');
-      this.staleGroupExpanded.set(false);
-      return;
+  onActiveSearchInput(value: string): void {
+    this.activeSearchQuery.set(value);
+  }
+
+  clearActiveSearch(): void {
+    this.activeSearchQuery.set('');
+  }
+
+  onActiveAssignmentChange(mode: ActiveAssignmentFilter): void {
+    this.activeAssignmentFilter.set(mode);
+  }
+
+  onActiveDurationChange(value: string): void {
+    if (
+      value === 'all' ||
+      value === 'under30m' ||
+      value === 'under2h' ||
+      value === 'over2h' ||
+      value === 'over24h'
+    ) {
+      this.activeDurationFilter.set(value);
     }
-    this.staleGroupExpanded.update((expanded) => !expanded);
   }
 
-  onActiveFilterChange(mode: ActiveFilterMode): void {
-    this.activeFilter.set(mode);
+  resetActiveFilters(): void {
+    this.activeSearchQuery.set('');
+    this.activeAssignmentFilter.set('all');
+    this.activeDurationFilter.set('all');
   }
 
-  onActiveSortChange(value: string): void {
-    if (value === 'urgency' || value === 'newest' || value === 'oldest') {
-      this.activeSort.set(value);
+  toggleActiveSort(column: DashboardSortColumn): void {
+    if (this.activeSortColumn() === column) {
+      this.activeSortDirection.update((dir) => (dir === 'asc' ? 'desc' : 'asc'));
+    } else {
+      this.activeSortColumn.set(column);
+      this.activeSortDirection.set(column === 'startedAt' || column === 'id' ? 'desc' : 'asc');
     }
+  }
+
+  getActiveAriaSort(column: DashboardSortColumn): 'ascending' | 'descending' | 'none' {
+    if (this.activeSortColumn() !== column) return 'none';
+    return this.activeSortDirection() === 'asc' ? 'ascending' : 'descending';
+  }
+
+  getActiveSortIcon(column: DashboardSortColumn): string {
+    if (this.activeSortColumn() !== column) return 'unfold_more';
+    return this.activeSortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward';
   }
 
   onSearchInput(value: string): void {
@@ -421,7 +461,7 @@ export class Dashboard implements OnInit, OnDestroy {
       this.sortDirection.update((dir) => (dir === 'asc' ? 'desc' : 'asc'));
     } else {
       this.sortColumn.set(column);
-      this.sortDirection.set(column === 'startedAt' ? 'desc' : 'asc');
+      this.sortDirection.set(column === 'startedAt' || column === 'id' ? 'desc' : 'asc');
     }
     this.currentPage.set(1);
   }
@@ -471,42 +511,37 @@ export class Dashboard implements OnInit, OnDestroy {
     return Boolean(emergency.address?.trim());
   }
 
-  getPrimaryHeadline(emergency: DashboardEmergency): string {
-    const type = emergency.emergencyType?.trim();
-    if (type) return type;
-    const addr = emergency.address?.trim();
-    if (addr) return addr;
-    return `Notruf #${emergency.id}`;
-  }
-
-  getSecondaryAddress(emergency: DashboardEmergency): string | null {
-    if (this.hasEmergencyType(emergency) && this.hasAddress(emergency)) {
-      return emergency.address!.trim();
-    }
-    return null;
+  getIncidentTypeLabel(emergency: DashboardEmergency): string {
+    return emergency.emergencyType?.trim() || 'Nicht klassifiziert';
   }
 
   getLocationLabel(emergency: DashboardEmergency): string {
-    if (emergency.address?.trim()) {
-      return emergency.address;
-    }
-
-    return 'Kein Standort erfasst';
+    return emergency.address?.trim() || 'Kein Standort';
   }
 
-  isStaleActive(emergency: DashboardEmergency): boolean {
-    if (emergency.status !== 'Active' || emergency.endedAt) return false;
+  getElapsedMinutes(emergency: DashboardEmergency): number | null {
     const startMs = new Date(emergency.startedAt).getTime();
-    if (Number.isNaN(startMs)) return false;
-    return Math.floor((this.nowMs() - startMs) / 60000) >= 120;
+    if (Number.isNaN(startMs)) return null;
+    if (emergency.endedAt) {
+      const endMs = new Date(emergency.endedAt).getTime();
+      if (!Number.isNaN(endMs)) {
+        return Math.max(0, Math.floor((endMs - startMs) / 60000));
+      }
+    }
+    return Math.max(0, Math.floor((this.nowMs() - startMs) / 60000));
   }
 
   private formatDuration(totalMinutes: number): string {
     if (totalMinutes < 1) return '< 1 Min.';
     if (totalMinutes < 60) return `${totalMinutes} Min.`;
+    if (totalMinutes >= 1440) {
+      const days = Math.floor(totalMinutes / 1440);
+      const remHours = Math.floor((totalMinutes % 1440) / 60);
+      return remHours > 0 ? `${days} T, ${remHours} Std.` : `${days} T`;
+    }
     const hours = Math.floor(totalMinutes / 60);
     const mins = totalMinutes % 60;
-    return `${hours} Std. ${mins} Min.`;
+    return mins > 0 ? `${hours} Std. ${mins} Min.` : `${hours} Std.`;
   }
 
   getTimeframe(emergency: DashboardEmergency): {
@@ -514,16 +549,24 @@ export class Dashboard implements OnInit, OnDestroy {
     range: string;
     primary: string;
     secondary: string;
+    fullTooltip: string;
     isOngoing: boolean;
-    isStale: boolean;
   } {
     const start = new Date(emergency.startedAt);
     if (Number.isNaN(start.getTime())) {
-      return { date: '–', range: '–', primary: '–', secondary: '–', isOngoing: false, isStale: false };
+      return {
+        date: '–',
+        range: '–',
+        primary: '–',
+        secondary: '–',
+        fullTooltip: 'Kein gültiger Zeitstempel',
+        isOngoing: false,
+      };
     }
 
     const pad2 = (n: number): string => String(n).padStart(2, '0');
-    const dateStr = `${pad2(start.getDate())}.${pad2(start.getMonth() + 1)}.${start.getFullYear()}`;
+    const shortDateStr = `${pad2(start.getDate())}.${pad2(start.getMonth() + 1)}.`;
+    const dateStr = `${shortDateStr}${start.getFullYear()}`;
     const startTime = `${pad2(start.getHours())}:${pad2(start.getMinutes())}`;
 
     if (!emergency.endedAt) {
@@ -535,14 +578,17 @@ export class Dashboard implements OnInit, OnDestroy {
           start.getFullYear() === now.getFullYear() &&
           start.getMonth() === now.getMonth() &&
           start.getDate() === now.getDate();
-        const sinceText = isToday ? `seit ${startTime}` : `seit ${dateStr}, ${startTime}`;
+        const sinceText = isToday ? `seit ${startTime}` : `seit ${shortDateStr}, ${startTime}`;
+        const exactHours = Math.floor(elapsedMin / 60);
+        const exactMins = elapsedMin % 60;
+        const fullTooltip = `Gestartet am ${dateStr} um ${startTime} Uhr (${exactHours} Std. ${exactMins} Min.)`;
         return {
           date: dateStr,
-          range: `${startTime} – laufend (seit ${durationText})`,
+          range: `${startTime} – laufend (${durationText})`,
           primary: durationText,
           secondary: sinceText,
+          fullTooltip,
           isOngoing: true,
-          isStale: elapsedMin >= 120,
         };
       }
       const openEndText = `ab ${startTime} · Ende offen`;
@@ -551,8 +597,8 @@ export class Dashboard implements OnInit, OnDestroy {
         range: openEndText,
         primary: dateStr,
         secondary: openEndText,
+        fullTooltip: `Gestartet am ${dateStr} um ${startTime} Uhr (Ende offen)`,
         isOngoing: false,
-        isStale: false,
       };
     }
 
@@ -564,8 +610,8 @@ export class Dashboard implements OnInit, OnDestroy {
         range: openEndText,
         primary: dateStr,
         secondary: openEndText,
+        fullTooltip: `Gestartet am ${dateStr} um ${startTime} Uhr (Ende offen)`,
         isOngoing: false,
-        isStale: false,
       };
     }
 
@@ -577,17 +623,18 @@ export class Dashboard implements OnInit, OnDestroy {
     const durationMin = Math.max(0, Math.round((end.getTime() - start.getTime()) / 60000));
     const durationLabel = this.formatDuration(durationMin);
 
+    const endDateShort = `${pad2(end.getDate())}.${pad2(end.getMonth() + 1)}.`;
     const range = sameDay
       ? `${startTime} – ${endTime} · ${durationLabel}`
-      : `${startTime} – ${pad2(end.getDate())}.${pad2(end.getMonth() + 1)}. ${endTime} · ${durationLabel}`;
+      : `${startTime} – ${endDateShort} ${endTime} · ${durationLabel}`;
 
     return {
       date: dateStr,
       range,
       primary: dateStr,
       secondary: range,
+      fullTooltip: `${dateStr}, ${startTime} – ${sameDay ? '' : `${endDateShort}${end.getFullYear()}, `}${endTime} (${durationLabel})`,
       isOngoing: false,
-      isStale: false,
     };
   }
 
@@ -743,9 +790,8 @@ export class Dashboard implements OnInit, OnDestroy {
 
     if (event.key === '/') {
       event.preventDefault();
-      if (this.activeTab() !== 'history') {
-        this.setActiveTab('history');
-        setTimeout(() => this.searchInput?.nativeElement?.focus(), 0);
+      if (this.activeTab() === 'active') {
+        this.activeSearchInput?.nativeElement?.focus();
       } else {
         this.searchInput?.nativeElement?.focus();
       }
@@ -776,6 +822,12 @@ export class Dashboard implements OnInit, OnDestroy {
   onEscapeKey(): void {
     if (document.querySelector('.alarm-overlay')) return;
     if (!this.selectedEmergency()) {
+      if (this.activeTab() === 'active') {
+        if (this.activeSearchQuery().trim().length > 0) {
+          this.clearActiveSearch();
+        }
+        return;
+      }
       if (this.selectedCount() > 0) {
         this.clearSelection();
       } else if (this.searchQuery().trim().length > 0) {
