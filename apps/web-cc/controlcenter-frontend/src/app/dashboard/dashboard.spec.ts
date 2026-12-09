@@ -634,8 +634,31 @@ describe('Dashboard', () => {
     fixture.detectChanges();
     expect(component.activeTab()).toBe('active');
 
-    component.onKeyDown(new KeyboardEvent('keydown', { key: '2' }));
+    // ArrowRight / ArrowLeft wechseln zwischen den beiden Tabs (außerhalb und innerhalb der Tablist)
+    component.onKeyDown(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
     fixture.detectChanges();
+    expect(component.activeTab()).toBe('history');
+
+    component.onKeyDown(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+    fixture.detectChanges();
+    expect(component.activeTab()).toBe('active');
+
+    // In der Tablist schaltet ArrowRight um und verschiebt den Fokus auf den neuen Tab-Button
+    const tabActiveEl = fixture.nativeElement.querySelector('#tab-active') as HTMLButtonElement;
+    const tabHistoryEl = fixture.nativeElement.querySelector('#tab-history') as HTMLButtonElement;
+    const tabHistoryFocusSpy = spyOn(tabHistoryEl, 'focus');
+    const inTabEvent = new KeyboardEvent('keydown', { key: 'ArrowRight' });
+    Object.defineProperty(inTabEvent, 'target', { value: tabActiveEl });
+    component.onKeyDown(inTabEvent);
+    fixture.detectChanges();
+    expect(component.activeTab()).toBe('history');
+    expect(tabHistoryFocusSpy).toHaveBeenCalled();
+
+    // Innerhalb eines Eingabefelds bleiben ArrowLeft/ArrowRight für den Cursor erhalten
+    const insideInputEvent = new KeyboardEvent('keydown', { key: 'ArrowLeft' });
+    Object.defineProperty(insideInputEvent, 'target', { value: historySearchEl });
+    component.onKeyDown(insideInputEvent);
+    expect(component.activeTab()).toBe('history');
 
     const initialCalls = dashboardServiceSpy.getEmergencies.calls.count();
     component.onKeyDown(new KeyboardEvent('keydown', { key: 'r' }));

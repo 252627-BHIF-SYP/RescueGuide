@@ -87,6 +87,8 @@ export class Dashboard implements OnInit, OnDestroy {
   readonly activePageSize = signal<number>(10);
   readonly activeCurrentPage = signal<number>(1);
   @ViewChild('activeSearchInput') activeSearchInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('tabActiveBtn') tabActiveBtn?: ElementRef<HTMLButtonElement>;
+  @ViewChild('tabHistoryBtn') tabHistoryBtn?: ElementRef<HTMLButtonElement>;
   readonly searchQuery = signal<string>('');
   readonly dateFilter = signal<'all' | 'today' | '7d' | '30d'>('all');
   readonly typeFilter = signal<string>('all');
@@ -807,6 +809,22 @@ export class Dashboard implements OnInit, OnDestroy {
       target &&
       (target.matches('input, textarea, select') || target.isContentEditable)
     ) {
+      return;
+    }
+
+    if (!event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      event.preventDefault();
+      const inTablist = Boolean(target?.closest('.workspace-tabs'));
+      const nextTab: DashboardTab = inTablist
+        ? (this.activeTab() === 'active' ? 'history' : 'active')
+        : (event.key === 'ArrowLeft' ? 'active' : 'history');
+      this.setActiveTab(nextTab);
+      if (inTablist) {
+        (nextTab === 'active'
+          ? this.tabActiveBtn
+          : this.tabHistoryBtn
+        )?.nativeElement?.focus();
+      }
       return;
     }
 
