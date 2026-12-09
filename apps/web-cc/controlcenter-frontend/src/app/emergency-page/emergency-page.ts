@@ -11,9 +11,8 @@ import {
   HostListener,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription } from 'rxjs';
+import { Subscription, switchMap } from 'rxjs';
 import { CommonModule } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { MatIcon } from '@angular/material/icon';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
@@ -51,7 +50,6 @@ export class EmergencyPage implements OnInit, OnDestroy {
   @ViewChild('shortcutsCloseBtn') shortcutsCloseBtn?: ElementRef<HTMLButtonElement>;
   @ViewChild('tabChecklistBtn') tabChecklistBtn?: ElementRef<HTMLButtonElement>;
   @ViewChild('tabPlansBtn') tabPlansBtn?: ElementRef<HTMLButtonElement>;
-  @ViewChild('reviewKeepBtn') reviewKeepBtn?: ElementRef<HTMLButtonElement>;
   @ViewChild('coordsText') coordsTextEl?: ElementRef<HTMLElement>;
 
   // Tab State & Video Orientation
@@ -151,10 +149,10 @@ export class EmergencyPage implements OnInit, OnDestroy {
   hasUnsavedChanges = signal<boolean>(false);
   isFinishingReview = signal<boolean>(false);
   reviewSaveError = signal<string>('');
-  showReviewExitConfirm = signal<boolean>(false);
+  confirmingForceExit = signal<boolean>(false);
+  geocodeFallbackActive = signal<boolean>(false);
   private initialReviewProtocolSnapshot = '';
 
-  private http = inject(HttpClient);
   private router = inject(Router);
   public locationService = inject(LocationService);
   public emergencyService = inject(EmergencyService);
@@ -172,10 +170,16 @@ export class EmergencyPage implements OnInit, OnDestroy {
   durationSeconds = this.emergencyService.durationSeconds;
   emergencyData = this.emergencyService.protocol;
 
+  activeMeta = computed(() => ({
+    emergencyId: this.emergencyService.activeEmergencyId(),
+    endedAt: null,
+    status: 'Aktiv',
+  }));
+
   reviewMeta = computed(() => ({
     emergencyId: this.endedEmergencyId() || this.emergencyService.activeEmergencyId(),
     endedAt: this.emergencyEndedAt(),
-    status: 'Abgeschlossen',
+    status: 'Nachbearbeitung',
   }));
 
   private pollingInterval: ReturnType<typeof setInterval> | undefined;
@@ -376,13 +380,9 @@ export class EmergencyPage implements OnInit, OnDestroy {
     }
 
     if (this.isPostEmergencyReview()) {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && this.confirmingForceExit()) {
         event.preventDefault();
-        if (this.showReviewExitConfirm()) {
-          this.cancelCloseReview();
-        } else {
-          this.requestCloseReview();
-        }
+        this.cancelForceExitReview();
       }
       return;
     }
@@ -474,12 +474,12 @@ export class EmergencyPage implements OnInit, OnDestroy {
     }
     this.instructionFlow.reset();
 
-    // Protokoll im Backend schließen, aber Session für Nachbearbeitung behalten! (Issue 133)
+    // Protokoll für Nachbearbeitung offen halten (Backend-Abschluss erst beim Beenden des Reviews, F28)
     this.emergencyService.endEmergency(true);
-    this.initialReviewProtocolSnapshot = JSON.stringify(this.emergencyData());
+    this.initialReviewProtocolSnapshot = JSON.stringify({ ...this.emergencyData() });
     this.hasUnsavedChanges.set(false);
     this.reviewSaveError.set('');
-    this.showReviewExitConfirm.set(false);
+    this.confirmingForceExit.set(false);
     this.isFinishingReview.set(false);
     this.isPostEmergencyReview.set(true);
   }
@@ -487,65 +487,58 @@ export class EmergencyPage implements OnInit, OnDestroy {
   onReviewProtocolChanged(updated: EmergencyProtocol): void {
     this.emergencyService.protocol.set(updated);
     this.reviewSaveError.set('');
-    this.showReviewExitConfirm.set(false);
+    this.confirmingForceExit.set(false);
     this.hasUnsavedChanges.set(JSON.stringify(updated) !== this.initialReviewProtocolSnapshot);
   }
 
-  requestCloseReview(): void {
+  requestForceExitReview(): void {
     if (this.isFinishingReview()) return;
-    if (!this.hasUnsavedChanges()) {
-      this.finishReviewAndExit();
-      return;
-    }
-    this.showReviewExitConfirm.set(true);
-    setTimeout(() => this.reviewKeepBtn?.nativeElement?.focus(), 0);
+    this.confirmingForceExit.set(true);
   }
 
-  cancelCloseReview(): void {
-    this.showReviewExitConfirm.set(false);
+  cancelForceExitReview(): void {
+    this.confirmingForceExit.set(false);
   }
 
   dismissReviewSaveError(): void {
     this.reviewSaveError.set('');
+    this.confirmingForceExit.set(false);
   }
 
   exportPdf() {
-    const meta = {
-      emergencyId: this.endedEmergencyId() || this.emergencyService.activeEmergencyId(),
-      startedAt: null,
-      endedAt: this.emergencyEndedAt(),
-      status: 'Abgeschlossen',
-    };
-    this.pdfExportService.exportProtocol(this.emergencyData(), meta);
+    this.pdfExportService.exportProtocol(this.emergencyData(), this.reviewMeta());
   }
 
   finishReviewAndExit() {
     if (this.isFinishingReview()) return;
 
     this.reviewSaveError.set('');
-    this.showReviewExitConfirm.set(false);
+    this.confirmingForceExit.set(false);
     this.isFinishingReview.set(true);
 
-    this.emergencyService.saveActiveProtocol().subscribe({
-      next: () => {
-        this.isFinishingReview.set(false);
-        this.emergencyService.clearActiveEmergency();
-        this.router.navigate(['/dashboard']);
-      },
-      error: (err) => {
-        console.error('Fehler beim abschließenden Speichern des Protokolls', err);
-        this.isFinishingReview.set(false);
-        this.reviewSaveError.set(
-          'Das Einsatzprotokoll konnte nicht gespeichert werden. Bitte erneut versuchen.',
-        );
-      },
-    });
+    this.emergencyService
+      .saveActiveProtocol()
+      .pipe(switchMap(() => this.emergencyService.closeActiveEmergency()))
+      .subscribe({
+        next: () => {
+          this.isFinishingReview.set(false);
+          this.emergencyService.clearActiveEmergency();
+          this.router.navigate(['/dashboard']);
+        },
+        error: (err) => {
+          console.error('Fehler beim abschließenden Speichern des Protokolls', err);
+          this.isFinishingReview.set(false);
+          this.reviewSaveError.set(
+            'Das Einsatzprotokoll konnte nicht gespeichert werden. Bitte erneut versuchen.',
+          );
+        },
+      });
   }
 
   forceExitReviewToDashboard(): void {
     if (this.isFinishingReview()) return;
     this.reviewSaveError.set('');
-    this.showReviewExitConfirm.set(false);
+    this.confirmingForceExit.set(false);
     this.emergencyService.clearActiveEmergency();
     this.router.navigate(['/dashboard']);
   }
@@ -609,41 +602,29 @@ export class EmergencyPage implements OnInit, OnDestroy {
     if (this.isPostEmergencyReview() || this.endedEmergencyId() !== null) {
       return;
     }
-    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`;
     this.geocodeRequestSub?.unsubscribe();
-    this.geocodeRequestSub = this.http
-      .get<any>(url, { headers: { 'Accept-Language': 'de' } })
+    this.geocodeRequestSub = this.locationService
+      .reverseGeocode(lat, lng)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
           if (this.isPostEmergencyReview() || this.endedEmergencyId() !== null) {
             return;
           }
-          if (res && res.address) {
-            const addr = res.address;
-            const road = addr.road || addr.pedestrian || addr.street || addr.suburb || '';
-            const houseNumber = addr.house_number ? ` ${addr.house_number}` : '';
-            const postcode = addr.postcode ? `${addr.postcode} ` : '';
-            const city = addr.city || addr.town || addr.village || addr.municipality || '';
-
-            let formatted = '';
-            if (road && city) {
-              formatted = `${road}${houseNumber}, ${postcode}${city}`.trim();
-            } else if (res.display_name) {
-              formatted = res.display_name.split(',').slice(0, 3).join(',').trim();
+          const formatted = res?.address?.trim() ?? '';
+          if (formatted) {
+            this.geocodedAddress.set(formatted);
+            this.geocodeFallbackActive.set(false);
+            // Wenn das Notfallprotokoll noch keine Adresse hat, automatisch befüllen
+            if (!this.emergencyService.protocol().address) {
+              this.emergencyService.updateProtocol({ address: formatted });
             }
-
-            if (formatted) {
-              this.geocodedAddress.set(formatted);
-              // Wenn das Notfallprotokoll noch keine Adresse hat, automatisch befüllen
-              if (!this.emergencyService.protocol().address) {
-                this.emergencyService.updateProtocol({ address: formatted });
-              }
-            }
+          } else {
+            this.geocodeFallbackActive.set(true);
           }
         },
         error: () => {
-          // Stiller Fallback bei Netzwerk- oder Rate-Limit-Fehlern
+          this.geocodeFallbackActive.set(true);
         },
       });
   }
@@ -653,8 +634,10 @@ export class EmergencyPage implements OnInit, OnDestroy {
   }
 
   formatTime(seconds: number): string {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m}:${s.toString().padStart(2, '0')}`;
+    const safe = Math.max(0, Math.floor(seconds));
+    const h = Math.floor(safe / 3600);
+    const m = Math.floor((safe % 3600) / 60);
+    const s = safe % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
 }

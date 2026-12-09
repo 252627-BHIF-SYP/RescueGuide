@@ -1,11 +1,11 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { EmergencyPage } from './emergency-page';
 import { SignalingService } from '../services/signaling.service';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 describe('EmergencyPage', () => {
   let component: EmergencyPage;
@@ -133,7 +133,7 @@ describe('EmergencyPage', () => {
     expect(component.activeTab).toBe('checklist');
   });
 
-  it('should keep post-emergency review open on backdrop click and ask confirmation on close button (F2)', () => {
+  it('should keep post-emergency review open on backdrop click and render export/finish actions in modal header without close X or footer (F28)', () => {
     component.isPostEmergencyReview.set(true);
     fixture.detectChanges();
 
@@ -143,14 +143,13 @@ describe('EmergencyPage', () => {
     backdrop.click();
     fixture.detectChanges();
     expect(component.isPostEmergencyReview()).toBeTrue();
-    expect(component.showReviewExitConfirm()).toBeFalse();
 
-    const closeBtn = compiled.querySelector('.protocol-modal .btn-close-modal') as HTMLButtonElement;
-    component.hasUnsavedChanges.set(true);
-    closeBtn.click();
-    fixture.detectChanges();
-    expect(component.isPostEmergencyReview()).toBeTrue();
-    expect(component.showReviewExitConfirm()).toBeTrue();
+    expect(compiled.querySelector('.protocol-modal .btn-close-modal')).toBeNull();
+    expect(compiled.querySelector('.protocol-modal .modal-footer')).toBeNull();
+    const headerActions = compiled.querySelector('.protocol-modal .modal-header .modal-header-actions') as HTMLElement;
+    expect(headerActions).toBeTruthy();
+    expect(headerActions.querySelector('.btn-export-pdf')).toBeTruthy();
+    expect(headerActions.querySelector('.btn-finish-dashboard')).toBeTruthy();
   });
 
   it('should open map pop-out directly from header Karte button without modal and close cleanly (#168)', () => {
@@ -232,7 +231,7 @@ describe('EmergencyPage', () => {
     expect(component.isMapPoppedOut()).toBeFalse();
   });
 
-  it('should place role="alertdialog" on confirm-modal-card and style review exit primary banner (F5, F10)', () => {
+  it('should place role="alertdialog" on confirm-modal-card and render primary finish action in review modal header (F5, F28)', () => {
     component.showEndConfirm.set(true);
     fixture.detectChanges();
 
@@ -244,10 +243,9 @@ describe('EmergencyPage', () => {
 
     component.showEndConfirm.set(false);
     component.isPostEmergencyReview.set(true);
-    component.showReviewExitConfirm.set(true);
     fixture.detectChanges();
 
-    expect(compiled.querySelector('.rg-confirm-banner--primary .rg-confirm-primary')).toBeTruthy();
+    expect(compiled.querySelector('.protocol-modal .modal-header .btn-finish-dashboard')).toBeTruthy();
   });
 
   it('should ignore Escape key when an incoming alarm overlay is active (F2)', () => {
@@ -279,28 +277,6 @@ describe('EmergencyPage', () => {
     tablist.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', cancelable: true }));
     fixture.detectChanges();
     expect(component.activeTab).toBe('checklist');
-  });
-
-  it('should finish review directly when requestCloseReview is called without unsaved changes (Critique #4)', () => {
-    const exitSpy = spyOn(component, 'finishReviewAndExit');
-    component.hasUnsavedChanges.set(false);
-    component.showReviewExitConfirm.set(false);
-
-    component.requestCloseReview();
-
-    expect(exitSpy).toHaveBeenCalledTimes(1);
-    expect(component.showReviewExitConfirm()).toBeFalse();
-  });
-
-  it('should prompt exit confirmation when requestCloseReview is called with unsaved changes (Critique #4)', () => {
-    const exitSpy = spyOn(component, 'finishReviewAndExit');
-    component.hasUnsavedChanges.set(true);
-    component.showReviewExitConfirm.set(false);
-
-    component.requestCloseReview();
-
-    expect(exitSpy).not.toHaveBeenCalled();
-    expect(component.showReviewExitConfirm()).toBeTrue();
   });
 
   it('should not mark copiedCoords true when clipboard fails and show role="alert" (F7)', async () => {
@@ -380,5 +356,76 @@ describe('EmergencyPage', () => {
     const popover = compiled.querySelector('#header-shortcuts-popover') as HTMLElement;
     expect(popover.textContent).toContain('Live-Video-Fenster');
     expect(popover.textContent).toContain('Video 90° drehen');
+  });
+
+  it('should not render an autosave status chip in the emergency header (removed per user review)', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.autosave-status-chip')).toBeNull();
+  });
+
+  it('should separate activeMeta and reviewMeta, unify review labels in header, and require 2-step confirmation for force exit on error (F28)', () => {
+    expect(component.activeMeta().status).toBe('Aktiv');
+    expect(component.reviewMeta().status).toBe('Nachbearbeitung');
+
+    component.emergencyService.activeEmergencyId.set(105);
+    component.emergencyService.activeProtocolId.set(205);
+    component.endCall();
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.modal-status-pill.is-review')?.textContent?.trim()).toBe('Nachbearbeitung');
+    expect(compiled.querySelector('.modal-header .btn-finish-dashboard')?.textContent).toContain('Protokoll abschließen');
+    expect(compiled.querySelector('.modal-header .btn-export-pdf')?.textContent).toContain('Protokoll exportieren');
+
+    // Force exit on error requires 2-step confirmation
+    component.reviewSaveError.set('Fehler beim Speichern');
+    fixture.detectChanges();
+    const forceExitBtn = compiled.querySelector('.btn-force-exit-review') as HTMLButtonElement;
+    expect(forceExitBtn).toBeTruthy();
+    forceExitBtn.click();
+    fixture.detectChanges();
+    expect(component.confirmingForceExit()).toBeTrue();
+    expect(compiled.querySelector('.btn-confirm-force-exit')).toBeTruthy();
+  });
+
+  it('should save protocol before closing active emergency on finishReviewAndExit (F28)', () => {
+    const order: string[] = [];
+    spyOn(component.emergencyService, 'saveActiveProtocol').and.callFake(() => {
+      order.push('save');
+      return of({});
+    });
+    spyOn(component.emergencyService, 'closeActiveEmergency').and.callFake(() => {
+      order.push('close');
+      return of({});
+    });
+
+    component.finishReviewAndExit();
+    expect(order).toEqual(['save', 'close']);
+  });
+
+  it('should show emergency #ID, HH:MM:SS timer with role="timer", and proxy reverse-geocoding via LocationService with fallback indicator (F63)', () => {
+    component.emergencyService.activeEmergencyId.set(42);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.header-emergency-id')?.textContent?.trim()).toBe('#42');
+
+    expect(component.formatTime(75)).toBe('00:01:15');
+    expect(component.formatTime(4504)).toBe('01:15:04');
+    const timerBox = compiled.querySelector('.timer-box') as HTMLElement;
+    expect(timerBox.getAttribute('role')).toBe('timer');
+
+    const httpMock = TestBed.inject(HttpTestingController);
+    const reverseSpy = spyOn(component.locationService, 'reverseGeocode').and.returnValue(
+      throwError(() => new Error('Network error')),
+    );
+
+    (component as any).applyLocation({ userId: 'u1', latitude: 48.2082, longitude: 16.3738 });
+    fixture.detectChanges();
+
+    expect(reverseSpy).toHaveBeenCalledWith(48.2082, 16.3738);
+    expect(httpMock.match((r) => r.url.includes('nominatim.openstreetmap.org')).length).toBe(0);
+    expect(component.geocodeFallbackActive()).toBeTrue();
+    expect(compiled.querySelector('.geocode-fallback-hint')).toBeTruthy();
   });
 });

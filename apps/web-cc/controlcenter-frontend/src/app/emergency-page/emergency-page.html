@@ -2,9 +2,14 @@
   <!-- Top Unified Header Bar with workspace-centered mode switcher -->
   <header class="page-header-bar" [class.video-landscape]="videoOrientation() === 'landscape'"
     [class.video-popped-out]="isVideoPoppedOut()">
-    <!-- Zone 1 (Left): Logo + Location & Map -->
+    <!-- Zone 1 (Left): Logo + Einsatz-ID + Location & Map -->
     <div class="header-left">
       <img src="assets/logo.png" alt="RescueGuide+" class="header-brand-logo" />
+      @if (emergencyService.activeEmergencyId() !== null) {
+        <span class="header-emergency-id" [title]="'Aktive Einsatz-ID #' + emergencyService.activeEmergencyId()">
+          #{{ emergencyService.activeEmergencyId() }}
+        </span>
+      }
       <div class="header-left-divider" aria-hidden="true"></div>
 
       <div class="compact-loc-pill">
@@ -19,6 +24,12 @@
           <div class="loc-meta-line">
             @if (latitude() !== null && longitude() !== null) {
             <span #coordsText class="coords-text">{{ formattedCoordinates() }}</span>
+            }
+            @if (geocodeFallbackActive() && !emergencyData().address.trim() && !geocodedAddress()) {
+            <span class="geocode-fallback-hint" role="status"
+              title="Automatische Adressauflösung aktuell nicht verfügbar – GPS-Koordinaten bleiben aktiv">
+              GPS-Fallback
+            </span>
             }
           </div>
         </div>
@@ -162,7 +173,8 @@
 
       <div class="header-right-divider" aria-hidden="true"></div>
 
-      <div class="timer-box" title="Einsatzdauer" [attr.aria-label]="'Einsatzdauer: ' + formatTime(durationSeconds())">
+      <div class="timer-box" role="timer" aria-live="off" title="Einsatzdauer"
+        [attr.aria-label]="'Einsatzdauer: ' + formatTime(durationSeconds())">
         <mat-icon class="timer-icon" aria-hidden="true">schedule</mat-icon>
         <span class="timer-value">{{ formatTime(durationSeconds()) }}</span>
       </div>
@@ -230,7 +242,7 @@
       <div class="workspace-tab-content">
         <div id="tab-panel-checklist" class="tab-pane" role="tabpanel" aria-labelledby="tab-checklist"
           [class.tab-hidden]="activeTab !== 'checklist'">
-          <app-emergency-checklist [emergencyData]="emergencyData()" [meta]="reviewMeta()"
+          <app-emergency-checklist [emergencyData]="emergencyData()" [meta]="activeMeta()"
             [syncActiveSession]="true"></app-emergency-checklist>
         </div>
         <div id="tab-panel-plans" class="tab-pane" role="tabpanel" aria-labelledby="tab-plans"
@@ -294,8 +306,10 @@
           </div>
           <div class="title-text">
             <div class="title-primary-row">
-              <h2 id="review-modal-title">Einsatzprotokoll</h2>
-              <span class="modal-status-pill is-completed">Beendet</span>
+              <h2 id="review-modal-title">
+                Einsatzprotokoll@if (reviewMeta().emergencyId) { #{{ reviewMeta().emergencyId }} }
+              </h2>
+              <span class="modal-status-pill is-review">Nachbearbeitung</span>
             </div>
             <p class="title-meta-row">
               Einsatzdauer: {{ formatTime(durationSeconds()) }}
@@ -307,9 +321,18 @@
         </div>
 
         <div class="modal-header-actions">
-          <button type="button" class="btn-close-modal" (click)="requestCloseReview()" [disabled]="isFinishingReview()"
-            aria-label="Nachbearbeitung schließen" title="Nachbearbeitung beenden">
-            <mat-icon>close</mat-icon>
+          <button type="button" class="btn-export-pdf" (click)="exportPdf()" [disabled]="isFinishingReview()"
+            title="Vollständiges Einsatzprotokoll als PDF exportieren">
+            <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>
+            <span>Protokoll exportieren</span>
+          </button>
+          <button type="button" class="btn-finish-dashboard" (click)="finishReviewAndExit()"
+            [disabled]="isFinishingReview()"
+            [title]="hasUnsavedChanges() ? 'Änderungen speichern, Protokoll abschließen und zum Dashboard wechseln' : 'Protokoll abschließen und zum Dashboard wechseln'">
+            <mat-icon aria-hidden="true">{{ isFinishingReview() ? 'hourglass_top' : 'dashboard' }}</mat-icon>
+            <span>
+              {{ isFinishingReview() ? 'Speichert…' : (hasUnsavedChanges() ? 'Speichern & abschließen' : 'Protokoll abschließen') }}
+            </span>
           </button>
         </div>
       </header>
@@ -320,9 +343,19 @@
         <div class="rg-modal-inline-error" role="alert">
           <mat-icon aria-hidden="true">error_outline</mat-icon>
           <span class="error-text">{{ reviewSaveError() }}</span>
-          <button type="button" class="btn-force-exit-review" (click)="forceExitReviewToDashboard()">
-            Trotzdem zum Dashboard
-          </button>
+          @if (confirmingForceExit()) {
+            <span class="force-exit-warning">Ungespeicherte Daten gehen verloren.</span>
+            <button type="button" class="btn-cancel-force-exit" (click)="cancelForceExitReview()">
+              Abbrechen
+            </button>
+            <button type="button" class="btn-confirm-force-exit" (click)="forceExitReviewToDashboard()">
+              Ja, ohne Speichern verlassen
+            </button>
+          } @else {
+            <button type="button" class="btn-force-exit-review" (click)="requestForceExitReview()">
+              Trotzdem zum Dashboard
+            </button>
+          }
           <button type="button" class="btn-dismiss-inline-error" (click)="dismissReviewSaveError()"
             aria-label="Fehlermeldung schließen">
             <mat-icon aria-hidden="true">close</mat-icon>
@@ -335,50 +368,6 @@
             (protocolChange)="onReviewProtocolChanged($event)"></app-emergency-checklist>
         </div>
       </div>
-
-      <!-- Modal Footer -->
-      <footer class="modal-footer">
-        @if (showReviewExitConfirm()) {
-        <div class="rg-discard-banner rg-confirm-banner--primary" role="region"
-          aria-label="Nachbearbeitung abschließen">
-          <span class="rg-discard-text">
-            <mat-icon aria-hidden="true">info</mat-icon>
-            <span>
-              {{ hasUnsavedChanges() ? 'Änderungen speichern, Einsatz abschließen und zum Dashboard wechseln?' :
-              'Nachbearbeitung beenden und zum Dashboard wechseln?' }}
-            </span>
-          </span>
-          <div class="rg-discard-actions">
-            <button #reviewKeepBtn type="button" class="rg-discard-keep" (click)="cancelCloseReview()">
-              Weiter prüfen
-            </button>
-            <button type="button" class="rg-confirm-primary" (click)="finishReviewAndExit()">
-              {{ hasUnsavedChanges() ? 'Speichern & abschließen' : 'Zum Dashboard' }}
-            </button>
-          </div>
-        </div>
-        } @else {
-        <div class="footer-left">
-          <button type="button" class="btn-export-pdf" (click)="exportPdf()" [disabled]="isFinishingReview()"
-            title="Vollständiges Einsatzprotokoll als PDF exportieren">
-            <mat-icon>picture_as_pdf</mat-icon>
-            <span>Protokoll exportieren</span>
-          </button>
-        </div>
-
-        <div class="footer-right">
-          <button type="button" class="btn-finish-dashboard" (click)="finishReviewAndExit()"
-            [disabled]="isFinishingReview()"
-            [title]="hasUnsavedChanges() ? 'Änderungen speichern, Notfall abschließen und zum Dashboard wechseln' : 'Notfall abschließen und zum Dashboard wechseln'">
-            <mat-icon>{{ isFinishingReview() ? 'hourglass_top' : 'dashboard' }}</mat-icon>
-            <span>
-              {{ isFinishingReview() ? 'Speichert…' : (hasUnsavedChanges() ? 'Speichern & abschließen' : 'Notfall
-              abschließen') }}
-            </span>
-          </button>
-        </div>
-        }
-      </footer>
     </div>
   </div>
   }

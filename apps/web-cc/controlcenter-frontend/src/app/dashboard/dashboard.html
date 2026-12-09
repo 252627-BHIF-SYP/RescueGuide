@@ -578,6 +578,84 @@
           </div>
 
           <div class="modal-header-actions">
+            @if (saveSuccess()) {
+              <span class="save-toast-msg success" role="status" aria-live="polite">
+                <mat-icon>check_circle</mat-icon> Änderungen erfolgreich gespeichert!
+              </span>
+            }
+
+            <button
+              type="button"
+              class="btn-export-pdf"
+              (click)="exportEmergencyPdf(selectedEmergency()!)"
+              [disabled]="loadingProtocol() || !selectedProtocol()"
+              title="Dieses Protokoll als offizielles PDF exportieren"
+            >
+              <mat-icon>picture_as_pdf</mat-icon>
+              <span>Protokoll exportieren</span>
+            </button>
+
+            <button
+              type="button"
+              class="btn-archive-protocol"
+              (click)="toggleArchiveSelectedEmergency()"
+              [disabled]="isArchivingProtocol() || loadingProtocol() || (!selectedEmergency()!.isArchived && hasUnsavedChanges())"
+              [title]="
+                !selectedEmergency()!.isArchived && hasUnsavedChanges()
+                  ? 'Bitte Änderungen zuerst speichern, bevor der Notfall archiviert wird'
+                  : (selectedEmergency()!.isArchived
+                      ? 'Diesen Notfall aus dem Archiv wiederherstellen'
+                      : 'Diesen Notfall archivieren (bleibt erhalten)')
+              "
+            >
+              <mat-icon>{{ selectedEmergency()!.isArchived ? 'unarchive' : 'archive' }}</mat-icon>
+              <span>
+                @if (selectedEmergency()!.isArchived) {
+                  {{ isArchivingProtocol() ? 'Wird wiederhergestellt...' : 'Aus Archiv wiederherstellen' }}
+                } @else {
+                  {{ isArchivingProtocol() ? 'Wird archiviert...' : 'Notfall archivieren' }}
+                }
+              </span>
+            </button>
+
+            @if (!isEditingProtocol()) {
+              <button
+                type="button"
+                class="btn-edit-protocol"
+                (click)="startEditingProtocol()"
+                [disabled]="loadingProtocol() || !selectedProtocol()"
+              >
+                <mat-icon>edit</mat-icon>
+                <span>Protokoll bearbeiten</span>
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="btn-cancel-edit"
+                (click)="cancelEditingProtocol()"
+                [disabled]="isSavingProtocol()"
+              >
+                <span>Abbrechen</span>
+              </button>
+              <button
+                type="button"
+                class="btn-save-changes"
+                [class.saved]="saveSuccess()"
+                (click)="saveSelectedProtocol()"
+                [disabled]="isSavingProtocol() || loadingProtocol() || !selectedProtocol() || !hasUnsavedChanges()"
+                title="Änderungen im Einsatzprotokoll speichern"
+              >
+                @if (saveSuccess()) {
+                  <mat-icon class="rg-icon-swap">check</mat-icon>
+                } @else {
+                  <mat-icon class="rg-icon-swap">save</mat-icon>
+                }
+                <span>{{ isSavingProtocol() ? 'Speichern...' : (saveSuccess() ? 'Gespeichert' : 'Änderungen speichern') }}</span>
+              </button>
+            }
+
+            <span class="modal-header-divider" aria-hidden="true"></span>
+
             <button
               type="button"
               class="btn-close-modal"
@@ -641,9 +719,9 @@
           }
         </div>
 
-        <!-- Modal Footer -->
-        <footer class="modal-footer">
-          @if (showDiscardConfirm()) {
+        <!-- Modal Footer (nur bei Verwerfen-Bestätigung sichtbar) -->
+        @if (showDiscardConfirm()) {
+          <footer class="modal-footer">
             <div class="rg-discard-banner" role="alert">
               <span class="rg-discard-text">
                 <mat-icon aria-hidden="true">warning_amber</mat-icon>
@@ -658,91 +736,8 @@
                 </button>
               </div>
             </div>
-          } @else {
-          <div class="footer-left">
-            <button
-              type="button"
-              class="btn-export-pdf"
-              (click)="exportEmergencyPdf(selectedEmergency()!)"
-              [disabled]="loadingProtocol() || !selectedProtocol()"
-              title="Dieses Protokoll als offizielles PDF exportieren"
-            >
-              <mat-icon>picture_as_pdf</mat-icon>
-              <span>Protokoll exportieren</span>
-            </button>
-
-            <button
-              type="button"
-              class="btn-archive-protocol"
-              (click)="toggleArchiveSelectedEmergency()"
-              [disabled]="isArchivingProtocol() || loadingProtocol() || (!selectedEmergency()!.isArchived && hasUnsavedChanges())"
-              [title]="
-                !selectedEmergency()!.isArchived && hasUnsavedChanges()
-                  ? 'Bitte Änderungen zuerst speichern, bevor der Notfall archiviert wird'
-                  : (selectedEmergency()!.isArchived
-                      ? 'Diesen Notfall aus dem Archiv wiederherstellen'
-                      : 'Diesen Notfall archivieren (bleibt erhalten)')
-              "
-            >
-              <mat-icon>{{ selectedEmergency()!.isArchived ? 'unarchive' : 'archive' }}</mat-icon>
-              <span>
-                @if (selectedEmergency()!.isArchived) {
-                  {{ isArchivingProtocol() ? 'Wird wiederhergestellt...' : 'Aus Archiv wiederherstellen' }}
-                } @else {
-                  {{ isArchivingProtocol() ? 'Wird archiviert...' : 'Notfall archivieren' }}
-                }
-              </span>
-            </button>
-            @if (!selectedEmergency()!.isArchived && hasUnsavedChanges()) {
-              <span class="archive-dirty-hint">Bitte Änderungen zuerst speichern</span>
-            }
-          </div>
-
-          <div class="footer-right">
-            @if (saveSuccess()) {
-              <span class="save-toast-msg success" role="status" aria-live="polite">
-                <mat-icon>check_circle</mat-icon> Änderungen erfolgreich gespeichert!
-              </span>
-            }
-
-            @if (!isEditingProtocol()) {
-              <button
-                type="button"
-                class="btn-edit-protocol"
-                (click)="startEditingProtocol()"
-                [disabled]="loadingProtocol() || !selectedProtocol()"
-              >
-                <mat-icon>edit</mat-icon>
-                <span>Protokoll bearbeiten</span>
-              </button>
-            } @else {
-              <button
-                type="button"
-                class="btn-cancel-edit"
-                (click)="cancelEditingProtocol()"
-                [disabled]="isSavingProtocol()"
-              >
-                <span>Abbrechen</span>
-              </button>
-              <button
-                type="button"
-                class="btn-save-changes"
-                [class.saved]="saveSuccess()"
-                (click)="saveSelectedProtocol()"
-                [disabled]="isSavingProtocol() || loadingProtocol() || !selectedProtocol() || !hasUnsavedChanges()"
-                title="Änderungen im Einsatzprotokoll speichern"
-              >
-                @if (saveSuccess()) {
-                  <mat-icon class="rg-icon-swap">check</mat-icon>
-                } @else {
-                  <mat-icon class="rg-icon-swap">save</mat-icon>
-                }
-                <span>{{ isSavingProtocol() ? 'Speichern...' : (saveSuccess() ? 'Gespeichert' : 'Änderungen speichern') }}</span>
-              </button>
-            }
-          </div>
-          }
-        </footer>
+          </footer>
+        }
       </div>
     </div>
   }

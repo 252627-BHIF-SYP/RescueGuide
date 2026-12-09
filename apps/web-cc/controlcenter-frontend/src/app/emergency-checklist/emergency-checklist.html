@@ -4,23 +4,31 @@
       <div class="protocol-summary-strip" role="region" aria-label="Einsatz-Kurzübersicht">
         <div class="summary-chip">
           <span class="summary-label">Kategorie</span>
-          <span class="summary-value">{{ emergencyData().type.trim() || 'Nicht festgelegt' }}</span>
+          <span class="summary-value" [title]="emergencyData().type.trim() || 'Nicht festgelegt'">
+            {{ emergencyData().type.trim() || 'Nicht festgelegt' }}
+          </span>
         </div>
         <div class="summary-chip">
           <span class="summary-label">Alarmierung</span>
-          <span class="summary-value">{{ alarmSummaryText }}</span>
+          <span class="summary-value" [title]="alarmSummaryText">{{ alarmSummaryText }}</span>
         </div>
         <div class="summary-chip">
           <span class="summary-label">Einsatzort</span>
-          <span class="summary-value">{{ emergencyData().address.trim() || 'Nicht erfasst' }}</span>
+          <span class="summary-value" [title]="emergencyData().address.trim() || 'Nicht erfasst'">
+            {{ emergencyData().address.trim() || 'Nicht erfasst' }}
+          </span>
         </div>
         <div class="summary-chip">
           <span class="summary-label">Verletzte</span>
-          <span class="summary-value">{{ emergencyData().injuredCount !== '' ? emergencyData().injuredCount : 0 }}</span>
+          <span class="summary-value" [title]="emergencyData().injuredCount !== '' ? emergencyData().injuredCount : 0">
+            {{ emergencyData().injuredCount !== '' ? emergencyData().injuredCount : 0 }}
+          </span>
         </div>
         <div class="summary-chip">
           <span class="summary-label">Maßnahmen</span>
-          <span class="summary-value">{{ completedHistoryCount }} / {{ instructionHistory.length }} erledigt</span>
+          <span class="summary-value" [title]="completedHistoryCount + ' / ' + instructionHistory.length + ' erledigt'">
+            {{ completedHistoryCount }} / {{ instructionHistory.length }} erledigt
+          </span>
         </div>
       </div>
     }
@@ -83,7 +91,27 @@
               </div>
               <div class="dossier-item">
                 <dt>Rückrufnummer</dt>
-                <dd>{{ emergencyData().callbackNumber.trim() || 'Nicht erfasst' }}</dd>
+                <dd>
+                  @if (emergencyData().callbackNumber.trim()) {
+                    <div class="dossier-callback-row">
+                      <span>{{ emergencyData().callbackNumber.trim() }}</span>
+                      @if (callbackTelHref) {
+                        <a class="callback-action-btn is-call" [href]="callbackTelHref"
+                          aria-label="Anrufer telefonisch zurückrufen" title="Telefonisch zurückrufen">
+                          <mat-icon aria-hidden="true">call</mat-icon>
+                        </a>
+                      }
+                      <button type="button" class="callback-action-btn" (click)="copyCallbackNumber()"
+                        [class.copied]="copiedCallback()" [class.copy-error]="!!copyCallbackError()"
+                        [attr.aria-label]="copiedCallback() ? 'Rückrufnummer kopiert' : 'Rückrufnummer kopieren'"
+                        [title]="copiedCallback() ? 'Rückrufnummer kopiert' : 'Rückrufnummer kopieren'">
+                        <mat-icon aria-hidden="true">{{ copiedCallback() ? 'check' : 'content_copy' }}</mat-icon>
+                      </button>
+                    </div>
+                  } @else {
+                    <span class="dossier-empty-val">Nicht erfasst</span>
+                  }
+                </dd>
               </div>
               <div class="dossier-item">
                 <dt>Anrufer-Typ</dt>
@@ -220,8 +248,8 @@
             </div>
             <div class="input-wrapper">
               <mat-icon class="field-icon" aria-hidden="true">place</mat-icon>
-              <input id="address" type="text" class="custom-input" [(ngModel)]="emergencyData().address" name="address"
-                (ngModelChange)="onFieldChange()" placeholder="Straße, Hausnummer, Ort..." />
+              <input id="address" type="text" class="custom-input" [ngModel]="emergencyData().address" name="address"
+                (ngModelChange)="patchField({ address: $event })" placeholder="Straße, Hausnummer, Ort..." />
               @if (isFilled('address')) {
               <mat-icon class="field-check-icon" aria-hidden="true">check</mat-icon>
               }
@@ -231,12 +259,10 @@
           <div class="input-group injured-group" [class.field-filled]="isFilled('injuredCount')"
             [class.field-pending]="!isFilled('injuredCount')">
             <div class="label-row">
-              <label class="triage-heading" [attr.for]="isInjuredMoreActive() ? 'injuredCount' : null">
-                Anzahl Verletzte
-              </label>
+              <span class="triage-heading" id="injuredLabel">Anzahl Verletzte</span>
             </div>
             <div class="injured-control-row">
-              <div class="injured-presets" role="group" aria-label="Anzahl Verletzte">
+              <div class="injured-presets" role="group" aria-labelledby="injuredLabel">
                 @for (preset of injuredQuickPresets; track preset) {
                 <button type="button" class="preset-chip" [class.active]="isInjuredPresetActive(preset)"
                   [attr.aria-pressed]="isInjuredPresetActive(preset)" (click)="setInjuredCount(preset)">
@@ -249,14 +275,18 @@
                 </button>
               </div>
 
-              @if (isInjuredMoreActive()) {
+              @if (stepperOpen() || isInjuredCountThreeOrMore()) {
               <div class="injured-stepper">
                 <button type="button" class="stepper-btn" (click)="stepInjuredCount(-1)"
                   aria-label="Anzahl Verletzte verringern">
                   −
                 </button>
-                <input id="injuredCount" type="number" min="0" class="stepper-input"
-                  [(ngModel)]="emergencyData().injuredCount" name="injuredCount" (ngModelChange)="onFieldChange()"
+                <input #injuredCountInput id="injuredCount" type="text" inputmode="numeric" pattern="[0-9]*"
+                  class="stepper-input" aria-label="Genaue Anzahl Verletzte"
+                  [ngModel]="emergencyData().injuredCount" name="injuredCount"
+                  (keydown)="onInjuredKeydown($event)"
+                  (ngModelChange)="onInjuredInputChange($event)"
+                  (blur)="onInjuredInputBlur()"
                   placeholder="3" />
                 <button type="button" class="stepper-btn" (click)="stepInjuredCount(1)"
                   aria-label="Anzahl Verletzte erhöhen">
@@ -277,8 +307,8 @@
               <span class="triage-hint">Situation &amp; Zustand kurz notieren</span>
             }
           </div>
-          <textarea id="description" class="custom-textarea" rows="3" [(ngModel)]="emergencyData().description"
-            name="description" (ngModelChange)="onFieldChange()"
+          <textarea id="description" class="custom-textarea" rows="3" [ngModel]="emergencyData().description"
+            name="description" (ngModelChange)="patchField({ description: $event })"
             placeholder="Was ist passiert? Bewusstseinszustand, Verletzungsmuster, Vitalzeichen..."></textarea>
         </div>
 
@@ -309,6 +339,7 @@
         >
           <div class="label-row">
             <label class="input-label" for="callerName">Name des Anrufers</label>
+            <span class="optional-hint">Optional</span>
           </div>
           <div class="input-wrapper">
             <mat-icon class="field-icon" aria-hidden="true">person</mat-icon>
@@ -316,9 +347,9 @@
               id="callerName"
               type="text"
               class="custom-input"
-              [(ngModel)]="emergencyData().callerName"
+              [ngModel]="emergencyData().callerName"
               name="callerName"
-              (ngModelChange)="onFieldChange()"
+              (ngModelChange)="patchField({ callerName: $event })"
               placeholder="Vor- und Nachname"
             />
             @if (isFilled('callerName')) {
@@ -334,22 +365,64 @@
         >
           <div class="label-row">
             <label class="input-label" for="callbackNumber">Rückrufnummer</label>
+            <span class="optional-hint">Optional</span>
           </div>
-          <div class="input-wrapper">
-            <mat-icon class="field-icon" aria-hidden="true">phone</mat-icon>
-            <input
-              id="callbackNumber"
-              type="tel"
-              class="custom-input"
-              [(ngModel)]="emergencyData().callbackNumber"
-              name="callbackNumber"
-              (ngModelChange)="onFieldChange()"
-              placeholder="+43 ..."
-            />
+          <div class="callback-input-row">
+            <div class="input-wrapper">
+              <mat-icon class="field-icon" aria-hidden="true">phone</mat-icon>
+              <input
+                id="callbackNumber"
+                type="tel"
+                class="custom-input"
+                [ngModel]="emergencyData().callbackNumber"
+                name="callbackNumber"
+                (ngModelChange)="patchField({ callbackNumber: $event })"
+                placeholder="+43 ..."
+              />
+              @if (isFilled('callbackNumber')) {
+                <mat-icon class="field-check-icon" aria-hidden="true">check</mat-icon>
+              }
+            </div>
             @if (isFilled('callbackNumber')) {
-              <mat-icon class="field-check-icon" aria-hidden="true">check</mat-icon>
+              @if (callbackTelHref) {
+                <a
+                  class="callback-action-btn is-call"
+                  [href]="callbackTelHref"
+                  aria-label="Anrufer telefonisch zurückrufen"
+                  title="Telefonisch zurückrufen"
+                >
+                  <mat-icon aria-hidden="true">call</mat-icon>
+                </a>
+              }
+              <button
+                type="button"
+                class="callback-action-btn"
+                (click)="copyCallbackNumber()"
+                [class.copied]="copiedCallback()"
+                [class.copy-error]="!!copyCallbackError()"
+                [attr.aria-label]="copiedCallback() ? 'Rückrufnummer kopiert' : 'Rückrufnummer kopieren'"
+                [title]="copiedCallback() ? 'Rückrufnummer kopiert' : 'Rückrufnummer in Zwischenablage kopieren'"
+              >
+                <mat-icon aria-hidden="true">{{ copiedCallback() ? 'check' : 'content_copy' }}</mat-icon>
+              </button>
             }
           </div>
+          <span class="sr-only" aria-live="polite">
+            {{ copiedCallback() ? 'Rückrufnummer in Zwischenablage kopiert.' : '' }}
+          </span>
+          @if (copyCallbackError()) {
+            <div class="callback-copy-error" role="alert">
+              <span>{{ copyCallbackError() }}</span>
+              <button
+                type="button"
+                class="btn-dismiss-callback-error"
+                (click)="dismissCopyCallbackError()"
+                aria-label="Kopierfehler schließen"
+              >
+                <mat-icon aria-hidden="true">close</mat-icon>
+              </button>
+            </div>
+          }
         </div>
       </div>
 
@@ -361,28 +434,34 @@
         >
           <div class="label-row">
             <label class="input-label" for="callerType">Anrufer-Typ</label>
+            <span class="optional-hint">Optional</span>
           </div>
           <div class="input-wrapper">
             <input
               id="callerType"
               type="text"
               class="custom-input no-icon"
-              list="callerTypeSuggestions"
-              [(ngModel)]="emergencyData().callerType"
+              [ngModel]="emergencyData().callerType"
               name="callerType"
-              (ngModelChange)="onFieldChange()"
+              (ngModelChange)="patchField({ callerType: $event })"
               placeholder="z. B. Ersthelfer, Zeuge"
             />
             @if (isFilled('callerType')) {
               <mat-icon class="field-check-icon" aria-hidden="true">check</mat-icon>
             }
-            <datalist id="callerTypeSuggestions">
-              <option value="Ersthelfer"></option>
-              <option value="Zeuge"></option>
-              <option value="Betroffener"></option>
-              <option value="Angehöriger"></option>
-              <option value="Passant"></option>
-            </datalist>
+          </div>
+          <div class="caller-type-chips" role="group" aria-label="Anrufer-Typ Schnellauswahl">
+            @for (opt of callerTypeOptions; track opt) {
+              <button
+                type="button"
+                class="caller-type-chip"
+                [class.active]="isCallerTypeSelected(opt)"
+                [attr.aria-pressed]="isCallerTypeSelected(opt)"
+                (click)="selectCallerType(opt)"
+              >
+                {{ opt }}
+              </button>
+            }
           </div>
         </div>
 
@@ -393,6 +472,7 @@
         >
           <div class="label-row">
             <label class="input-label" for="dispatcherName">Disponent (Leitstelle)</label>
+            <span class="optional-hint">Optional</span>
           </div>
           <div class="input-wrapper">
             <mat-icon class="field-icon" aria-hidden="true">badge</mat-icon>
@@ -400,9 +480,9 @@
               id="dispatcherName"
               type="text"
               class="custom-input"
-              [(ngModel)]="emergencyData().dispatcherName"
+              [ngModel]="emergencyData().dispatcherName"
               name="dispatcherName"
-              (ngModelChange)="onFieldChange()"
+              (ngModelChange)="patchField({ dispatcherName: $event })"
               placeholder="Name des Operators"
             />
             @if (isFilled('dispatcherName')) {
@@ -435,6 +515,7 @@
             <span class="details-toggle-left">
               <mat-icon class="details-icon" aria-hidden="true">person_outline</mat-icon>
               <span class="details-title">Anrufer &amp; Disponent</span>
+              <span class="optional-hint">Optional</span>
               @if (!showDetails()) {
                 <span class="details-meta">
                   @if (detailsPreview) {

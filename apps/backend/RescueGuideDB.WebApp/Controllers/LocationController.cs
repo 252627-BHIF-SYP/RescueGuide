@@ -1,9 +1,10 @@
-﻿
+
 using Microsoft.AspNetCore.Mvc;
 using RescueGuideDB.Core.Entities;
 using RescueGuideDB.Core.Entities.DTOs;
 using RescueGuideDB.Persistence;
 using Microsoft.EntityFrameworkCore;
+using WebApplication1.Services;
 
 namespace WebApplication1.Controllers;
 
@@ -12,10 +13,33 @@ namespace WebApplication1.Controllers;
 public class LocationController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
-    public LocationController(ApplicationDbContext context)
+    private readonly ReverseGeocodingService _reverseGeocodingService;
+
+    public LocationController(
+        ApplicationDbContext context,
+        ReverseGeocodingService reverseGeocodingService)
     {
         _context = context;
+        _reverseGeocodingService = reverseGeocodingService;
     }
+
+    [HttpGet("reverse-geocode")]
+    public async Task<ActionResult<ReverseGeocodeResponse>> ReverseGeocode(
+        [FromQuery] double lat,
+        [FromQuery] double lng,
+        CancellationToken cancellationToken)
+    {
+        if (double.IsNaN(lat) || double.IsInfinity(lat) || lat < -90 || lat > 90 ||
+            double.IsNaN(lng) || double.IsInfinity(lng) || lng < -180 || lng > 180)
+        {
+            return BadRequest("Ungültige Koordinaten.");
+        }
+
+        var address = await _reverseGeocodingService.GetAddressAsync(lat, lng, cancellationToken);
+        return Ok(new ReverseGeocodeResponse(address));
+    }
+
+    public sealed record ReverseGeocodeResponse(string? Address);
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<Location>>> GetAll()
