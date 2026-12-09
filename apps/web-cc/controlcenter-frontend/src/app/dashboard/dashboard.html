@@ -581,7 +581,7 @@
                             type="button"
                             class="row-icon-btn pdf-btn"
                             (click)="exportEmergencyPdf(emergency, $event)"
-                            [disabled]="exportingPdfId() === emergency.id"
+                            [disabled]="isExportingPdf(emergency.id)"
                             [attr.aria-label]="'Protokoll #' + emergency.id + ' als PDF exportieren'"
                             matTooltip="Protokoll als PDF exportieren"
                           >
@@ -592,7 +592,7 @@
                               type="button"
                               class="row-icon-btn unarchive-btn"
                               (click)="unarchiveEmergency(emergency, $event)"
-                              [disabled]="archivingRowId() === emergency.id"
+                              [disabled]="isArchivingRow(emergency.id)"
                               [attr.aria-label]="'Notfall #' + emergency.id + ' aus dem Archiv wiederherstellen'"
                               matTooltip="Aus Archiv wiederherstellen"
                             >
@@ -603,7 +603,7 @@
                               type="button"
                               class="row-icon-btn archive-btn"
                               (click)="archiveEmergency(emergency, $event)"
-                              [disabled]="archivingRowId() === emergency.id"
+                              [disabled]="isArchivingRow(emergency.id)"
                               [attr.aria-label]="'Notfall #' + emergency.id + ' archivieren'"
                               matTooltip="In Archiv verschieben – Protokoll bleibt erhalten"
                             >
@@ -706,49 +706,7 @@
       } @else {
         <div class="empty">Noch keine abgeschlossenen oder archivierten Notrufe vorhanden.</div>
       }
-    </section>
-    }
-  }
-
-  @if (actionNotice() || (selectedCount() > 0 && activeTab() === 'history')) {
-    <div class="dashboard-bottom-stack">
-      @if (actionNotice(); as notice) {
-        <div
-          class="action-toast"
-          [class.is-error]="notice.kind === 'error'"
-          [attr.role]="notice.kind === 'error' ? 'alert' : 'status'"
-          [attr.aria-live]="notice.kind === 'error' ? 'assertive' : 'polite'"
-          aria-atomic="true"
-          (mouseenter)="pauseNoticeTimer()"
-          (mouseleave)="resumeNoticeTimer()"
-          (focusin)="pauseNoticeTimer()"
-          (focusout)="resumeNoticeTimer()"
-        >
-          <mat-icon aria-hidden="true">{{ notice.kind === 'error' ? 'error_outline' : 'inventory_2' }}</mat-icon>
-          <span class="toast-msg">{{ notice.message }}</span>
-          @if (notice.undoEmergency) {
-            <button type="button" class="toast-undo-btn" (click)="undoArchiveFromNotice()">
-              Rückgängig
-            </button>
-          }
-          @if (notice.retryAction) {
-            <button type="button" class="toast-undo-btn" (click)="retryFromNotice()">
-              {{ notice.retryLabel || 'Erneut versuchen' }}
-            </button>
-          }
-          <button
-            type="button"
-            class="toast-close-btn"
-            (click)="dismissNotice()"
-            aria-label="Meldung schließen"
-            matTooltip="Meldung schließen"
-          >
-            <mat-icon aria-hidden="true">close</mat-icon>
-          </button>
-        </div>
-      }
-
-      @if (selectedCount() > 0 && activeTab() === 'history') {
+      @if (selectedCount() > 0) {
         <div class="selection-bar" role="region" aria-label="Ausgewählte Notrufe" aria-live="polite">
           <div class="selection-info">
             <mat-icon aria-hidden="true">check_box</mat-icon>
@@ -811,6 +769,45 @@
           </div>
         </div>
       }
+    </section>
+    }
+  }
+
+  @if (actionNotice(); as notice) {
+    <div class="dashboard-bottom-stack">
+      <div
+        class="action-toast"
+        [class.is-error]="notice.kind === 'error'"
+        [attr.role]="notice.kind === 'error' ? 'alert' : 'status'"
+        [attr.aria-live]="notice.kind === 'error' ? 'assertive' : 'polite'"
+        aria-atomic="true"
+        (mouseenter)="pauseNoticeTimer()"
+        (mouseleave)="resumeNoticeTimer()"
+        (focusin)="pauseNoticeTimer()"
+        (focusout)="resumeNoticeTimer()"
+      >
+        <mat-icon aria-hidden="true">{{ notice.kind === 'error' ? 'error_outline' : 'inventory_2' }}</mat-icon>
+        <span class="toast-msg">{{ notice.message }}</span>
+        @if (notice.undoEmergency) {
+          <button type="button" class="toast-undo-btn" (click)="undoArchiveFromNotice()">
+            Rückgängig
+          </button>
+        }
+        @if (notice.retryAction) {
+          <button type="button" class="toast-undo-btn" (click)="retryFromNotice()">
+            {{ notice.retryLabel || 'Erneut versuchen' }}
+          </button>
+        }
+        <button
+          type="button"
+          class="toast-close-btn"
+          (click)="dismissNotice()"
+          aria-label="Meldung schließen"
+          matTooltip="Meldung schließen"
+        >
+          <mat-icon aria-hidden="true">close</mat-icon>
+        </button>
+      </div>
     </div>
   }
 
@@ -879,7 +876,7 @@
                   loadingProtocol() ||
                   !selectedProtocol() ||
                   hasUnsavedChanges() ||
-                  exportingPdfId() === selectedEmergency()!.id
+                  isExportingPdf(selectedEmergency()!.id)
                 "
                 [matTooltip]="
                   hasUnsavedChanges()
@@ -888,7 +885,7 @@
                 "
               >
                 <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>
-                <span>{{ exportingPdfId() === selectedEmergency()!.id ? 'Exportiere...' : 'Protokoll exportieren' }}</span>
+                <span>{{ isExportingPdf(selectedEmergency()!.id) ? 'Exportiere...' : 'Protokoll exportieren' }}</span>
               </button>
 
               @if (selectedEmergency()!.isArchived || selectedEmergency()!.status !== 'Active') {
@@ -986,7 +983,7 @@
               <button
                 mat-stroked-button
                 type="button"
-                (click)="openProtocolDialog(selectedEmergency()!, undefined, isEditingProtocol())"
+                (click)="retryLoadProtocol()"
               >
                 Erneut versuchen
               </button>

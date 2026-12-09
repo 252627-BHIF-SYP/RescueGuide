@@ -48,6 +48,10 @@ export class EmergencyChecklist implements OnDestroy {
       : 'Keine';
   }
 
+  textVal(value: string | null | undefined): string {
+    return typeof value === 'string' ? value.trim() : '';
+  }
+
   private emergencyService = inject(EmergencyService);
   public pdfExportService = inject(PdfExportService);
 

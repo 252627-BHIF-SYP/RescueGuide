@@ -290,15 +290,19 @@ describe('Dashboard', () => {
     expect(rows[0].textContent).toContain('Anton Bauer');
   });
 
-  it('should keep undo/error notices persistent, pause timed info notices on hover/focus, and use dynamic aria-live (F42)', () => {
+  it('should auto-dismiss info, undo, and error notices after timeout, pause on hover/focus, and use dynamic aria-live (F42)', () => {
     jasmine.clock().install();
     jasmine.clock().mockDate(new Date(2026, 9, 26, 12, 0, 0));
     try {
+      // Undo-Toast verschwindet automatisch nach 8s
       component.archiveEmergency(sampleList[1]);
       fixture.detectChanges();
-      jasmine.clock().tick(15000);
+      jasmine.clock().tick(4000);
       expect(component.actionNotice()).not.toBeNull();
+      jasmine.clock().tick(4000);
+      expect(component.actionNotice()).toBeNull();
 
+      // Info-Toast (5s) pausiert bei Hover/Focus und läuft danach weiter
       component.unarchiveEmergency({ ...sampleList[2] });
       fixture.detectChanges();
       expect(component.actionNotice()?.kind).toBe('info');
@@ -314,6 +318,14 @@ describe('Dashboard', () => {
 
       component.resumeNoticeTimer();
       jasmine.clock().tick(2500);
+      expect(component.actionNotice()).toBeNull();
+
+      // Fehler-Toast verschwindet ebenfalls automatisch nach 8s (und pausiert bei Hover)
+      dashboardServiceSpy.archiveEmergency.and.returnValue(throwError(() => new Error('500')));
+      component.archiveEmergency(sampleList[1], new Event('click'));
+      fixture.detectChanges();
+      expect(component.actionNotice()?.kind).toBe('error');
+      jasmine.clock().tick(8000);
       expect(component.actionNotice()).toBeNull();
     } finally {
       jasmine.clock().uninstall();
@@ -750,5 +762,100 @@ describe('Dashboard', () => {
     fixture.detectChanges();
     expect(component.activeTab()).toBe('active');
     expect(component.activeAssignmentFilter()).toBe('unassigned');
+  });
+
+  it('should render selection bar inside history panel above bottom stack and remove unarchived id from selection (B2, B4)', () => {
+    component.setActiveTab('history');
+    component.onArchiveFilterChange('archived');
+    component.toggleSelection(22);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('#panel-history > .selection-bar')).toBeTruthy();
+    expect(el.querySelector('.dashboard-bottom-stack .selection-bar')).toBeNull();
+
+    component.unarchiveEmergency(sampleList[2]);
+    fixture.detectChanges();
+    expect(component.selectedIds().has(22)).toBeFalse();
+  });
+
+  it('should normalize null/string protocol fields, surface modal PDF errors inline, and track concurrent row actions per ID (B3, B5, B7, B9, B10)', () => {
+    // B3: String "0" + null-Felder vom Backend vs. numerisches 0 lösen kein ungespeichertes Flag aus
+    emergencyServiceSpy.getProtocolByEmergencyId.and.returnValue(
+      of({
+        id: 500,
+        emergencyId: 21,
+        type: null as unknown as string,
+        callerName: null as unknown as string,
+        callerType: null as unknown as string,
+        callbackNumber: null as unknown as string,
+        address: null as unknown as string,
+        injuredCount: '0',
+        description: null as unknown as string,
+        dispatcherName: null as unknown as string,
+        date: '2026-10-26',
+        time: '10:00',
+        alarmedRD: false,
+        alarmedNA: false,
+        alarmedPol: false,
+        alarmedFW: false,
+      }),
+    );
+
+    component.openProtocolDialog(sampleList[1], undefined, true);
+    fixture.detectChanges();
+    component.onProtocolChanged({ ...component.selectedProtocol()!, injuredCount: 0 });
+    expect(component.hasUnsavedChanges()).toBeFalse();
+
+    // B5: Fehler beim PDF-Export aus dem geöffneten Modal erscheint im Modal statt hinter Backdrop
+    pdfExportServiceSpy.exportProtocol.and.returnValue(Promise.reject(new Error('PDF fail')));
+    component.exportEmergencyPdf(sampleList[1]);
+    return Promise.resolve().then(() => {
+      expect(component.protocolActionError()).toContain('PDF-Export');
+    }).then(() => {
+      component.closeProtocolDialog(true);
+      fixture.detectChanges();
+
+      // B7: Parallele Zeilenaktionen auf unterschiedlichen IDs blockieren sich unabhängig
+      const arch1$ = new Subject<void>();
+      const arch2$ = new Subject<void>();
+      dashboardServiceSpy.archiveEmergency.and.callFake((id: number) =>
+        id === 21 ? arch1$.asObservable() : arch2$.asObservable(),
+      );
+      component.archiveEmergency(sampleList[1], new Event('click'));
+      component.archiveEmergency({ ...sampleList[1], id: 29 }, new Event('click'));
+      expect(component.isArchivingRow(21)).toBeTrue();
+      expect(component.isArchivingRow(29)).toBeTrue();
+      arch1$.next();
+      arch1$.complete();
+      expect(component.isArchivingRow(21)).toBeFalse();
+      expect(component.isArchivingRow(29)).toBeTrue();
+      arch2$.next();
+      arch2$.complete();
+
+      // B9: resetFilters belässt Archiv-Tab auf 'archived'
+      component.setActiveTab('history');
+      component.onArchiveFilterChange('archived');
+      component.onDateFilterChange('today');
+      component.resetFilters();
+      expect(component.archiveFilter()).toBe('archived');
+      expect(component.dateFilter()).toBe('all');
+
+      // B10: Ladefehler bei direktem Bearbeiten-Start lässt Edit-Header aus und retryLoadProtocol stellt Edit-Modus her
+      const retryProtocol = makeProtocol({ id: 901, emergencyId: 21 });
+      emergencyServiceSpy.getProtocolByEmergencyId.and.returnValues(
+        throwError(() => new Error('500')),
+        of(retryProtocol),
+      );
+      component.openProtocolDialog(sampleList[1], undefined, true);
+      fixture.detectChanges();
+      expect(component.protocolLoadError()).toBeTruthy();
+      expect(component.isEditingProtocol()).toBeFalse();
+
+      component.retryLoadProtocol();
+      fixture.detectChanges();
+      expect(component.protocolLoadError()).toBe('');
+      expect(component.isEditingProtocol()).toBeTrue();
+    });
   });
 });

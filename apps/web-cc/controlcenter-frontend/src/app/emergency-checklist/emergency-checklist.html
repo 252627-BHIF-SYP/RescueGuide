@@ -4,8 +4,8 @@
       <div class="protocol-summary-strip" role="region" aria-label="Einsatz-Kurzübersicht">
         <div class="summary-chip">
           <span class="summary-label">Kategorie</span>
-          <span class="summary-value" [title]="emergencyData().type.trim() || 'Nicht festgelegt'">
-            {{ emergencyData().type.trim() || 'Nicht festgelegt' }}
+          <span class="summary-value" [title]="textVal(emergencyData().type) || 'Nicht festgelegt'">
+            {{ textVal(emergencyData().type) || 'Nicht festgelegt' }}
           </span>
         </div>
         <div class="summary-chip">
@@ -14,14 +14,14 @@
         </div>
         <div class="summary-chip">
           <span class="summary-label">Einsatzort</span>
-          <span class="summary-value" [title]="emergencyData().address.trim() || 'Nicht erfasst'">
-            {{ emergencyData().address.trim() || 'Nicht erfasst' }}
+          <span class="summary-value" [title]="textVal(emergencyData().address) || 'Nicht erfasst'">
+            {{ textVal(emergencyData().address) || 'Nicht erfasst' }}
           </span>
         </div>
         <div class="summary-chip">
           <span class="summary-label">Verletzte</span>
-          <span class="summary-value" [title]="emergencyData().injuredCount !== '' ? emergencyData().injuredCount : 0">
-            {{ emergencyData().injuredCount !== '' ? emergencyData().injuredCount : 0 }}
+          <span class="summary-value" [title]="normalizedInjuredCount ?? 0">
+            {{ normalizedInjuredCount ?? 0 }}
           </span>
         </div>
         <div class="summary-chip">
@@ -42,8 +42,8 @@
               <div class="dossier-field">
                 <dt>Art des Notrufs</dt>
                 <dd>
-                  @if (emergencyData().type.trim()) {
-                    {{ emergencyData().type.trim() }}
+                  @if (textVal(emergencyData().type)) {
+                    {{ textVal(emergencyData().type) }}
                   } @else {
                     <span class="dossier-empty-val" aria-label="Nicht erfasst">–</span>
                   }
@@ -54,17 +54,17 @@
                 <dt>Verletzte</dt>
                 <dd
                   class="dossier-numeric"
-                  [class.is-zero]="!emergencyData().injuredCount || emergencyData().injuredCount === '0' || emergencyData().injuredCount === 0"
+                  [class.is-zero]="(normalizedInjuredCount ?? 0) === 0"
                 >
-                  {{ emergencyData().injuredCount !== '' ? emergencyData().injuredCount : 0 }}
+                  {{ normalizedInjuredCount ?? 0 }}
                 </dd>
               </div>
 
               <div class="dossier-field is-full">
                 <dt>Einsatzort</dt>
                 <dd>
-                  @if (emergencyData().address.trim()) {
-                    {{ emergencyData().address.trim() }}
+                  @if (textVal(emergencyData().address)) {
+                    {{ textVal(emergencyData().address) }}
                   } @else {
                     <span class="dossier-empty-val" aria-label="Nicht erfasst">–</span>
                   }
@@ -91,8 +91,8 @@
 
             <div class="dossier-subsection">
               <h3 class="dossier-section-title">Lagebeschreibung</h3>
-              <p class="dossier-description" [class.is-empty]="!emergencyData().description.trim()">
-                {{ emergencyData().description.trim() || 'Keine Lagebeschreibung dokumentiert.' }}
+              <p class="dossier-description" [class.is-empty]="!textVal(emergencyData().description)">
+                {{ textVal(emergencyData().description) || 'Keine Lagebeschreibung dokumentiert.' }}
               </p>
             </div>
           </div>
@@ -105,8 +105,8 @@
               <div class="dossier-field">
                 <dt>Anrufer</dt>
                 <dd>
-                  @if (emergencyData().callerName.trim()) {
-                    {{ emergencyData().callerName.trim() }}
+                  @if (textVal(emergencyData().callerName)) {
+                    {{ textVal(emergencyData().callerName) }}
                   } @else {
                     <span class="dossier-empty-val" aria-label="Nicht erfasst">–</span>
                   }
@@ -116,8 +116,8 @@
               <div class="dossier-field">
                 <dt>Anrufer-Typ</dt>
                 <dd>
-                  @if (emergencyData().callerType.trim()) {
-                    {{ emergencyData().callerType.trim() }}
+                  @if (textVal(emergencyData().callerType)) {
+                    {{ textVal(emergencyData().callerType) }}
                   } @else {
                     <span class="dossier-empty-val" aria-label="Nicht erfasst">–</span>
                   }
@@ -127,9 +127,9 @@
               <div class="dossier-field">
                 <dt>Rückrufnummer</dt>
                 <dd>
-                  @if (emergencyData().callbackNumber.trim()) {
+                  @if (textVal(emergencyData().callbackNumber)) {
                     <div class="dossier-callback-row">
-                      <span>{{ emergencyData().callbackNumber.trim() }}</span>
+                      <span>{{ textVal(emergencyData().callbackNumber) }}</span>
                       @if (callbackTelHref) {
                         <a class="callback-action-btn is-call" [href]="callbackTelHref"
                           aria-label="Anrufer telefonisch zurückrufen" title="Telefonisch zurückrufen">
@@ -143,6 +143,22 @@
                         <mat-icon aria-hidden="true">{{ copiedCallback() ? 'check' : 'content_copy' }}</mat-icon>
                       </button>
                     </div>
+                    <span class="sr-only" aria-live="polite">
+                      {{ copiedCallback() ? 'Rückrufnummer in Zwischenablage kopiert.' : '' }}
+                    </span>
+                    @if (copyCallbackError()) {
+                      <div class="callback-copy-error" role="alert">
+                        <span>{{ copyCallbackError() }}</span>
+                        <button
+                          type="button"
+                          class="btn-dismiss-callback-error"
+                          (click)="dismissCopyCallbackError()"
+                          aria-label="Kopierfehler schließen"
+                        >
+                          <mat-icon aria-hidden="true">close</mat-icon>
+                        </button>
+                      </div>
+                    }
                   } @else {
                     <span class="dossier-empty-val" aria-label="Nicht erfasst">–</span>
                   }
@@ -152,8 +168,8 @@
               <div class="dossier-field">
                 <dt>Disponent</dt>
                 <dd>
-                  @if (emergencyData().dispatcherName.trim()) {
-                    {{ emergencyData().dispatcherName.trim() }}
+                  @if (textVal(emergencyData().dispatcherName)) {
+                    {{ textVal(emergencyData().dispatcherName) }}
                   } @else {
                     <span class="dossier-empty-val" aria-label="Nicht erfasst">–</span>
                   }
@@ -351,8 +367,8 @@
 
               @if (stepperOpen() || isInjuredCountThreeOrMore()) {
               <div class="injured-stepper">
-                <button type="button" class="stepper-btn" (click)="stepInjuredCount(-1)"
-                  aria-label="Anzahl Verletzte verringern">
+                <button type="button" class="stepper-btn" (mousedown)="$event.preventDefault()"
+                  (click)="stepInjuredCount(-1)" aria-label="Anzahl Verletzte verringern">
                   −
                 </button>
                 <input #injuredCountInput id="injuredCount" type="text" inputmode="numeric" pattern="[0-9]*"
@@ -362,8 +378,8 @@
                   (ngModelChange)="onInjuredInputChange($event)"
                   (blur)="onInjuredInputBlur()"
                   placeholder="3" />
-                <button type="button" class="stepper-btn" (click)="stepInjuredCount(1)"
-                  aria-label="Anzahl Verletzte erhöhen">
+                <button type="button" class="stepper-btn" (mousedown)="$event.preventDefault()"
+                  (click)="stepInjuredCount(1)" aria-label="Anzahl Verletzte erhöhen">
                   +
                 </button>
               </div>
