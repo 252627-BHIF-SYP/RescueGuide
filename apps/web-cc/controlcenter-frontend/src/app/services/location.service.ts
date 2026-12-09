@@ -9,6 +9,10 @@ export interface Notruf {
   longitude: number;
 }
 
+export interface ReverseGeocodeResponse {
+  address: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class LocationService {
   private http = inject(HttpClient);
@@ -17,5 +21,11 @@ export class LocationService {
   getLocations(): Observable<Notruf[]> {
     console.log('Using API URL:', this.apiUrl);
     return this.http.get<Notruf[]>(`${this.apiUrl}`);
+  }
+
+  reverseGeocode(lat: number, lng: number): Observable<ReverseGeocodeResponse> {
+    return this.http.get<ReverseGeocodeResponse>(`${this.apiUrl}/reverse-geocode`, {
+      params: { lat: String(lat), lng: String(lng) },
+    });
   }
 }
