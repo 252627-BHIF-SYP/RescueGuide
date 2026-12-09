@@ -221,17 +221,16 @@
                 <option value="over24h">Über 24 Std.</option>
               </select>
 
-              @if (hasActiveTabFilters()) {
-                <button
-                  type="button"
-                  class="btn-reset-filters"
-                  (click)="resetActiveFilters()"
-                  matTooltip="Alle Filter zurücksetzen"
-                >
-                  <mat-icon aria-hidden="true">filter_alt_off</mat-icon>
-                  <span>Filter zurücksetzen</span>
-                </button>
-              }
+              <button
+                type="button"
+                class="btn-reset-filters"
+                (click)="resetActiveFilters()"
+                [disabled]="!hasActiveTabFilters()"
+                aria-label="Alle Filter zurücksetzen"
+                matTooltip="Alle Filter zurücksetzen"
+              >
+                <mat-icon aria-hidden="true">filter_alt_off</mat-icon>
+              </button>
             </div>
           </div>
 
@@ -478,17 +477,16 @@
               }
             </select>
 
-            @if (hasActiveFilters()) {
-              <button
-                type="button"
-                class="btn-reset-filters"
-                (click)="resetFilters()"
-                matTooltip="Alle Filter zurücksetzen"
-              >
-                <mat-icon aria-hidden="true">filter_alt_off</mat-icon>
-                <span>Filter zurücksetzen</span>
-              </button>
-            }
+            <button
+              type="button"
+              class="btn-reset-filters"
+              (click)="resetFilters()"
+              [disabled]="!hasActiveFilters()"
+              aria-label="Alle Filter zurücksetzen"
+              matTooltip="Alle Filter zurücksetzen"
+            >
+              <mat-icon aria-hidden="true">filter_alt_off</mat-icon>
+            </button>
           </div>
         </div>
 

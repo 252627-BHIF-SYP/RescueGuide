@@ -531,7 +531,7 @@ describe('Dashboard', () => {
     const extra2 = makeEmergency({ id: 20, status: 'Active', startedAt: new Date(fixedNow - 20 * 60_000).toISOString(), endedAt: null });
     const extra3 = makeEmergency({ id: 23, status: 'Active', startedAt: new Date(fixedNow - 25 * 60_000).toISOString(), endedAt: null });
 
-    dashboardServiceSpy.getEmergencies.and.returnValue(of([under30m, under2h, over24h, extra1, extra2, extra3]));
+    dashboardServiceSpy.getEmergencies.and.returnValue(of([under30m, under2h, over24h, extra1, extra2, extra3, sampleList[1]]));
     component.loadEmergencies(true);
     component.nowMs.set(fixedNow);
     fixture.detectChanges();
@@ -572,9 +572,32 @@ describe('Dashboard', () => {
     expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([18]);
 
     component.resetActiveFilters();
+    fixture.detectChanges();
+    const activeResetBtn = el.querySelector('#panel-active .btn-reset-filters') as HTMLButtonElement;
+    expect(activeResetBtn).toBeTruthy();
+    expect(activeResetBtn.disabled).toBeTrue();
+
     component.onActiveSearchInput('#17');
+    fixture.detectChanges();
     expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([17]);
-    component.clearActiveSearch();
+    expect(activeResetBtn.disabled).toBeFalse();
+
+    activeResetBtn.click();
+    fixture.detectChanges();
+    expect(activeResetBtn.disabled).toBeTrue();
+    expect(component.activeSearchQuery()).toBe('');
+
+    component.setActiveTab('history');
+    fixture.detectChanges();
+    const historyResetBtn = el.querySelector('#panel-history .btn-reset-filters') as HTMLButtonElement;
+    expect(historyResetBtn).toBeTruthy();
+    expect(historyResetBtn.disabled).toBeTrue();
+    component.onDateFilterChange('today');
+    fixture.detectChanges();
+    expect(historyResetBtn.disabled).toBeFalse();
+    historyResetBtn.click();
+    fixture.detectChanges();
+    expect(historyResetBtn.disabled).toBeTrue();
   });
 
   it('should support keyboard shortcuts (/, 1, 2, R) on the active tab and batch archive completed selections (F15)', () => {
