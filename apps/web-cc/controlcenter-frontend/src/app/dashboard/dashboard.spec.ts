@@ -254,28 +254,40 @@ describe('Dashboard', () => {
     expect(component.filteredCompletedEmergencies().length).toBe(1);
   });
 
-  it('should display #ID, active count badge, elapsed duration, Abgeschlossen label, and sortable history headers (F41)', () => {
+  it('should display #ID, active count, elapsed duration, Abgeschlossen/Archiviert only, and static table headers', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('#10');
     expect(el.querySelector('#tab-active .tab-count')?.textContent?.trim()).toBe('1');
     expect(el.textContent).toContain('12 Min.');
+    expect(el.querySelectorAll('#panel-active thead .sort-header-btn').length).toBe(0);
+    expect(el.querySelector('#panel-active thead th[aria-sort]')).toBeNull();
+    const activeSegButtons = Array.from(el.querySelectorAll('#panel-active .archive-segmented .seg-btn')).map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(activeSegButtons.length).toBe(3);
+    expect(activeSegButtons[0]).toContain('Alle');
 
     component.setActiveTab('history');
     fixture.detectChanges();
     expect(el.textContent).toContain('#21');
     expect(el.textContent).toContain('Abgeschlossen');
+    expect(el.querySelectorAll('#panel-history thead .sort-header-btn').length).toBe(0);
+    expect(el.querySelector('#panel-history thead th[aria-sort]')).toBeNull();
 
-    component.onArchiveFilterChange('all');
-    fixture.detectChanges();
-    component.toggleSort('handler');
-    fixture.detectChanges();
+    const historySegButtons = Array.from(el.querySelectorAll('#panel-history .archive-segmented .seg-btn')).map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(historySegButtons.length).toBe(2);
+    expect(historySegButtons.some((label) => label?.startsWith('Alle'))).toBeFalse();
+    expect(historySegButtons[0]).toContain('Abgeschlossen');
+    expect(historySegButtons[1]).toContain('Archiviert');
 
+    component.onArchiveFilterChange('archived');
+    fixture.detectChanges();
     const rows = Array.from(el.querySelectorAll('.history-section tbody tr'));
+    expect(rows.length).toBe(1);
+    expect(rows[0].textContent).toContain('#22');
     expect(rows[0].textContent).toContain('Anton Bauer');
-    expect(rows[1].textContent).toContain('Bernd Kurz');
-
-    const handlerHeader = el.querySelector('.history-section thead th.col-handler');
-    expect(handlerHeader?.getAttribute('aria-sort')).toBe('ascending');
   });
 
   it('should keep undo/error notices persistent, pause timed info notices on hover/focus, and use dynamic aria-live (F42)', () => {
@@ -489,7 +501,7 @@ describe('Dashboard', () => {
     expect(el.querySelector('.history-section')?.textContent).not.toContain('– –');
   });
 
-  it('should filter active emergencies by assignment, duration, search query, and sort columns', () => {
+  it('should filter active emergencies by assignment, duration, search query, and paginate active rows', () => {
     const fixedNow = new Date('2026-12-09T12:00:00.000Z').getTime();
     const under30m = makeEmergency({
       id: 16,
@@ -515,12 +527,32 @@ describe('Dashboard', () => {
       handlerName: 'Max',
       emergencyType: 'Atemnot',
     });
-    dashboardServiceSpy.getEmergencies.and.returnValue(of([under30m, under2h, over24h]));
+    const extra1 = makeEmergency({ id: 19, status: 'Active', startedAt: new Date(fixedNow - 10 * 60_000).toISOString(), endedAt: null });
+    const extra2 = makeEmergency({ id: 20, status: 'Active', startedAt: new Date(fixedNow - 20 * 60_000).toISOString(), endedAt: null });
+    const extra3 = makeEmergency({ id: 23, status: 'Active', startedAt: new Date(fixedNow - 25 * 60_000).toISOString(), endedAt: null });
+
+    dashboardServiceSpy.getEmergencies.and.returnValue(of([under30m, under2h, over24h, extra1, extra2, extra3]));
     component.loadEmergencies(true);
     component.nowMs.set(fixedNow);
     fixture.detectChanges();
 
+    // Neueste zuerst sortiert
+    expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([19, 16, 20, 23, 17, 18]);
+
+    // Paginator im Aktive-Tab
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('#panel-active .table-paginator')).toBeTruthy();
+    component.onActivePageSizeChange(5);
+    fixture.detectChanges();
+    expect(component.pagedActiveEmergencies().length).toBe(5);
+    expect(component.activePageRangeLabel()).toBe('1–5 von 6');
+    component.goToActivePage(2);
+    fixture.detectChanges();
+    expect(component.pagedActiveEmergencies().map((e) => e.id)).toEqual([18]);
+    expect(component.activePageRangeLabel()).toBe('6–6 von 6');
+
     component.onActiveAssignmentChange('mine');
+    expect(component.safeActiveCurrentPage()).toBe(1);
     expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([17]);
 
     component.onActiveAssignmentChange('unassigned');
@@ -528,10 +560,10 @@ describe('Dashboard', () => {
 
     component.onActiveAssignmentChange('all');
     component.onActiveDurationChange('under30m');
-    expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([16]);
+    expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([19, 16, 20, 23]);
 
     component.onActiveDurationChange('under2h');
-    expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([16, 17]);
+    expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([19, 16, 20, 23, 17]);
 
     component.onActiveDurationChange('over2h');
     expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([18]);
@@ -542,12 +574,7 @@ describe('Dashboard', () => {
     component.resetActiveFilters();
     component.onActiveSearchInput('#17');
     expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([17]);
-
     component.clearActiveSearch();
-    component.toggleActiveSort('id');
-    expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([18, 17, 16]);
-    component.toggleActiveSort('id');
-    expect(component.sortedActiveEmergencies().map((e) => e.id)).toEqual([16, 17, 18]);
   });
 
   it('should support keyboard shortcuts (/, 1, 2, R) on the active tab and batch archive completed selections (F15)', () => {

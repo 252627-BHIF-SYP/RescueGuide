@@ -17,7 +17,6 @@ import {
 } from '../utils/dialog-origin.util';
 
 export type DashboardTab = 'active' | 'history';
-export type DashboardSortColumn = 'id' | 'incident' | 'handler' | 'startedAt';
 export type ActiveAssignmentFilter = 'all' | 'mine' | 'unassigned';
 export type ActiveDurationFilter = 'all' | 'under30m' | 'under2h' | 'over2h' | 'over24h';
 
@@ -78,21 +77,19 @@ export class Dashboard implements OnInit, OnDestroy {
   });
   readonly nowMs = signal<number>(Date.now());
 
-  // Tabs, Suche, Filter, Sortierung & Paginierung
+  // Tabs, Suche, Filter & Paginierung
   readonly activeTab = signal<DashboardTab>('active');
   private hasUserSelectedTab = false;
   readonly activeSearchQuery = signal<string>('');
   readonly activeAssignmentFilter = signal<ActiveAssignmentFilter>('all');
   readonly activeDurationFilter = signal<ActiveDurationFilter>('all');
-  readonly activeSortColumn = signal<DashboardSortColumn>('startedAt');
-  readonly activeSortDirection = signal<'asc' | 'desc'>('desc');
+  readonly activePageSize = signal<number>(10);
+  readonly activeCurrentPage = signal<number>(1);
   @ViewChild('activeSearchInput') activeSearchInput?: ElementRef<HTMLInputElement>;
   readonly searchQuery = signal<string>('');
   readonly dateFilter = signal<'all' | 'today' | '7d' | '30d'>('all');
   readonly typeFilter = signal<string>('all');
-  readonly archiveFilter = signal<'active' | 'archived' | 'all'>('active');
-  readonly sortColumn = signal<DashboardSortColumn>('startedAt');
-  readonly sortDirection = signal<'asc' | 'desc'>('desc');
+  readonly archiveFilter = signal<'active' | 'archived'>('active');
   readonly pageSize = signal<number>(10);
   readonly pageSizeOptions = [5, 10, 25, 50];
   readonly currentPage = signal<number>(1);
@@ -196,10 +193,24 @@ export class Dashboard implements OnInit, OnDestroy {
   });
 
   readonly sortedActiveEmergencies = computed(() =>
-    this.sortEmergencyList(
-      [...this.filteredActiveEmergencies()],
-      this.activeSortColumn(),
-      this.activeSortDirection(),
+    this.sortNewestFirst([...this.filteredActiveEmergencies()]),
+  );
+  readonly totalActiveFilteredCount = computed(() => this.sortedActiveEmergencies().length);
+  readonly activeTotalPages = computed(() =>
+    Math.max(1, Math.ceil(this.totalActiveFilteredCount() / this.activePageSize())),
+  );
+  readonly safeActiveCurrentPage = computed(() =>
+    Math.min(Math.max(1, this.activeCurrentPage()), this.activeTotalPages()),
+  );
+  readonly pagedActiveEmergencies = computed(() => {
+    const start = (this.safeActiveCurrentPage() - 1) * this.activePageSize();
+    return this.sortedActiveEmergencies().slice(start, start + this.activePageSize());
+  });
+  readonly activePageRangeLabel = computed(() =>
+    this.formatPageRange(
+      this.totalActiveFilteredCount(),
+      this.safeActiveCurrentPage(),
+      this.activePageSize(),
     ),
   );
 
@@ -224,14 +235,8 @@ export class Dashboard implements OnInit, OnDestroy {
     ),
   );
   readonly completedEmergencies = computed(() => {
-    const mode = this.archiveFilter();
-    if (mode === 'archived') {
+    if (this.archiveFilter() === 'archived') {
       return this.emergencies().filter((emergency) => Boolean(emergency.isArchived));
-    }
-    if (mode === 'all') {
-      return this.emergencies().filter(
-        (emergency) => emergency.status === 'Completed' || Boolean(emergency.isArchived),
-      );
     }
     return this.emergencies().filter(
       (emergency) => emergency.status === 'Completed' && !emergency.isArchived,
@@ -305,41 +310,25 @@ export class Dashboard implements OnInit, OnDestroy {
   });
 
   readonly sortedCompletedEmergencies = computed(() =>
-    this.sortEmergencyList(
-      [...this.filteredCompletedEmergencies()],
-      this.sortColumn(),
-      this.sortDirection(),
-    ),
+    this.sortNewestFirst([...this.filteredCompletedEmergencies()]),
   );
 
-  private sortEmergencyList(
-    items: DashboardEmergency[],
-    column: DashboardSortColumn,
-    direction: 'asc' | 'desc',
-  ): DashboardEmergency[] {
-    const factor = direction === 'asc' ? 1 : -1;
-
+  private sortNewestFirst(items: DashboardEmergency[]): DashboardEmergency[] {
     return items.sort((a, b) => {
-      let cmp = 0;
-      if (column === 'id') {
-        cmp = a.id - b.id;
-      } else if (column === 'incident') {
-        cmp = this.getIncidentTypeLabel(a).localeCompare(this.getIncidentTypeLabel(b), 'de');
-      } else if (column === 'handler') {
-        const handlerA = a.handlerName?.trim() || '';
-        const handlerB = b.handlerName?.trim() || '';
-        cmp = handlerA.localeCompare(handlerB, 'de');
-      } else {
-        const timeA = new Date(a.startedAt).getTime();
-        const timeB = new Date(b.startedAt).getTime();
-        const safeA = Number.isNaN(timeA) ? 0 : timeA;
-        const safeB = Number.isNaN(timeB) ? 0 : timeB;
-        cmp = safeA - safeB;
-      }
-
-      if (cmp !== 0) return cmp * factor;
-      return (a.id - b.id) * factor;
+      const timeA = new Date(a.startedAt).getTime();
+      const timeB = new Date(b.startedAt).getTime();
+      const safeA = Number.isNaN(timeA) ? 0 : timeA;
+      const safeB = Number.isNaN(timeB) ? 0 : timeB;
+      if (safeB !== safeA) return safeB - safeA;
+      return b.id - a.id;
     });
+  }
+
+  private formatPageRange(total: number, currentPage: number, pageSize: number): string {
+    if (total === 0) return '0 Einträge';
+    const start = (currentPage - 1) * pageSize + 1;
+    const end = Math.min(start + pageSize - 1, total);
+    return `${start}–${end} von ${total}`;
   }
 
   readonly totalFilteredCount = computed(() => this.sortedCompletedEmergencies().length);
@@ -353,13 +342,9 @@ export class Dashboard implements OnInit, OnDestroy {
     const start = (this.safeCurrentPage() - 1) * this.pageSize();
     return this.sortedCompletedEmergencies().slice(start, start + this.pageSize());
   });
-  readonly pageRangeLabel = computed(() => {
-    const total = this.totalFilteredCount();
-    if (total === 0) return '0 Einträge';
-    const start = (this.safeCurrentPage() - 1) * this.pageSize() + 1;
-    const end = Math.min(start + this.pageSize() - 1, total);
-    return `${start}–${end} von ${total}`;
-  });
+  readonly pageRangeLabel = computed(() =>
+    this.formatPageRange(this.totalFilteredCount(), this.safeCurrentPage(), this.pageSize()),
+  );
 
   setActiveTab(tab: DashboardTab): void {
     this.activeTab.set(tab);
@@ -369,18 +354,22 @@ export class Dashboard implements OnInit, OnDestroy {
   jumpToLiveEmergencies(onlyUnassigned = false): void {
     this.setActiveTab('active');
     this.activeAssignmentFilter.set(onlyUnassigned ? 'unassigned' : 'all');
+    this.activeCurrentPage.set(1);
   }
 
   onActiveSearchInput(value: string): void {
     this.activeSearchQuery.set(value);
+    this.activeCurrentPage.set(1);
   }
 
   clearActiveSearch(): void {
     this.activeSearchQuery.set('');
+    this.activeCurrentPage.set(1);
   }
 
   onActiveAssignmentChange(mode: ActiveAssignmentFilter): void {
     this.activeAssignmentFilter.set(mode);
+    this.activeCurrentPage.set(1);
   }
 
   onActiveDurationChange(value: string): void {
@@ -392,6 +381,7 @@ export class Dashboard implements OnInit, OnDestroy {
       value === 'over24h'
     ) {
       this.activeDurationFilter.set(value);
+      this.activeCurrentPage.set(1);
     }
   }
 
@@ -399,25 +389,20 @@ export class Dashboard implements OnInit, OnDestroy {
     this.activeSearchQuery.set('');
     this.activeAssignmentFilter.set('all');
     this.activeDurationFilter.set('all');
+    this.activeCurrentPage.set(1);
   }
 
-  toggleActiveSort(column: DashboardSortColumn): void {
-    if (this.activeSortColumn() === column) {
-      this.activeSortDirection.update((dir) => (dir === 'asc' ? 'desc' : 'asc'));
-    } else {
-      this.activeSortColumn.set(column);
-      this.activeSortDirection.set(column === 'startedAt' || column === 'id' ? 'desc' : 'asc');
+  onActivePageSizeChange(value: string | number): void {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      this.activePageSize.set(parsed);
+      this.activeCurrentPage.set(1);
     }
   }
 
-  getActiveAriaSort(column: DashboardSortColumn): 'ascending' | 'descending' | 'none' {
-    if (this.activeSortColumn() !== column) return 'none';
-    return this.activeSortDirection() === 'asc' ? 'ascending' : 'descending';
-  }
-
-  getActiveSortIcon(column: DashboardSortColumn): string {
-    if (this.activeSortColumn() !== column) return 'unfold_more';
-    return this.activeSortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward';
+  goToActivePage(page: number): void {
+    const clamped = Math.min(Math.max(1, page), this.activeTotalPages());
+    this.activeCurrentPage.set(clamped);
   }
 
   onSearchInput(value: string): void {
@@ -442,7 +427,7 @@ export class Dashboard implements OnInit, OnDestroy {
     this.currentPage.set(1);
   }
 
-  onArchiveFilterChange(value: 'active' | 'archived' | 'all'): void {
+  onArchiveFilterChange(value: 'active' | 'archived'): void {
     this.archiveFilter.set(value);
     this.ensureValidTypeFilter();
     this.currentPage.set(1);
@@ -454,26 +439,6 @@ export class Dashboard implements OnInit, OnDestroy {
       this.typeFilter.set('all');
       this.currentPage.set(1);
     }
-  }
-
-  toggleSort(column: DashboardSortColumn): void {
-    if (this.sortColumn() === column) {
-      this.sortDirection.update((dir) => (dir === 'asc' ? 'desc' : 'asc'));
-    } else {
-      this.sortColumn.set(column);
-      this.sortDirection.set(column === 'startedAt' || column === 'id' ? 'desc' : 'asc');
-    }
-    this.currentPage.set(1);
-  }
-
-  getAriaSort(column: DashboardSortColumn): 'ascending' | 'descending' | 'none' {
-    if (this.sortColumn() !== column) return 'none';
-    return this.sortDirection() === 'asc' ? 'ascending' : 'descending';
-  }
-
-  getSortIcon(column: DashboardSortColumn): string {
-    if (this.sortColumn() !== column) return 'unfold_more';
-    return this.sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward';
   }
 
   resetFilters(): void {

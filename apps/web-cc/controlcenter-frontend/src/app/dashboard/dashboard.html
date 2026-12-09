@@ -241,55 +241,15 @@
                 <table class="emergency-table" aria-label="Aktive Notrufe">
                   <thead>
                     <tr>
-                      <th scope="col" class="col-id" [attr.aria-sort]="getActiveAriaSort('id')">
-                        <button
-                          type="button"
-                          class="sort-header-btn"
-                          [class.is-sorted]="activeSortColumn() === 'id'"
-                          (click)="toggleActiveSort('id')"
-                        >
-                          <span>#ID</span>
-                          <mat-icon class="sort-icon" aria-hidden="true">{{ getActiveSortIcon('id') }}</mat-icon>
-                        </button>
-                      </th>
-                      <th scope="col" class="col-incident" [attr.aria-sort]="getActiveAriaSort('incident')">
-                        <button
-                          type="button"
-                          class="sort-header-btn"
-                          [class.is-sorted]="activeSortColumn() === 'incident'"
-                          (click)="toggleActiveSort('incident')"
-                        >
-                          <span>Einsatz &amp; Ort</span>
-                          <mat-icon class="sort-icon" aria-hidden="true">{{ getActiveSortIcon('incident') }}</mat-icon>
-                        </button>
-                      </th>
-                      <th scope="col" class="col-handler" [attr.aria-sort]="getActiveAriaSort('handler')">
-                        <button
-                          type="button"
-                          class="sort-header-btn"
-                          [class.is-sorted]="activeSortColumn() === 'handler'"
-                          (click)="toggleActiveSort('handler')"
-                        >
-                          <span>Notrufbehandler</span>
-                          <mat-icon class="sort-icon" aria-hidden="true">{{ getActiveSortIcon('handler') }}</mat-icon>
-                        </button>
-                      </th>
-                      <th scope="col" class="col-timeframe" [attr.aria-sort]="getActiveAriaSort('startedAt')">
-                        <button
-                          type="button"
-                          class="sort-header-btn"
-                          [class.is-sorted]="activeSortColumn() === 'startedAt'"
-                          (click)="toggleActiveSort('startedAt')"
-                        >
-                          <span>Laufzeit &amp; Beginn</span>
-                          <mat-icon class="sort-icon" aria-hidden="true">{{ getActiveSortIcon('startedAt') }}</mat-icon>
-                        </button>
-                      </th>
+                      <th scope="col" class="col-id">#ID</th>
+                      <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
+                      <th scope="col" class="col-handler">Notrufbehandler</th>
+                      <th scope="col" class="col-timeframe">Laufzeit &amp; Beginn</th>
                       <th scope="col" class="col-actions">Aktionen</th>
                     </tr>
                   </thead>
                   <tbody>
-                    @for (emergency of sortedActiveEmergencies(); track emergency.id) {
+                    @for (emergency of pagedActiveEmergencies(); track emergency.id) {
                       @let tf = getTimeframe(emergency);
                       <tr
                         class="emergency-row"
@@ -351,6 +311,71 @@
                     }
                   </tbody>
                 </table>
+              </div>
+
+              <div class="table-paginator" role="navigation" aria-label="Seitennavigation aktive Notrufe">
+                <div class="paginator-left">
+                  <label class="page-size-label">
+                    <span>Pro Seite:</span>
+                    <select
+                      class="page-size-select"
+                      [value]="activePageSize()"
+                      (change)="onActivePageSizeChange($any($event.target).value)"
+                      aria-label="Aktive Einträge pro Seite"
+                    >
+                      @for (size of pageSizeOptions; track size) {
+                        <option [value]="size">{{ size }}</option>
+                      }
+                    </select>
+                  </label>
+                  <span class="page-range">{{ activePageRangeLabel() }}</span>
+                </div>
+
+                <div class="paginator-right">
+                  <button
+                    type="button"
+                    class="paginator-btn"
+                    (click)="goToActivePage(1)"
+                    [disabled]="safeActiveCurrentPage() <= 1"
+                    aria-label="Erste Seite"
+                    matTooltip="Erste Seite"
+                  >
+                    <mat-icon aria-hidden="true">first_page</mat-icon>
+                  </button>
+                  <button
+                    type="button"
+                    class="paginator-btn"
+                    (click)="goToActivePage(safeActiveCurrentPage() - 1)"
+                    [disabled]="safeActiveCurrentPage() <= 1"
+                    aria-label="Vorherige Seite"
+                    matTooltip="Vorherige Seite"
+                  >
+                    <mat-icon aria-hidden="true">chevron_left</mat-icon>
+                  </button>
+                  <span class="page-indicator">
+                    Seite {{ safeActiveCurrentPage() }} von {{ activeTotalPages() }}
+                  </span>
+                  <button
+                    type="button"
+                    class="paginator-btn"
+                    (click)="goToActivePage(safeActiveCurrentPage() + 1)"
+                    [disabled]="safeActiveCurrentPage() >= activeTotalPages()"
+                    aria-label="Nächste Seite"
+                    matTooltip="Nächste Seite"
+                  >
+                    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+                  </button>
+                  <button
+                    type="button"
+                    class="paginator-btn"
+                    (click)="goToActivePage(activeTotalPages())"
+                    [disabled]="safeActiveCurrentPage() >= activeTotalPages()"
+                    aria-label="Letzte Seite"
+                    matTooltip="Letzte Seite"
+                  >
+                    <mat-icon aria-hidden="true">last_page</mat-icon>
+                  </button>
+                </div>
               </div>
             </div>
           } @else {
@@ -427,15 +452,6 @@
               >
                 Archiviert ({{ archivedCount() }})
               </button>
-              <button
-                type="button"
-                class="seg-btn"
-                [class.is-active]="archiveFilter() === 'all'"
-                [attr.aria-pressed]="archiveFilter() === 'all'"
-                (click)="onArchiveFilterChange('all')"
-              >
-                Alle ({{ allHistoryCount() }})
-              </button>
             </div>
 
             <select
@@ -493,50 +509,10 @@
                         />
                       </label>
                     </th>
-                    <th scope="col" class="col-id" [attr.aria-sort]="getAriaSort('id')">
-                      <button
-                        type="button"
-                        class="sort-header-btn"
-                        [class.is-sorted]="sortColumn() === 'id'"
-                        (click)="toggleSort('id')"
-                      >
-                        <span>#ID</span>
-                        <mat-icon class="sort-icon" aria-hidden="true">{{ getSortIcon('id') }}</mat-icon>
-                      </button>
-                    </th>
-                    <th scope="col" class="col-incident" [attr.aria-sort]="getAriaSort('incident')">
-                      <button
-                        type="button"
-                        class="sort-header-btn"
-                        [class.is-sorted]="sortColumn() === 'incident'"
-                        (click)="toggleSort('incident')"
-                      >
-                        <span>Einsatz &amp; Ort</span>
-                        <mat-icon class="sort-icon" aria-hidden="true">{{ getSortIcon('incident') }}</mat-icon>
-                      </button>
-                    </th>
-                    <th scope="col" class="col-handler" [attr.aria-sort]="getAriaSort('handler')">
-                      <button
-                        type="button"
-                        class="sort-header-btn"
-                        [class.is-sorted]="sortColumn() === 'handler'"
-                        (click)="toggleSort('handler')"
-                      >
-                        <span>Notrufbehandler</span>
-                        <mat-icon class="sort-icon" aria-hidden="true">{{ getSortIcon('handler') }}</mat-icon>
-                      </button>
-                    </th>
-                    <th scope="col" class="col-timeframe" [attr.aria-sort]="getAriaSort('startedAt')">
-                      <button
-                        type="button"
-                        class="sort-header-btn"
-                        [class.is-sorted]="sortColumn() === 'startedAt'"
-                        (click)="toggleSort('startedAt')"
-                      >
-                        <span>Datum &amp; Zeitraum</span>
-                        <mat-icon class="sort-icon" aria-hidden="true">{{ getSortIcon('startedAt') }}</mat-icon>
-                      </button>
-                    </th>
+                    <th scope="col" class="col-id">#ID</th>
+                    <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
+                    <th scope="col" class="col-handler">Notrufbehandler</th>
+                    <th scope="col" class="col-timeframe">Datum &amp; Zeitraum</th>
                     <th scope="col" class="col-actions">Aktionen</th>
                   </tr>
                 </thead>
@@ -598,54 +574,49 @@
                         </div>
                       </td>
                       <td class="col-actions">
-                        <div class="row-status-and-actions">
-                          @if (archiveFilter() === 'all' && emergency.isArchived) {
-                            <span class="status archived-status">Archiviert</span>
+                        <div class="row-actions">
+                          <button
+                            type="button"
+                            class="row-icon-btn protocol-icon-btn"
+                            (click)="openProtocolDialog(emergency, $event)"
+                            [attr.aria-label]="'Protokoll #' + emergency.id + ' öffnen'"
+                            matTooltip="Einsatzprotokoll öffnen"
+                          >
+                            <mat-icon aria-hidden="true">edit_note</mat-icon>
+                          </button>
+                          <button
+                            type="button"
+                            class="row-icon-btn pdf-btn"
+                            (click)="exportEmergencyPdf(emergency, $event)"
+                            [disabled]="exportingPdfId() === emergency.id"
+                            [attr.aria-label]="'Protokoll #' + emergency.id + ' als PDF exportieren'"
+                            matTooltip="Protokoll als PDF exportieren"
+                          >
+                            <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>
+                          </button>
+                          @if (emergency.isArchived) {
+                            <button
+                              type="button"
+                              class="row-icon-btn unarchive-btn"
+                              (click)="unarchiveEmergency(emergency, $event)"
+                              [disabled]="archivingRowId() === emergency.id"
+                              [attr.aria-label]="'Notfall #' + emergency.id + ' aus dem Archiv wiederherstellen'"
+                              matTooltip="Aus Archiv wiederherstellen"
+                            >
+                              <mat-icon aria-hidden="true">unarchive</mat-icon>
+                            </button>
+                          } @else {
+                            <button
+                              type="button"
+                              class="row-icon-btn archive-btn"
+                              (click)="archiveEmergency(emergency, $event)"
+                              [disabled]="archivingRowId() === emergency.id"
+                              [attr.aria-label]="'Notfall #' + emergency.id + ' archivieren'"
+                              matTooltip="In Archiv verschieben – Protokoll bleibt erhalten"
+                            >
+                              <mat-icon aria-hidden="true">archive</mat-icon>
+                            </button>
                           }
-                          <div class="row-actions">
-                            <button
-                              type="button"
-                              class="row-icon-btn protocol-icon-btn"
-                              (click)="openProtocolDialog(emergency, $event)"
-                              [attr.aria-label]="'Protokoll #' + emergency.id + ' öffnen'"
-                              matTooltip="Einsatzprotokoll öffnen"
-                            >
-                              <mat-icon aria-hidden="true">edit_note</mat-icon>
-                            </button>
-                            <button
-                              type="button"
-                              class="row-icon-btn pdf-btn"
-                              (click)="exportEmergencyPdf(emergency, $event)"
-                              [disabled]="exportingPdfId() === emergency.id"
-                              [attr.aria-label]="'Protokoll #' + emergency.id + ' als PDF exportieren'"
-                              matTooltip="Protokoll als PDF exportieren"
-                            >
-                              <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>
-                            </button>
-                            @if (emergency.isArchived) {
-                              <button
-                                type="button"
-                                class="row-icon-btn unarchive-btn"
-                                (click)="unarchiveEmergency(emergency, $event)"
-                                [disabled]="archivingRowId() === emergency.id"
-                                [attr.aria-label]="'Notfall #' + emergency.id + ' aus dem Archiv wiederherstellen'"
-                                matTooltip="Aus Archiv wiederherstellen"
-                              >
-                                <mat-icon aria-hidden="true">unarchive</mat-icon>
-                              </button>
-                            } @else {
-                              <button
-                                type="button"
-                                class="row-icon-btn archive-btn"
-                                (click)="archiveEmergency(emergency, $event)"
-                                [disabled]="archivingRowId() === emergency.id"
-                                [attr.aria-label]="'Notfall #' + emergency.id + ' archivieren'"
-                                matTooltip="In Archiv verschieben – Protokoll bleibt erhalten"
-                              >
-                                <mat-icon aria-hidden="true">archive</mat-icon>
-                              </button>
-                            }
-                          </div>
                         </div>
                       </td>
                     </tr>
