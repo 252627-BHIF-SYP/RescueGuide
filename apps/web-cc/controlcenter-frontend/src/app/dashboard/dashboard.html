@@ -4,6 +4,29 @@
       <h1>Notruf-Dashboard</h1>
     </div>
     <div class="header-actions">
+      @if (hasLoadedOnce() && unassignedActiveCount() > 0) {
+        <button
+          type="button"
+          class="header-live-alert"
+          (click)="jumpToLiveEmergencies(true)"
+          matTooltip="Unbetreute aktive Notrufe sofort anzeigen"
+        >
+          <mat-icon aria-hidden="true">warning_amber</mat-icon>
+          <span>{{ unassignedActiveCount() }} unbetreut</span>
+        </button>
+      } @else if (hasLoadedOnce() && activeTab() === 'history' && activeEmergencies().length > 0) {
+        <button
+          type="button"
+          class="header-live-status"
+          (click)="jumpToLiveEmergencies(false)"
+          matTooltip="Zur Ansicht Aktive Einsätze wechseln"
+        >
+          <span class="live-dot live-dot-danger" aria-hidden="true"></span>
+          <span>{{ freshActiveCount() > 0 ? freshActiveCount() + ' aktuell aktiv' : activeEmergencies().length + ' aktiv' }}</span>
+          <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+        </button>
+      }
+
       @if (hasLoadedOnce() && !refreshError() && lastUpdatedLabel()) {
         <span class="live-sync-pill" role="status" aria-live="polite">
           <span class="live-dot" aria-hidden="true"></span>
@@ -25,8 +48,13 @@
   </header>
 
   @if (loading()) {
+    <div class="skeleton-tabs" aria-hidden="true">
+      <span class="sk sk-tab"></span>
+      <span class="sk sk-tab"></span>
+    </div>
+
     <section class="active-section" aria-busy="true">
-      <div class="section-title"><h2>Aktive Notrufe</h2></div>
+      <div class="section-title"><h2>Aktive Einsätze</h2></div>
       <div class="active-triage-surface" role="status" aria-label="Aktive Notrufe werden geladen">
         @for (i of [1, 2]; track i) {
           <div class="triage-row skeleton-row" aria-hidden="true">
@@ -110,188 +138,272 @@
       </div>
     }
 
-    <!-- Aktive Notrufe (Live-Triage-Ansicht) -->
-    <section class="active-section">
-      <div class="section-header-row">
-        <div class="section-title">
-          <h2>Aktive Notrufe</h2>
-          <span
-            class="count active-count"
-            [class.has-active]="activeEmergencies().length > 0"
-            aria-live="polite"
-          >{{ activeEmergencies().length }}</span>
+    <!-- Top-Level Arbeitsbereich-Tabs -->
+    <nav class="workspace-tabs" role="tablist" aria-label="Dashboard-Ansichten">
+      <button
+        id="tab-active"
+        type="button"
+        role="tab"
+        class="workspace-tab"
+        [class.is-active]="activeTab() === 'active'"
+        [attr.aria-selected]="activeTab() === 'active'"
+        aria-controls="panel-active"
+        (click)="setActiveTab('active')"
+      >
+        <mat-icon aria-hidden="true">sensors</mat-icon>
+        <span>Aktive Einsätze</span>
+        <span
+          class="count active-count"
+          [class.has-active]="freshActiveCount() > 0 || unassignedActiveCount() > 0"
+          aria-live="polite"
+        >{{ activeEmergencies().length }}</span>
+      </button>
+
+      <button
+        id="tab-history"
+        type="button"
+        role="tab"
+        class="workspace-tab"
+        [class.is-active]="activeTab() === 'history'"
+        [attr.aria-selected]="activeTab() === 'history'"
+        aria-controls="panel-history"
+        (click)="setActiveTab('history')"
+      >
+        <mat-icon aria-hidden="true">history</mat-icon>
+        <span>Einsatzverlauf</span>
+        <span class="count" aria-live="polite" aria-atomic="true">{{ allHistoryCount() }}</span>
+      </button>
+    </nav>
+
+    <ng-template #triageRowTpl let-emergency>
+      @let tf = getTimeframe(emergency);
+      @let secondaryAddress = getSecondaryAddress(emergency);
+      <div
+        role="listitem"
+        class="triage-row"
+        [class.is-stale]="tf.isStale"
+        [class.is-unassigned]="!emergency.handlerName?.trim()"
+      >
+        <div class="triage-timer-col">
+          <div class="timer-primary-row">
+            @if (tf.isStale) {
+              <mat-icon class="timer-stale-icon" aria-hidden="true">schedule</mat-icon>
+            } @else {
+              <span class="live-dot live-dot-danger" aria-hidden="true"></span>
+            }
+            <strong class="timer-primary-value" [class.is-stale]="tf.isStale">{{ tf.primary }}</strong>
+            @if (tf.isStale) {
+              <span class="stale-chip">Lange offen</span>
+            }
+          </div>
+          <span class="timer-secondary">{{ tf.secondary }}</span>
         </div>
 
-        @if (activeEmergencies().length > 1) {
-          <div class="active-controls">
-            <div class="active-filter-chips" role="group" aria-label="Aktive Notrufe filtern">
-              <button
-                type="button"
-                class="filter-chip"
-                [class.is-active]="activeFilter() === 'all'"
-                [attr.aria-pressed]="activeFilter() === 'all'"
-                (click)="onActiveFilterChange('all')"
-              >
-                Alle ({{ activeEmergencies().length }})
-              </button>
-              <button
-                type="button"
-                class="filter-chip"
-                [class.is-active]="activeFilter() === 'unassigned'"
-                [class.has-alert]="unassignedActiveCount() > 0"
-                [attr.aria-pressed]="activeFilter() === 'unassigned'"
-                (click)="onActiveFilterChange('unassigned')"
-              >
-                Unbetreut ({{ unassignedActiveCount() }})
-              </button>
-              <button
-                type="button"
-                class="filter-chip"
-                [class.is-active]="activeFilter() === 'mine'"
-                [attr.aria-pressed]="activeFilter() === 'mine'"
-                (click)="onActiveFilterChange('mine')"
-              >
-                Meine ({{ mineActiveCount() }})
-              </button>
-              <button
-                type="button"
-                class="filter-chip"
-                [class.is-active]="activeFilter() === 'stale'"
-                [attr.aria-pressed]="activeFilter() === 'stale'"
-                (click)="onActiveFilterChange('stale')"
-              >
-                &gt; 2 Std. ({{ staleActiveCount() }})
-              </button>
-            </div>
+        <div class="triage-main-col">
+          <button
+            type="button"
+            class="triage-open-btn"
+            (click)="openProtocolDialog(emergency, $event)"
+          >
+            <span class="triage-headline-row">
+              <span class="incident-id">#{{ emergency.id }}</span>
+              <span class="incident-title">{{ getPrimaryHeadline(emergency) }}</span>
+              @if (!hasEmergencyType(emergency)) {
+                <span class="tag-type-open">Einsatzart offen</span>
+              }
+            </span>
+            @if (secondaryAddress) {
+              <span class="incident-address" [title]="secondaryAddress">{{ secondaryAddress }}</span>
+            } @else if (!hasAddress(emergency)) {
+              <span class="incident-address is-missing">Kein Standort erfasst</span>
+            }
+          </button>
+        </div>
 
-            <select
-              class="filter-select compact-select"
-              [value]="activeSort()"
-              (change)="onActiveSortChange($any($event.target).value)"
-              aria-label="Aktive Notrufe sortieren"
-            >
-              <option value="urgency">Sortierung: Dringlichkeit</option>
-              <option value="newest">Sortierung: Neueste</option>
-              <option value="oldest">Sortierung: Älteste</option>
-            </select>
+        <div class="triage-handler-col">
+          @if (!emergency.handlerName?.trim()) {
+            <span class="handler-pill is-unassigned">
+              <mat-icon aria-hidden="true">warning_amber</mat-icon>
+              <span>Nicht zugewiesen</span>
+            </span>
+          } @else if (isOwnEmergency(emergency)) {
+            <span class="handler-pill is-own" [title]="emergency.handlerName">
+              {{ emergency.handlerName }} (Du)
+            </span>
+          } @else {
+            <span class="handler-pill" [title]="emergency.handlerName">
+              {{ emergency.handlerName }}
+            </span>
+          }
+        </div>
+
+        <div class="triage-action-col">
+          <button
+            type="button"
+            class="row-btn protocol-btn"
+            (click)="openProtocolDialog(emergency, $event)"
+            matTooltip="Einsatzprotokoll öffnen und bearbeiten"
+          >
+            <mat-icon aria-hidden="true">edit_note</mat-icon>
+            <span>Protokoll</span>
+          </button>
+        </div>
+      </div>
+    </ng-template>
+
+    <!-- Tab 1: Aktive Einsätze (Live-Triage-Ansicht) -->
+    @if (activeTab() === 'active') {
+      <section
+        id="panel-active"
+        role="tabpanel"
+        aria-labelledby="tab-active"
+        class="active-section"
+      >
+        @if (activeEmergencies().length > 1) {
+          <div class="active-toolbar">
+            <div class="active-controls">
+              <div class="active-filter-chips" role="group" aria-label="Aktive Notrufe filtern">
+                <button
+                  type="button"
+                  class="filter-chip"
+                  [class.is-active]="activeFilter() === 'all'"
+                  [attr.aria-pressed]="activeFilter() === 'all'"
+                  (click)="onActiveFilterChange('all')"
+                >
+                  Alle ({{ activeEmergencies().length }})
+                </button>
+                <button
+                  type="button"
+                  class="filter-chip"
+                  [class.is-active]="activeFilter() === 'unassigned'"
+                  [class.has-alert]="unassignedActiveCount() > 0"
+                  [attr.aria-pressed]="activeFilter() === 'unassigned'"
+                  (click)="onActiveFilterChange('unassigned')"
+                >
+                  Unbetreut ({{ unassignedActiveCount() }})
+                </button>
+                <button
+                  type="button"
+                  class="filter-chip"
+                  [class.is-active]="activeFilter() === 'mine'"
+                  [attr.aria-pressed]="activeFilter() === 'mine'"
+                  (click)="onActiveFilterChange('mine')"
+                >
+                  Meine ({{ mineActiveCount() }})
+                </button>
+                <button
+                  type="button"
+                  class="filter-chip"
+                  [class.is-active]="activeFilter() === 'stale'"
+                  [attr.aria-pressed]="activeFilter() === 'stale'"
+                  (click)="onActiveFilterChange('stale')"
+                >
+                  &gt; 2 Std. ({{ staleActiveCount() }})
+                </button>
+              </div>
+
+              <select
+                class="filter-select compact-select"
+                [value]="activeSort()"
+                (change)="onActiveSortChange($any($event.target).value)"
+                aria-label="Aktive Notrufe sortieren"
+              >
+                <option value="urgency">Sortierung: Dringlichkeit</option>
+                <option value="newest">Sortierung: Neueste</option>
+                <option value="oldest">Sortierung: Älteste</option>
+              </select>
+            </div>
           </div>
         }
-      </div>
 
-      @if (activeEmergencies().length > 0) {
-        @if (filteredActiveEmergencies().length > 0) {
-          <div class="active-triage-surface">
-            <div class="active-triage-list" role="list" aria-label="Aktive Notrufe">
-              @for (emergency of filteredActiveEmergencies(); track emergency.id) {
-                @let tf = getTimeframe(emergency);
-                @let secondaryAddress = getSecondaryAddress(emergency);
-                <div
-                  role="listitem"
-                  class="triage-row"
-                  [class.is-stale]="tf.isStale"
-                  [class.is-unassigned]="!emergency.handlerName?.trim()"
+        @if (activeEmergencies().length > 0) {
+          @if (filteredActiveEmergencies().length === 0) {
+            <div class="empty empty-filtered">
+              <span>Keine aktiven Notrufe in diesem Filter.</span>
+              <button type="button" class="btn-reset-inline" (click)="onActiveFilterChange('all')">
+                Alle aktiven anzeigen
+              </button>
+            </div>
+          } @else {
+            @if (freshActiveEmergencies().length > 0) {
+              <div class="active-triage-surface">
+                <div class="active-triage-list" role="list" aria-label="Aktuelle aktive Einsätze">
+                  @for (emergency of freshActiveEmergencies(); track emergency.id) {
+                    <ng-container *ngTemplateOutlet="triageRowTpl; context: { $implicit: emergency }"></ng-container>
+                  }
+                </div>
+              </div>
+            } @else if (staleActiveEmergencies().length > 0 && activeFilter() !== 'stale') {
+              <div class="fresh-empty-note" role="status">
+                <mat-icon aria-hidden="true">check_circle</mat-icon>
+                <span>
+                  Keine akuten Einsätze (&lt; 2 Std.) &mdash; {{ staleActiveEmergencies().length }} länger offene Einträge unten eingeklappt.
+                </span>
+              </div>
+            }
+
+            @if (staleActiveEmergencies().length > 0) {
+              <div class="stale-group-panel" [class.is-expanded]="showStaleGroupExpanded()">
+                <button
+                  type="button"
+                  class="stale-group-toggle"
+                  [attr.aria-expanded]="showStaleGroupExpanded()"
+                  aria-controls="stale-active-list"
+                  (click)="toggleStaleGroup()"
                 >
-                  <div class="triage-timer-col">
-                    <div class="timer-primary-row">
-                      @if (tf.isStale) {
-                        <mat-icon class="timer-stale-icon" aria-hidden="true">schedule</mat-icon>
-                      } @else {
-                        <span class="live-dot live-dot-danger" aria-hidden="true"></span>
-                      }
-                      <strong class="timer-primary-value" [class.is-stale]="tf.isStale">{{ tf.primary }}</strong>
-                      @if (tf.isStale) {
-                        <span class="stale-chip">Lange offen</span>
-                      }
-                    </div>
-                    <span class="timer-secondary">{{ tf.secondary }}</span>
-                  </div>
+                  <span class="stale-toggle-left">
+                    <mat-icon aria-hidden="true">schedule</mat-icon>
+                    <span>Lange offen (&gt; 2 Std.)</span>
+                    <span class="count">{{ staleActiveEmergencies().length }}</span>
+                  </span>
+                  <span class="stale-toggle-right">
+                    <span>{{ showStaleGroupExpanded() ? 'Ausblenden' : 'Anzeigen' }}</span>
+                    <mat-icon aria-hidden="true">{{ showStaleGroupExpanded() ? 'expand_less' : 'expand_more' }}</mat-icon>
+                  </span>
+                </button>
 
-                  <div class="triage-main-col">
-                    <button
-                      type="button"
-                      class="triage-open-btn"
-                      (click)="openProtocolDialog(emergency, $event)"
-                    >
-                      <span class="triage-headline-row">
-                        <span class="incident-id">#{{ emergency.id }}</span>
-                        <span class="incident-title">{{ getPrimaryHeadline(emergency) }}</span>
-                        @if (!hasEmergencyType(emergency)) {
-                          <span class="tag-type-open">Einsatzart offen</span>
-                        }
-                      </span>
-                      @if (secondaryAddress) {
-                        <span class="incident-address" [title]="secondaryAddress">{{ secondaryAddress }}</span>
-                      } @else if (!hasAddress(emergency)) {
-                        <span class="incident-address is-missing">Kein Standort erfasst</span>
-                      }
-                    </button>
-                  </div>
-
-                  <div class="triage-handler-col">
-                    @if (!emergency.handlerName?.trim()) {
-                      <span class="handler-pill is-unassigned">
-                        <mat-icon aria-hidden="true">warning_amber</mat-icon>
-                        <span>Nicht zugewiesen</span>
-                      </span>
-                    } @else if (isOwnEmergency(emergency)) {
-                      <span class="handler-pill is-own" [title]="emergency.handlerName">
-                        {{ emergency.handlerName }} (Du)
-                      </span>
-                    } @else {
-                      <span class="handler-pill" [title]="emergency.handlerName">
-                        {{ emergency.handlerName }}
-                      </span>
+                @if (showStaleGroupExpanded()) {
+                  <div id="stale-active-list" class="active-triage-list stale-triage-list" role="list" aria-label="Länger offene aktive Einsätze">
+                    @for (emergency of staleActiveEmergencies(); track emergency.id) {
+                      <ng-container *ngTemplateOutlet="triageRowTpl; context: { $implicit: emergency }"></ng-container>
                     }
                   </div>
-
-                  <div class="triage-action-col">
-                    <button
-                      type="button"
-                      class="row-btn protocol-btn"
-                      (click)="openProtocolDialog(emergency, $event)"
-                      matTooltip="Einsatzprotokoll öffnen und bearbeiten"
-                    >
-                      <mat-icon aria-hidden="true">edit_note</mat-icon>
-                      <span>Protokoll</span>
-                    </button>
-                  </div>
-                </div>
-              }
+                }
+              </div>
+            }
+          }
+        } @else {
+          <div class="active-empty-ready" role="status">
+            <mat-icon class="ready-icon" aria-hidden="true">check_circle</mat-icon>
+            <div class="ready-text">
+              <strong>Keine aktiven Notrufe</strong>
+              <span>Leitstelle einsatzbereit &middot; Stand {{ lastUpdatedLabel() || 'aktuell' }} Uhr</span>
             </div>
           </div>
-        } @else {
-          <div class="empty empty-filtered">
-            <span>Keine aktiven Notrufe in diesem Filter.</span>
-            <button type="button" class="btn-reset-inline" (click)="onActiveFilterChange('all')">
-              Alle aktiven anzeigen
-            </button>
-          </div>
         }
-      } @else {
-        <div class="active-empty-ready" role="status">
-          <mat-icon class="ready-icon" aria-hidden="true">check_circle</mat-icon>
-          <div class="ready-text">
-            <strong>Keine aktiven Notrufe</strong>
-            <span>Leitstelle einsatzbereit &middot; Stand {{ lastUpdatedLabel() || 'aktuell' }} Uhr</span>
-          </div>
-        </div>
-      }
-    </section>
+      </section>
+    }
 
-    <!-- Vergangene Notrufe (Kompakte Archiv- & Verlaufs-Tabelle) -->
-    <section class="history-section">
-      <div class="section-title">
-        <h2>
-          {{
-            archiveFilter() === 'archived'
-              ? 'Archivierte Notrufe'
-              : archiveFilter() === 'all'
-                ? 'Vergangene & archivierte Notrufe'
-                : 'Vergangene Notrufe'
-          }}
-        </h2>
-        <span class="count" aria-live="polite" aria-atomic="true">{{ totalFilteredCount() }}</span>
-      </div>
+    <!-- Tab 2: Einsatzverlauf (Kompakte Archiv- & Verlaufs-Tabelle) -->
+    @if (activeTab() === 'history') {
+      <section
+        id="panel-history"
+        role="tabpanel"
+        aria-labelledby="tab-history"
+        class="history-section"
+      >
+        <div class="section-title">
+          <h2>
+            {{
+              archiveFilter() === 'archived'
+                ? 'Archivierte Notrufe'
+                : archiveFilter() === 'all'
+                  ? 'Vergangene & archivierte Notrufe'
+                  : 'Vergangene Notrufe'
+            }}
+          </h2>
+          <span class="count" aria-live="polite" aria-atomic="true">{{ totalFilteredCount() }}</span>
+        </div>
 
       @if (hasAnyHistoryOrArchived()) {
         <div class="table-toolbar">
@@ -632,9 +744,10 @@
         <div class="empty">Noch keine abgeschlossenen oder archivierten Notrufe vorhanden.</div>
       }
     </section>
+    }
   }
 
-  @if (actionNotice() || selectedCount() > 0) {
+  @if (actionNotice() || (selectedCount() > 0 && activeTab() === 'history')) {
     <div class="dashboard-bottom-stack">
       @if (actionNotice(); as notice) {
         <div
@@ -672,7 +785,7 @@
         </div>
       }
 
-      @if (selectedCount() > 0) {
+      @if (selectedCount() > 0 && activeTab() === 'history') {
         <div class="selection-bar" role="region" aria-label="Ausgewählte Notrufe" aria-live="polite">
           <div class="selection-info">
             <mat-icon aria-hidden="true">check_box</mat-icon>

@@ -142,6 +142,8 @@ describe('Dashboard', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.stale-banner[role="alert"]')).toBeTruthy();
     expect(el.querySelector('.active-triage-list')).toBeTruthy();
+    component.setActiveTab('history');
+    fixture.detectChanges();
     expect(el.querySelector('.history-section table.emergency-table')).toBeTruthy();
   });
 
@@ -187,6 +189,7 @@ describe('Dashboard', () => {
         : of(makeProtocol({ id: id + 100, emergencyId: id })),
     );
 
+    component.setActiveTab('history');
     component.toggleSelection(23);
     component.toggleSelection(21);
     component.exportSelectedPdfs();
@@ -254,9 +257,12 @@ describe('Dashboard', () => {
   it('should display #ID, active count badge, elapsed duration, Abgeschlossen label, and sortable history headers (F41)', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('#10');
-    expect(el.textContent).toContain('#21');
     expect(el.querySelector('.active-count.has-active')?.textContent?.trim()).toBe('1');
     expect(el.textContent).toContain('12 Min.');
+
+    component.setActiveTab('history');
+    fixture.detectChanges();
+    expect(el.textContent).toContain('#21');
     expect(el.textContent).toContain('Abgeschlossen');
 
     component.onArchiveFilterChange('all');
@@ -350,12 +356,17 @@ describe('Dashboard', () => {
     component.openProtocolDialog(sampleList[1]);
     fixture.detectChanges();
 
-    const updated = makeEmergency({ id: 21, status: 'Completed', isArchived: true });
+    const updated = {
+      ...sampleList[1],
+      handlerName: 'Aktualisiert',
+    };
     dashboardServiceSpy.getEmergencies.and.returnValue(of([sampleList[0], updated, sampleList[2]]));
     component.loadEmergencies(true);
-    expect(component.selectedEmergency()?.isArchived).toBeTrue();
+    expect(component.selectedEmergency()?.handlerName).toBe('Aktualisiert');
 
     const el = fixture.nativeElement as HTMLElement;
+    component.setActiveTab('history');
+    fixture.detectChanges();
     expect(el.querySelector('.history-section .incident-link')).toBeTruthy();
     const addrEl = el.querySelector('.history-section .incident-address');
     expect(addrEl?.getAttribute('title')).toBe('Landstraße 5, 1030 Wien');
@@ -370,6 +381,7 @@ describe('Dashboard', () => {
 
     component.loading.set(true);
     fixture.detectChanges();
+    expect(el.querySelector('.skeleton-tabs')).toBeTruthy();
     expect(el.querySelector('.skeleton-toolbar')).toBeTruthy();
     expect(el.querySelector('table.emergency-table')?.getAttribute('aria-hidden')).toBe('true');
   });
@@ -440,7 +452,14 @@ describe('Dashboard', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
+    // Lange offene (>2 Std.) starten eingeklappt und werden nach Aufklappen sichtbar
+    expect(el.querySelector('#stale-active-list')).toBeNull();
+    component.toggleStaleGroup();
+    fixture.detectChanges();
     expect(el.querySelector('.triage-row.is-stale .stale-chip')?.textContent?.trim()).toBe('Lange offen');
+
+    component.setActiveTab('history');
+    fixture.detectChanges();
     expect(el.querySelector('.history-section')?.textContent).toContain('20 Min.');
     expect(el.querySelector('.history-section')?.textContent).toContain('Ende offen');
     expect(el.querySelector('.history-section')?.textContent).not.toContain('– –');
@@ -472,21 +491,38 @@ describe('Dashboard', () => {
     expect(component.filteredActiveEmergencies().map((e) => e.id)).toEqual([15]);
   });
 
-  it('should support keyboard shortcuts (/, R) and batch archive completed selections (F15)', () => {
-    const searchEl = fixture.nativeElement.querySelector('input[type="search"]') as HTMLInputElement;
-    const focusSpy = spyOn(searchEl, 'focus');
-    component.onKeyDown(new KeyboardEvent('keydown', { key: '/' }));
-    expect(focusSpy).toHaveBeenCalled();
+  it('should support keyboard shortcuts (/, 1, 2, R) and batch archive completed selections (F15)', () => {
+    jasmine.clock().install();
+    try {
+      component.onKeyDown(new KeyboardEvent('keydown', { key: '2' }));
+      fixture.detectChanges();
+      expect(component.activeTab()).toBe('history');
 
-    const initialCalls = dashboardServiceSpy.getEmergencies.calls.count();
-    component.onKeyDown(new KeyboardEvent('keydown', { key: 'r' }));
-    expect(dashboardServiceSpy.getEmergencies.calls.count()).toBe(initialCalls + 1);
+      component.onKeyDown(new KeyboardEvent('keydown', { key: '1' }));
+      fixture.detectChanges();
+      expect(component.activeTab()).toBe('active');
 
-    component.toggleSelection(21);
-    fixture.detectChanges();
-    component.archiveSelectedEmergencies();
-    expect(dashboardServiceSpy.archiveEmergency).toHaveBeenCalledWith(21);
-    expect(component.emergencies().find((e) => e.id === 21)?.isArchived).toBeTrue();
+      // '/' wechselt auf Einsatzverlauf und fokussiert das Suchfeld
+      component.onKeyDown(new KeyboardEvent('keydown', { key: '/' }));
+      fixture.detectChanges();
+      expect(component.activeTab()).toBe('history');
+      const searchEl = fixture.nativeElement.querySelector('input[type="search"]') as HTMLInputElement;
+      const focusSpy = spyOn(searchEl, 'focus');
+      jasmine.clock().tick(0);
+      expect(focusSpy).toHaveBeenCalled();
+
+      const initialCalls = dashboardServiceSpy.getEmergencies.calls.count();
+      component.onKeyDown(new KeyboardEvent('keydown', { key: 'r' }));
+      expect(dashboardServiceSpy.getEmergencies.calls.count()).toBe(initialCalls + 1);
+
+      component.toggleSelection(21);
+      fixture.detectChanges();
+      component.archiveSelectedEmergencies();
+      expect(dashboardServiceSpy.archiveEmergency).toHaveBeenCalledWith(21);
+      expect(component.emergencies().find((e) => e.id === 21)?.isArchived).toBeTrue();
+    } finally {
+      jasmine.clock().uninstall();
+    }
   });
 
   it('should open active emergencies directly in edit mode and simplify editing modal header (F16)', () => {
@@ -516,5 +552,66 @@ describe('Dashboard', () => {
     retryBtn.click();
     fixture.detectChanges();
     expect(dashboardServiceSpy.archiveEmergency).toHaveBeenCalledTimes(2);
+  });
+
+  it('should default to history tab when zero active emergencies exist and switch tabs cleanly via role="tab"', () => {
+    dashboardServiceSpy.getEmergencies.and.returnValue(of([sampleList[1], sampleList[2]]));
+    const freshFixture = TestBed.createComponent(Dashboard);
+    freshFixture.detectChanges();
+
+    expect(freshFixture.componentInstance.activeTab()).toBe('history');
+    const el = freshFixture.nativeElement as HTMLElement;
+    const activeTabBtn = el.querySelector('#tab-active[role="tab"]') as HTMLButtonElement;
+    activeTabBtn.click();
+    freshFixture.detectChanges();
+    expect(freshFixture.componentInstance.activeTab()).toBe('active');
+    expect(el.querySelector('.active-empty-ready')).toBeTruthy();
+    freshFixture.destroy();
+  });
+
+  it('should collapse stale active emergencies (>2h) by default and provide header live/unassigned jump buttons', () => {
+    const freshActive = makeEmergency({
+      id: 31,
+      status: 'Active',
+      startedAt: new Date(Date.now() - 8 * 60_000).toISOString(),
+      endedAt: null,
+      emergencyType: 'Atemnot',
+      handlerName: null,
+    });
+    const staleOne = makeEmergency({
+      id: 32,
+      status: 'Active',
+      startedAt: new Date(Date.now() - 180 * 60_000).toISOString(),
+      endedAt: null,
+      emergencyType: 'Sturz',
+      handlerName: 'erik',
+    });
+    dashboardServiceSpy.getEmergencies.and.returnValue(of([freshActive, staleOne, sampleList[1]]));
+    component.loadEmergencies(true);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('#panel-active > .active-triage-surface .triage-row').length).toBe(1);
+    const toggleBtn = el.querySelector('.stale-group-toggle') as HTMLButtonElement;
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(el.querySelector('#stale-active-list')).toBeNull();
+
+    // Header Unbetreut-Button springt auf Aktive Einsätze mit Unbetreut-Filter
+    component.setActiveTab('history');
+    fixture.detectChanges();
+    const alertJumpBtn = el.querySelector('.header-live-alert') as HTMLButtonElement;
+    expect(alertJumpBtn.textContent).toContain('1 unbetreut');
+    alertJumpBtn.click();
+    fixture.detectChanges();
+    expect(component.activeTab()).toBe('active');
+    expect(component.activeFilter()).toBe('unassigned');
+
+    // Aufklappen der Lange-offen-Gruppe
+    component.onActiveFilterChange('all');
+    fixture.detectChanges();
+    (el.querySelector('.stale-group-toggle') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el.querySelector('#stale-active-list')).toBeTruthy();
+    expect(el.querySelectorAll('#stale-active-list .triage-row').length).toBe(1);
   });
 });

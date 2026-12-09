@@ -1551,3 +1551,215 @@ body:has(.modal-backdrop) {
     }
   }
 }
+
+// ── Dashboard Action Toast & Skeleton States ─────────────────────────
+.action-toast {
+  max-width: min(100%, 500px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--rg-radius-md);
+  background: var(--rg-surface);
+  border: 1px solid var(--rg-border);
+  color: var(--rg-text);
+  font-size: 0.83rem;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  animation: rgToastIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  > mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    color: var(--rg-primary);
+    flex-shrink: 0;
+  }
+
+  .toast-msg {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  &.is-error {
+    background: var(--rg-danger-soft);
+    border-color: var(--rg-danger-border);
+    color: var(--rg-danger-dark);
+
+    > mat-icon {
+      color: var(--rg-danger);
+    }
+  }
+}
+
+.toast-undo-btn {
+  appearance: none;
+  border: 1px solid var(--rg-primary-border);
+  background: var(--rg-primary-soft);
+  color: var(--rg-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-family: inherit;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--rg-radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: var(--rg-transition-ui);
+
+  &:hover {
+    background: var(--rg-primary);
+    color: var(--rg-surface);
+    border-color: var(--rg-primary);
+  }
+}
+
+.toast-close-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--rg-text-muted);
+  width: 32px;
+  height: 32px;
+  border-radius: var(--rg-radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: var(--rg-transition-ui);
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover {
+    background: var(--rg-border-light);
+    color: var(--rg-text);
+  }
+}
+
+.skeleton-tabs {
+  display: flex;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rg-border);
+
+  .sk-tab {
+    display: block;
+    width: 148px;
+    height: 34px;
+    border-radius: var(--rg-radius-sm);
+    background: var(--rg-border-light);
+    animation: rgSkeletonPulse 1.2s ease-in-out infinite;
+  }
+}
+
+.skeleton-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+
+  .sk {
+    display: block;
+    height: 36px;
+    border-radius: var(--rg-radius-md);
+    background: var(--rg-border-light);
+    animation: rgSkeletonPulse 1.2s ease-in-out infinite;
+  }
+
+  .sk-search {
+    flex: 1 1 280px;
+  }
+
+  .sk-filters {
+    width: 340px;
+  }
+}
+
+.skeleton-row {
+  cursor: default;
+
+  .sk {
+    display: block;
+    height: 10px;
+    margin-top: 0;
+    border-radius: 4px;
+    background: var(--rg-border-light);
+    animation: rgSkeletonPulse 1.2s ease-in-out infinite;
+  }
+
+  .sk-strong {
+    width: 65%;
+    height: 12px;
+  }
+
+  .sk-sub {
+    width: 45%;
+    margin-top: 6px;
+  }
+
+  .sk-cell {
+    width: 75%;
+    height: 12px;
+  }
+
+  .sk-time {
+    width: 82px;
+    height: 12px;
+  }
+
+  .sk-btn {
+    width: 72px;
+    height: 28px;
+  }
+
+  .sk-check {
+    width: 16px;
+    height: 16px;
+    margin: 0 auto;
+  }
+}
+
+@keyframes rgSkeletonPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes rgToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-tabs .sk-tab,
+  .skeleton-toolbar .sk,
+  .skeleton-row .sk,
+  .action-toast {
+    animation: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .action-toast {
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+  }
+}

@@ -16,6 +16,7 @@ import {
   resolveTriggerElement,
 } from '../utils/dialog-origin.util';
 
+export type DashboardTab = 'active' | 'history';
 export type DashboardSortColumn = 'incident' | 'handler' | 'startedAt';
 export type ActiveFilterMode = 'all' | 'unassigned' | 'mine' | 'stale';
 export type ActiveSortMode = 'urgency' | 'newest' | 'oldest';
@@ -77,7 +78,10 @@ export class Dashboard implements OnInit, OnDestroy {
   });
   readonly nowMs = signal<number>(Date.now());
 
-  // Aktive Triage, Suche, Filter, Sortierung & Paginierung
+  // Aktive Triage, Tabs, Suche, Filter, Sortierung & Paginierung
+  readonly activeTab = signal<DashboardTab>('active');
+  readonly staleGroupExpanded = signal<boolean>(false);
+  private hasUserSelectedTab = false;
   readonly activeFilter = signal<ActiveFilterMode>('all');
   readonly activeSort = signal<ActiveSortMode>('urgency');
   readonly searchQuery = signal<string>('');
@@ -145,6 +149,9 @@ export class Dashboard implements OnInit, OnDestroy {
   readonly staleActiveCount = computed(
     () => this.activeEmergencies().filter((e) => this.isStaleActive(e)).length,
   );
+  readonly freshActiveCount = computed(
+    () => this.activeEmergencies().filter((e) => !this.isStaleActive(e)).length,
+  );
   readonly filteredActiveEmergencies = computed(() => {
     const mode = this.activeFilter();
     const sortMode = this.activeSort();
@@ -183,6 +190,16 @@ export class Dashboard implements OnInit, OnDestroy {
       return safeB - safeA || b.id - a.id;
     });
   });
+
+  readonly freshActiveEmergencies = computed(() =>
+    this.filteredActiveEmergencies().filter((e) => !this.isStaleActive(e)),
+  );
+  readonly staleActiveEmergencies = computed(() =>
+    this.filteredActiveEmergencies().filter((e) => this.isStaleActive(e)),
+  );
+  readonly showStaleGroupExpanded = computed(
+    () => this.activeFilter() === 'stale' || this.staleGroupExpanded(),
+  );
 
   readonly completedNonArchivedCount = computed(
     () =>
@@ -333,6 +350,25 @@ export class Dashboard implements OnInit, OnDestroy {
     const end = Math.min(start + this.pageSize() - 1, total);
     return `${start}–${end} von ${total}`;
   });
+
+  setActiveTab(tab: DashboardTab): void {
+    this.activeTab.set(tab);
+    this.hasUserSelectedTab = true;
+  }
+
+  jumpToLiveEmergencies(onlyUnassigned = false): void {
+    this.setActiveTab('active');
+    this.activeFilter.set(onlyUnassigned ? 'unassigned' : 'all');
+  }
+
+  toggleStaleGroup(): void {
+    if (this.activeFilter() === 'stale') {
+      this.activeFilter.set('all');
+      this.staleGroupExpanded.set(false);
+      return;
+    }
+    this.staleGroupExpanded.update((expanded) => !expanded);
+  }
 
   onActiveFilterChange(mode: ActiveFilterMode): void {
     this.activeFilter.set(mode);
@@ -706,11 +742,25 @@ export class Dashboard implements OnInit, OnDestroy {
     }
 
     if (event.key === '/') {
-      const inputEl = this.searchInput?.nativeElement;
-      if (inputEl) {
-        event.preventDefault();
-        inputEl.focus();
+      event.preventDefault();
+      if (this.activeTab() !== 'history') {
+        this.setActiveTab('history');
+        setTimeout(() => this.searchInput?.nativeElement?.focus(), 0);
+      } else {
+        this.searchInput?.nativeElement?.focus();
       }
+      return;
+    }
+
+    if (event.key === '1') {
+      event.preventDefault();
+      this.setActiveTab('active');
+      return;
+    }
+
+    if (event.key === '2') {
+      event.preventDefault();
+      this.setActiveTab('history');
       return;
     }
 
@@ -748,6 +798,9 @@ export class Dashboard implements OnInit, OnDestroy {
     this.emergenciesSub = this.dashboardService.getEmergencies().subscribe({
       next: (emergencies) => {
         this.emergencies.set(emergencies);
+        if (!this.hasLoadedOnce() && !this.hasUserSelectedTab) {
+          this.activeTab.set(this.activeEmergencies().length > 0 ? 'active' : 'history');
+        }
         this.hasLoadedOnce.set(true);
         this.lastUpdatedAt.set(new Date());
         this.nowMs.set(Date.now());
