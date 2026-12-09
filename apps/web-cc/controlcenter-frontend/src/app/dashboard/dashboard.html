@@ -3,189 +3,420 @@
     <div>
       <h1>Notruf-Dashboard</h1>
     </div>
-    <button
-      mat-icon-button
-      (click)="loadEmergencies()"
-      [disabled]="loading() || refreshing()"
-      aria-label="Notrufe aktualisieren"
-      matTooltip="Notrufe aktualisieren"
-    >
-      <mat-icon [class.spinning]="refreshing()">refresh</mat-icon>
-    </button>
+    <div class="header-actions">
+      @if (hasLoadedOnce() && unassignedActiveCount() > 0) {
+        <button
+          type="button"
+          class="header-unassigned-alert"
+          (click)="jumpToLiveEmergencies(true)"
+          matTooltip="Unbetreute aktive Notrufe anzeigen"
+        >
+          <mat-icon aria-hidden="true">warning_amber</mat-icon>
+          <span>{{ unassignedActiveCount() }} unbetreut</span>
+        </button>
+      }
+
+      @if (hasLoadedOnce() && !refreshError() && lastUpdatedLabel()) {
+        <span class="sync-status" role="status" aria-live="polite">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span>Stand {{ lastUpdatedLabel() }} Uhr</span>
+        </span>
+      }
+      <button
+        type="button"
+        class="btn-header-refresh"
+        (click)="loadEmergencies(hasLoadedOnce())"
+        [disabled]="loading() || refreshing()"
+        aria-label="Notrufe aktualisieren"
+        matTooltip="Notrufe aktualisieren (Taste R)"
+      >
+        <mat-icon [class.spinning]="refreshing()" aria-hidden="true">refresh</mat-icon>
+        <span>Aktualisieren</span>
+      </button>
+    </div>
   </header>
 
   @if (loading()) {
-    <section class="active-section" aria-busy="true">
-      <div class="section-title"><h2>Aktive Notrufe</h2></div>
-      <div class="emergency-table-wrapper" role="status" aria-label="Notrufe werden geladen">
-        <div class="table-scroll">
-          <table class="emergency-table">
-            <thead>
-              <tr>
-                <th scope="col" class="col-select" aria-label="Auswahl"></th>
-                <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
-                <th scope="col" class="col-handler">Notrufbehandler</th>
-                <th scope="col" class="col-timeframe">Datum &amp; Zeitraum</th>
-                <th scope="col" class="col-actions">Aktionen</th>
+    <div class="skeleton-tabs" aria-hidden="true">
+      <span class="sk sk-tab"></span>
+      <span class="sk sk-tab"></span>
+    </div>
+
+    <section class="history-section" aria-busy="true" aria-label="Notrufe werden geladen">
+      <div class="skeleton-toolbar" aria-hidden="true">
+        <span class="sk sk-search"></span>
+        <span class="sk sk-filters"></span>
+      </div>
+      <div class="emergency-table-wrapper">
+        <table class="emergency-table" aria-hidden="true">
+          <thead>
+            <tr>
+              <th scope="col" class="col-id">#ID</th>
+              <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
+              <th scope="col" class="col-handler">Notrufbehandler</th>
+              <th scope="col" class="col-timeframe">Zeitraum</th>
+              <th scope="col" class="col-actions">Aktionen</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (i of [1, 2, 3, 4, 5]; track i) {
+              <tr class="emergency-row skeleton-row">
+                <td class="col-id"><span class="sk sk-check"></span></td>
+                <td class="col-incident">
+                  <div class="incident-cell">
+                    <span class="sk sk-strong"></span>
+                    <span class="sk sk-sub"></span>
+                  </div>
+                </td>
+                <td class="col-handler"><span class="sk sk-cell"></span></td>
+                <td class="col-timeframe">
+                  <div class="timeframe-cell">
+                    <span class="sk sk-time"></span>
+                    <span class="sk sk-sub"></span>
+                  </div>
+                </td>
+                <td class="col-actions">
+                  <div class="row-actions"><span class="sk sk-btn"></span></div>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              @for (i of [1, 2, 3]; track i) {
-                <tr class="emergency-row skeleton-row" aria-hidden="true">
-                  <td class="col-select"><span class="sk sk-check"></span></td>
-                  <td class="col-incident">
-                    <div class="incident-cell">
-                      <span class="sk sk-strong"></span>
-                      <span class="sk sk-sub"></span>
-                    </div>
-                  </td>
-                  <td class="col-handler"><span class="sk sk-cell"></span></td>
-                  <td class="col-timeframe">
-                    <div class="timeframe-cell">
-                      <span class="sk sk-time"></span>
-                      <span class="sk sk-sub"></span>
-                    </div>
-                  </td>
-                  <td class="col-actions">
-                    <div class="row-status-and-actions"><span class="sk sk-btn"></span></div>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+            }
+          </tbody>
+        </table>
       </div>
     </section>
   } @else if (error()) {
-    <div class="message error">
+    <div class="message error" role="alert">
+      <mat-icon aria-hidden="true">cloud_off</mat-icon>
       <span>{{ error() }}</span>
-      <button mat-button (click)="loadEmergencies()">Erneut versuchen</button>
+      <button mat-stroked-button type="button" (click)="loadEmergencies()">Erneut versuchen</button>
     </div>
   } @else {
-    <!-- Aktive Notrufe -->
-    <section class="active-section">
-      <div class="section-title">
-        <h2>Aktive Notrufe</h2>
+    @if (refreshError()) {
+      <div class="stale-banner" role="alert">
+        <mat-icon aria-hidden="true">cloud_off</mat-icon>
+        <span class="stale-banner-text">{{ refreshError() }}</span>
+        <button
+          type="button"
+          class="stale-retry-btn"
+          (click)="loadEmergencies(true)"
+          [disabled]="refreshing()"
+        >
+          Erneut versuchen
+        </button>
       </div>
+    }
 
-      @if (activeEmergencies().length > 0) {
-        <div class="emergency-table-wrapper active-wrapper">
-          <div class="table-scroll">
-            <table class="emergency-table" aria-label="Aktive Notrufe">
-              <thead>
-                <tr>
-                  <th scope="col" class="col-select">
-                    <label class="checkbox-hit" title="Alle aktiven Notrufe auswählen">
-                      <input
-                        type="checkbox"
-                        [checked]="areAllSelected(activeEmergencies())"
-                        [indeterminate]="areSomeSelected(activeEmergencies())"
-                        (change)="toggleSelectAll(activeEmergencies(), $event)"
-                        aria-label="Alle aktiven Notrufe auswählen"
-                      />
-                    </label>
-                  </th>
-                  <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
-                  <th scope="col" class="col-handler">Notrufbehandler</th>
-                  <th scope="col" class="col-timeframe">Datum &amp; Zeitraum</th>
-                  <th scope="col" class="col-actions">Status &amp; Aktionen</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (emergency of activeEmergencies(); track emergency.id) {
-                  @let tf = getTimeframe(emergency);
-                  <tr
-                    class="emergency-row active clickable"
-                    [class.is-selected]="isSelected(emergency.id)"
-                    (click)="openProtocolDialog(emergency, $event)"
-                  >
-                  <td class="col-select" (click)="$event.stopPropagation()">
-                    <label class="checkbox-hit" title="Notfall auswählen">
-                      <input
-                        type="checkbox"
-                        [checked]="isSelected(emergency.id)"
-                        (change)="toggleSelection(emergency.id, $event)"
-                        [attr.aria-label]="'Notfall #' + emergency.id + ' auswählen'"
-                      />
-                    </label>
-                  </td>
-                  <td class="col-incident">
-                    <div class="incident-cell">
-                      <button
-                        type="button"
-                        class="incident-link"
-                        (click)="openProtocolDialog(emergency, $event); $event.stopPropagation()"
-                      >
-                        {{ emergency.emergencyType || 'Einsatzart nicht erfasst' }}
-                      </button>
-                      <span class="incident-address">{{ getLocationLabel(emergency) }}</span>
-                    </div>
-                  </td>
-                  <td class="col-handler">
-                    <span class="cell-value" [class.is-muted]="!emergency.handlerName">
-                      {{ emergency.handlerName || 'Nicht zugewiesen' }}
-                    </span>
-                  </td>
-                  <td class="col-timeframe">
-                    <div class="timeframe-cell">
-                      <strong class="timeframe-date">{{ tf.date }}</strong>
-                      <span class="timeframe-range" [class.is-ongoing]="tf.isOngoing">{{ tf.range }}</span>
-                    </div>
-                  </td>
-                  <td class="col-actions" (click)="$event.stopPropagation()">
-                    <div class="row-status-and-actions">
-                      <span class="status active-status">Aktiv</span>
-                      <div class="row-actions">
-                        <button
-                          type="button"
-                          class="row-btn protocol-btn"
-                          (click)="openProtocolDialog(emergency, $event); $event.stopPropagation()"
-                          title="Protokoll bearbeiten"
-                        >
-                          <mat-icon>edit_note</mat-icon>
-                          <span>Protokoll</span>
-                        </button>
-                        <button
-                          type="button"
-                          class="row-btn pdf-btn"
-                          (click)="exportEmergencyPdf(emergency, $event)"
-                          [disabled]="exportingPdfId() === emergency.id"
-                          title="Protokoll als PDF exportieren"
-                        >
-                          <mat-icon>picture_as_pdf</mat-icon>
-                          <span>{{ exportingPdfId() === emergency.id ? 'Export...' : 'PDF' }}</span>
-                        </button>
-                      </div>
-                    </div>
-                  </td>
-                </tr>
-                }
-              </tbody>
-            </table>
+    <!-- Top-Level Arbeitsbereich-Tabs -->
+    <nav class="workspace-tabs" role="tablist" aria-label="Dashboard-Ansichten">
+      <button
+        #tabActiveBtn
+        id="tab-active"
+        type="button"
+        role="tab"
+        class="workspace-tab"
+        [class.is-active]="activeTab() === 'active'"
+        [attr.aria-selected]="activeTab() === 'active'"
+        aria-controls="panel-active"
+        (click)="setActiveTab('active')"
+      >
+        <mat-icon aria-hidden="true">sensors</mat-icon>
+        <span>Aktive Einsätze</span>
+        <span
+          class="tab-count"
+          [class.has-alert]="unassignedActiveCount() > 0"
+          aria-live="polite"
+        >{{ activeEmergencies().length }}</span>
+      </button>
+
+      <button
+        #tabHistoryBtn
+        id="tab-history"
+        type="button"
+        role="tab"
+        class="workspace-tab"
+        [class.is-active]="activeTab() === 'history'"
+        [attr.aria-selected]="activeTab() === 'history'"
+        aria-controls="panel-history"
+        (click)="setActiveTab('history')"
+      >
+        <mat-icon aria-hidden="true">history</mat-icon>
+        <span>Einsatzverlauf</span>
+        <span class="tab-count" aria-live="polite" aria-atomic="true">{{ allHistoryCount() }}</span>
+      </button>
+    </nav>
+
+    <!-- Tab 1: Aktive Einsätze -->
+    @if (activeTab() === 'active') {
+      <section
+        id="panel-active"
+        role="tabpanel"
+        aria-labelledby="tab-active"
+        class="active-section"
+      >
+        @if (activeEmergencies().length > 0) {
+          <div class="table-toolbar">
+            <div class="search-field">
+              <mat-icon class="search-icon" aria-hidden="true">search</mat-icon>
+              <input
+                #activeSearchInput
+                type="search"
+                [value]="activeSearchQuery()"
+                (input)="onActiveSearchInput($any($event.target).value)"
+                placeholder="Suchen nach Einsatzart, Ort, Bearbeiter oder #ID (Taste /)..."
+                aria-label="Aktive Notrufe durchsuchen"
+                aria-keyshortcuts="/"
+              />
+              @if (activeSearchQuery().trim().length > 0) {
+                <button
+                  type="button"
+                  class="search-clear-btn"
+                  (click)="clearActiveSearch()"
+                  aria-label="Suche leeren"
+                  matTooltip="Suche leeren"
+                >
+                  <mat-icon aria-hidden="true">close</mat-icon>
+                </button>
+              }
+            </div>
+
+            <div class="filter-controls">
+              <div class="archive-segmented" role="group" aria-label="Zuständigkeit filtern">
+                <button
+                  type="button"
+                  class="seg-btn"
+                  [class.is-active]="activeAssignmentFilter() === 'all'"
+                  [attr.aria-pressed]="activeAssignmentFilter() === 'all'"
+                  (click)="onActiveAssignmentChange('all')"
+                >
+                  Alle ({{ activeEmergencies().length }})
+                </button>
+                <button
+                  type="button"
+                  class="seg-btn"
+                  [class.is-active]="activeAssignmentFilter() === 'mine'"
+                  [attr.aria-pressed]="activeAssignmentFilter() === 'mine'"
+                  (click)="onActiveAssignmentChange('mine')"
+                >
+                  Meine ({{ mineActiveCount() }})
+                </button>
+                <button
+                  type="button"
+                  class="seg-btn"
+                  [class.is-active]="activeAssignmentFilter() === 'unassigned'"
+                  [attr.aria-pressed]="activeAssignmentFilter() === 'unassigned'"
+                  (click)="onActiveAssignmentChange('unassigned')"
+                >
+                  Unbetreut ({{ unassignedActiveCount() }})
+                </button>
+              </div>
+
+              <select
+                class="filter-select"
+                [value]="activeDurationFilter()"
+                (change)="onActiveDurationChange($any($event.target).value)"
+                aria-label="Laufzeit filtern"
+              >
+                <option value="all">Alle Dauern</option>
+                <option value="under30m">Unter 30 Min.</option>
+                <option value="under2h">Unter 2 Std.</option>
+                <option value="over2h">Über 2 Std.</option>
+                <option value="over24h">Über 24 Std.</option>
+              </select>
+
+              <button
+                type="button"
+                class="btn-reset-filters"
+                (click)="resetActiveFilters()"
+                [disabled]="!hasActiveTabFilters()"
+                aria-label="Alle Filter zurücksetzen"
+                matTooltip="Alle Filter zurücksetzen"
+              >
+                <mat-icon aria-hidden="true">filter_alt_off</mat-icon>
+              </button>
+            </div>
           </div>
-        </div>
-      } @else {
-        <div class="empty">Keine aktiven Notrufe.</div>
-      }
-    </section>
 
-    <!-- Vergangene Notrufe -->
-    <section class="history-section">
-      <div class="section-title">
-        <h2>{{ archiveFilter() === 'archived' ? 'Archivierte Notrufe' : 'Vergangene Notrufe' }}</h2>
-        <span class="count">{{ totalFilteredCount() }}</span>
-      </div>
+          @if (sortedActiveEmergencies().length > 0) {
+            <div class="emergency-table-wrapper">
+              <div class="table-scroll">
+                <table class="emergency-table" aria-label="Aktive Notrufe">
+                  <thead>
+                    <tr>
+                      <th scope="col" class="col-id">#ID</th>
+                      <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
+                      <th scope="col" class="col-handler">Notrufbehandler</th>
+                      <th scope="col" class="col-timeframe">Laufzeit &amp; Beginn</th>
+                      <th scope="col" class="col-actions">Aktionen</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (emergency of pagedActiveEmergencies(); track emergency.id) {
+                      @let tf = getTimeframe(emergency);
+                      <tr
+                        class="emergency-row"
+                        tabindex="0"
+                        [class.is-unassigned-row]="!emergency.handlerName?.trim()"
+                        (dblclick)="onRowDblClick(emergency, $event)"
+                        (keydown)="onRowKeyDown(emergency, $event)"
+                      >
+                        <td class="col-id">
+                          <span class="incident-id">#{{ emergency.id }}</span>
+                        </td>
+                        <td class="col-incident">
+                          <div class="incident-cell">
+                            <span
+                              class="incident-title"
+                              [class.is-unclassified]="!hasEmergencyType(emergency)"
+                            >{{ getIncidentTypeLabel(emergency) }}</span>
+                            <span
+                              class="incident-address"
+                              [class.is-primary-fallback]="!hasAddress(emergency)"
+                              [title]="getLocationLabel(emergency)"
+                            >{{ getLocationLabel(emergency) }}</span>
+                          </div>
+                        </td>
+                        <td class="col-handler">
+                          @if (!emergency.handlerName?.trim()) {
+                            <span class="cell-value is-unassigned" title="Nicht zugewiesen">Nicht zugewiesen</span>
+                          } @else if (isOwnEmergency(emergency)) {
+                            <span class="cell-value" [title]="emergency.handlerName">
+                              {{ emergency.handlerName }} <span class="handler-self">(Du)</span>
+                            </span>
+                          } @else {
+                            <span class="cell-value" [title]="emergency.handlerName">{{ emergency.handlerName }}</span>
+                          }
+                        </td>
+                        <td class="col-timeframe">
+                          <div class="timeframe-cell" [title]="tf.fullTooltip">
+                            <strong class="timeframe-date timeframe-live">{{ tf.primary }}</strong>
+                            <span class="timeframe-range">{{ tf.secondary }}</span>
+                          </div>
+                        </td>
+                        <td class="col-actions">
+                          <div class="row-actions">
+                            <button
+                              type="button"
+                              class="row-action-link"
+                              (click)="openProtocolDialog(emergency, $event, true)"
+                              [attr.aria-label]="'Protokoll #' + emergency.id + ' bearbeiten'"
+                              matTooltip="Einsatzprotokoll direkt bearbeiten"
+                            >
+                              <mat-icon aria-hidden="true">edit</mat-icon>
+                              <span>Bearbeiten</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
 
+              <div class="table-paginator" role="navigation" aria-label="Seitennavigation aktive Notrufe">
+                <div class="paginator-left">
+                  <label class="page-size-label">
+                    <span>Pro Seite:</span>
+                    <select
+                      class="page-size-select"
+                      [value]="activePageSize()"
+                      (change)="onActivePageSizeChange($any($event.target).value)"
+                      aria-label="Aktive Einträge pro Seite"
+                    >
+                      @for (size of pageSizeOptions; track size) {
+                        <option [value]="size">{{ size }}</option>
+                      }
+                    </select>
+                  </label>
+                  <span class="page-range">{{ activePageRangeLabel() }}</span>
+                </div>
+
+                <div class="paginator-right">
+                  <button
+                    type="button"
+                    class="paginator-btn"
+                    (click)="goToActivePage(1)"
+                    [disabled]="safeActiveCurrentPage() <= 1"
+                    aria-label="Erste Seite"
+                    matTooltip="Erste Seite"
+                  >
+                    <mat-icon aria-hidden="true">first_page</mat-icon>
+                  </button>
+                  <button
+                    type="button"
+                    class="paginator-btn"
+                    (click)="goToActivePage(safeActiveCurrentPage() - 1)"
+                    [disabled]="safeActiveCurrentPage() <= 1"
+                    aria-label="Vorherige Seite"
+                    matTooltip="Vorherige Seite"
+                  >
+                    <mat-icon aria-hidden="true">chevron_left</mat-icon>
+                  </button>
+                  <span class="page-indicator">
+                    Seite {{ safeActiveCurrentPage() }} von {{ activeTotalPages() }}
+                  </span>
+                  <button
+                    type="button"
+                    class="paginator-btn"
+                    (click)="goToActivePage(safeActiveCurrentPage() + 1)"
+                    [disabled]="safeActiveCurrentPage() >= activeTotalPages()"
+                    aria-label="Nächste Seite"
+                    matTooltip="Nächste Seite"
+                  >
+                    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+                  </button>
+                  <button
+                    type="button"
+                    class="paginator-btn"
+                    (click)="goToActivePage(activeTotalPages())"
+                    [disabled]="safeActiveCurrentPage() >= activeTotalPages()"
+                    aria-label="Letzte Seite"
+                    matTooltip="Letzte Seite"
+                  >
+                    <mat-icon aria-hidden="true">last_page</mat-icon>
+                  </button>
+                </div>
+              </div>
+            </div>
+          } @else {
+            <div class="empty empty-filtered">
+              <span>Keine aktiven Notrufe für die aktuelle Filterung gefunden.</span>
+              <button type="button" class="btn-reset-inline" (click)="resetActiveFilters()">
+                Filter zurücksetzen
+              </button>
+            </div>
+          }
+        } @else {
+          <div class="active-empty-ready" role="status">
+            <mat-icon class="ready-icon" aria-hidden="true">check_circle</mat-icon>
+            <div class="ready-text">
+              <strong>Keine aktiven Notrufe</strong>
+              <span>Leitstelle einsatzbereit &middot; Stand {{ lastUpdatedLabel() || 'aktuell' }} Uhr</span>
+            </div>
+          </div>
+        }
+      </section>
+    }
+
+    <!-- Tab 2: Einsatzverlauf (Kompakte Archiv- & Verlaufs-Tabelle) -->
+    @if (activeTab() === 'history') {
+      <section
+        id="panel-history"
+        role="tabpanel"
+        aria-labelledby="tab-history"
+        class="history-section"
+      >
       @if (hasAnyHistoryOrArchived()) {
         <div class="table-toolbar">
           <div class="search-field">
             <mat-icon class="search-icon" aria-hidden="true">search</mat-icon>
             <input
+              #searchInput
               type="search"
               [value]="searchQuery()"
               (input)="onSearchInput($any($event.target).value)"
-              placeholder="Nach Einsatzart, Ort, Bearbeiter, Datum oder #ID suchen..."
+              placeholder="Suchen nach Einsatzart, Ort, Bearbeiter oder #ID (Taste /)..."
               aria-label="Notrufe durchsuchen"
+              aria-keyshortcuts="/"
             />
             @if (searchQuery().trim().length > 0) {
               <button
@@ -193,9 +424,9 @@
                 class="search-clear-btn"
                 (click)="clearSearch()"
                 aria-label="Suche leeren"
-                title="Suche leeren"
+                matTooltip="Suche leeren"
               >
-                <mat-icon>close</mat-icon>
+                <mat-icon aria-hidden="true">close</mat-icon>
               </button>
             }
           </div>
@@ -209,7 +440,7 @@
                 [attr.aria-pressed]="archiveFilter() === 'active'"
                 (click)="onArchiveFilterChange('active')"
               >
-                Aktuell
+                Abgeschlossen ({{ completedNonArchivedCount() }})
               </button>
               <button
                 type="button"
@@ -219,15 +450,6 @@
                 (click)="onArchiveFilterChange('archived')"
               >
                 Archiviert ({{ archivedCount() }})
-              </button>
-              <button
-                type="button"
-                class="seg-btn"
-                [class.is-active]="archiveFilter() === 'all'"
-                [attr.aria-pressed]="archiveFilter() === 'all'"
-                (click)="onArchiveFilterChange('all')"
-              >
-                Alle
               </button>
             </div>
 
@@ -255,17 +477,16 @@
               }
             </select>
 
-            @if (hasActiveFilters()) {
-              <button
-                type="button"
-                class="btn-reset-filters"
-                (click)="resetFilters()"
-                title="Alle Filter zurücksetzen"
-              >
-                <mat-icon>filter_alt_off</mat-icon>
-                <span>Filter zurücksetzen</span>
-              </button>
-            }
+            <button
+              type="button"
+              class="btn-reset-filters"
+              (click)="resetFilters()"
+              [disabled]="!hasActiveFilters()"
+              aria-label="Alle Filter zurücksetzen"
+              matTooltip="Alle Filter zurücksetzen"
+            >
+              <mat-icon aria-hidden="true">filter_alt_off</mat-icon>
+            </button>
           </div>
         </div>
 
@@ -276,7 +497,7 @@
                 <thead>
                   <tr>
                     <th scope="col" class="col-select">
-                      <label class="checkbox-hit" title="Alle auf dieser Seite auswählen">
+                      <label class="checkbox-hit" matTooltip="Alle auf dieser Seite auswählen">
                         <input
                           type="checkbox"
                           [checked]="areAllSelected(pagedCompletedEmergencies())"
@@ -286,6 +507,7 @@
                         />
                       </label>
                     </th>
+                    <th scope="col" class="col-id">#ID</th>
                     <th scope="col" class="col-incident">Einsatz &amp; Ort</th>
                     <th scope="col" class="col-handler">Notrufbehandler</th>
                     <th scope="col" class="col-timeframe">Datum &amp; Zeitraum</th>
@@ -296,87 +518,103 @@
                   @for (emergency of pagedCompletedEmergencies(); track emergency.id) {
                     @let tf = getTimeframe(emergency);
                     <tr
-                      class="emergency-row clickable"
+                      class="emergency-row"
+                      tabindex="0"
                       [class.is-selected]="isSelected(emergency.id)"
                       [class.is-archived]="emergency.isArchived"
-                      (click)="openProtocolDialog(emergency, $event)"
+                      (dblclick)="onRowDblClick(emergency, $event)"
+                      (keydown)="onRowKeyDown(emergency, $event)"
                     >
-                    <td class="col-select" (click)="$event.stopPropagation()">
-                      <label class="checkbox-hit" title="Notfall auswählen">
-                        <input
-                          type="checkbox"
-                          [checked]="isSelected(emergency.id)"
-                          (change)="toggleSelection(emergency.id, $event)"
-                          [attr.aria-label]="'Notfall #' + emergency.id + ' auswählen'"
-                        />
-                      </label>
-                    </td>
-                    <td class="col-incident">
-                      <div class="incident-cell">
-                        <button
-                          type="button"
-                          class="incident-link"
-                          (click)="openProtocolDialog(emergency, $event); $event.stopPropagation()"
-                        >
-                          {{ emergency.emergencyType || 'Einsatzart nicht erfasst' }}
-                        </button>
-                        <span class="incident-address">{{ getLocationLabel(emergency) }}</span>
-                      </div>
-                    </td>
-                    <td class="col-handler">
-                      <span class="cell-value" [class.is-muted]="!emergency.handlerName">
-                        {{ emergency.handlerName || 'Nicht zugewiesen' }}
-                      </span>
-                    </td>
-                    <td class="col-timeframe">
-                      <div class="timeframe-cell">
-                        <strong class="timeframe-date">{{ tf.date }}</strong>
-                        <span class="timeframe-range" [class.is-ongoing]="tf.isOngoing">{{ tf.range }}</span>
-                      </div>
-                    </td>
-                    <td class="col-actions" (click)="$event.stopPropagation()">
-                      <div class="row-status-and-actions">
-                        @if (emergency.isArchived) {
-                          <span class="status archived-status">Archiviert</span>
+                      <td class="col-select">
+                        <label class="checkbox-hit" matTooltip="Notfall für Sammelaktion auswählen">
+                          <input
+                            type="checkbox"
+                            [checked]="isSelected(emergency.id)"
+                            (change)="toggleSelection(emergency.id, $event)"
+                            [attr.aria-label]="'Notfall #' + emergency.id + ' auswählen'"
+                          />
+                        </label>
+                      </td>
+                      <td class="col-id">
+                        <span class="incident-id">#{{ emergency.id }}</span>
+                      </td>
+                      <td class="col-incident">
+                        <div class="incident-cell">
+                          <span
+                            class="incident-title"
+                            [class.is-unclassified]="!hasEmergencyType(emergency)"
+                          >{{ getIncidentTypeLabel(emergency) }}</span>
+                          <span
+                            class="incident-address"
+                            [class.is-primary-fallback]="!hasAddress(emergency)"
+                            [title]="getLocationLabel(emergency)"
+                          >{{ getLocationLabel(emergency) }}</span>
+                        </div>
+                      </td>
+                      <td class="col-handler">
+                        @if (!emergency.handlerName?.trim()) {
+                          <span class="cell-value is-muted" title="Nicht zugewiesen">Nicht zugewiesen</span>
+                        } @else if (isOwnEmergency(emergency)) {
+                          <span class="cell-value" [title]="emergency.handlerName">
+                            {{ emergency.handlerName }} <span class="handler-self">(Du)</span>
+                          </span>
+                        } @else {
+                          <span class="cell-value" [title]="emergency.handlerName">{{ emergency.handlerName }}</span>
                         }
+                      </td>
+                      <td class="col-timeframe">
+                        <div class="timeframe-cell" [title]="tf.fullTooltip">
+                          <strong class="timeframe-date">{{ tf.primary }}</strong>
+                          <span class="timeframe-range">{{ tf.secondary }}</span>
+                        </div>
+                      </td>
+                      <td class="col-actions">
                         <div class="row-actions">
                           <button
                             type="button"
-                            class="row-btn pdf-btn"
-                            (click)="exportEmergencyPdf(emergency, $event)"
-                            [disabled]="exportingPdfId() === emergency.id"
-                            title="Protokoll als PDF exportieren"
+                            class="row-icon-btn edit-icon-btn"
+                            (click)="openProtocolDialog(emergency, $event, true)"
+                            [attr.aria-label]="'Protokoll #' + emergency.id + ' bearbeiten'"
+                            matTooltip="Einsatzprotokoll direkt bearbeiten"
                           >
-                            <mat-icon>picture_as_pdf</mat-icon>
-                            <span>{{ exportingPdfId() === emergency.id ? 'Export...' : 'PDF' }}</span>
+                            <mat-icon aria-hidden="true">edit</mat-icon>
+                          </button>
+                          <button
+                            type="button"
+                            class="row-icon-btn pdf-btn"
+                            (click)="exportEmergencyPdf(emergency, $event)"
+                            [disabled]="isExportingPdf(emergency.id)"
+                            [attr.aria-label]="'Protokoll #' + emergency.id + ' als PDF exportieren'"
+                            matTooltip="Protokoll als PDF exportieren"
+                          >
+                            <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>
                           </button>
                           @if (emergency.isArchived) {
                             <button
                               type="button"
-                              class="row-btn unarchive-btn"
+                              class="row-icon-btn unarchive-btn"
                               (click)="unarchiveEmergency(emergency, $event)"
-                              [disabled]="archivingRowId() === emergency.id"
-                              title="Notfall aus dem Archiv wiederherstellen"
+                              [disabled]="isArchivingRow(emergency.id)"
+                              [attr.aria-label]="'Notfall #' + emergency.id + ' aus dem Archiv wiederherstellen'"
+                              matTooltip="Aus Archiv wiederherstellen"
                             >
-                              <mat-icon>unarchive</mat-icon>
-                              <span>Wiederherstellen</span>
+                              <mat-icon aria-hidden="true">unarchive</mat-icon>
                             </button>
                           } @else {
                             <button
                               type="button"
-                              class="row-btn archive-btn"
+                              class="row-icon-btn archive-btn"
                               (click)="archiveEmergency(emergency, $event)"
-                              [disabled]="archivingRowId() === emergency.id"
-                              title="Notfall archivieren"
+                              [disabled]="isArchivingRow(emergency.id)"
+                              [attr.aria-label]="'Notfall #' + emergency.id + ' archivieren'"
+                              matTooltip="In Archiv verschieben – Protokoll bleibt erhalten"
                             >
-                              <mat-icon>archive</mat-icon>
-                              <span>Archivieren</span>
+                              <mat-icon aria-hidden="true">archive</mat-icon>
                             </button>
                           }
                         </div>
-                      </div>
-                    </td>
-                  </tr>
+                      </td>
+                    </tr>
                   }
                 </tbody>
               </table>
@@ -407,9 +645,9 @@
                   (click)="goToPage(1)"
                   [disabled]="safeCurrentPage() <= 1"
                   aria-label="Erste Seite"
-                  title="Erste Seite"
+                  matTooltip="Erste Seite"
                 >
-                  <mat-icon>first_page</mat-icon>
+                  <mat-icon aria-hidden="true">first_page</mat-icon>
                 </button>
                 <button
                   type="button"
@@ -417,9 +655,9 @@
                   (click)="goToPage(safeCurrentPage() - 1)"
                   [disabled]="safeCurrentPage() <= 1"
                   aria-label="Vorherige Seite"
-                  title="Vorherige Seite"
+                  matTooltip="Vorherige Seite"
                 >
-                  <mat-icon>chevron_left</mat-icon>
+                  <mat-icon aria-hidden="true">chevron_left</mat-icon>
                 </button>
                 <span class="page-indicator">
                   Seite {{ safeCurrentPage() }} von {{ totalPages() }}
@@ -430,9 +668,9 @@
                   (click)="goToPage(safeCurrentPage() + 1)"
                   [disabled]="safeCurrentPage() >= totalPages()"
                   aria-label="Nächste Seite"
-                  title="Nächste Seite"
+                  matTooltip="Nächste Seite"
                 >
-                  <mat-icon>chevron_right</mat-icon>
+                  <mat-icon aria-hidden="true">chevron_right</mat-icon>
                 </button>
                 <button
                   type="button"
@@ -440,91 +678,138 @@
                   (click)="goToPage(totalPages())"
                   [disabled]="safeCurrentPage() >= totalPages()"
                   aria-label="Letzte Seite"
-                  title="Letzte Seite"
+                  matTooltip="Letzte Seite"
                 >
-                  <mat-icon>last_page</mat-icon>
+                  <mat-icon aria-hidden="true">last_page</mat-icon>
                 </button>
               </div>
             </div>
           </div>
         } @else {
           <div class="empty empty-filtered">
-            <span>Keine Notrufe für die aktuelle Suche/Filterung gefunden.</span>
-            <button type="button" class="btn-reset-inline" (click)="resetFilters()">
-              Filter zurücksetzen
-            </button>
+            @if (archiveFilter() === 'archived' && !hasActiveSubFilters()) {
+              <span>Keine archivierten Notrufe vorhanden.</span>
+              <button type="button" class="btn-reset-inline" (click)="onArchiveFilterChange('active')">
+                Abgeschlossene Notrufe anzeigen
+              </button>
+            } @else if (archiveFilter() === 'active' && !hasActiveSubFilters()) {
+              <span>Keine abgeschlossenen Notrufe vorhanden.</span>
+              <button type="button" class="btn-reset-inline" (click)="onArchiveFilterChange('archived')">
+                Archivierte Notrufe anzeigen
+              </button>
+            } @else {
+              <span>Keine Notrufe für die aktuelle Suche/Filterung gefunden.</span>
+              <button type="button" class="btn-reset-inline" (click)="resetFilters()">
+                Filter zurücksetzen
+              </button>
+            }
           </div>
         }
       } @else {
-        <div class="empty">Keine vergangenen Notrufe.</div>
+        <div class="empty">Noch keine abgeschlossenen oder archivierten Notrufe vorhanden.</div>
+      }
+      @if (selectedCount() > 0) {
+        <div class="selection-bar" role="region" aria-label="Ausgewählte Notrufe" aria-live="polite">
+          <div class="selection-info">
+            <mat-icon aria-hidden="true">check_box</mat-icon>
+            <span>
+              <strong>{{ selectedCount() }}</strong>
+              {{ selectedCount() === 1 ? 'Notfall' : 'Notfälle' }} ausgewählt
+            </span>
+            @if (hiddenSelectedCount() > 0) {
+              <span class="selection-hidden-hint">
+                ({{ hiddenSelectedCount() }} in anderer Ansicht/Seite)
+              </span>
+            }
+            @if (batchExportError()) {
+              <span class="selection-error" role="alert">{{ batchExportError() }}</span>
+            }
+          </div>
+          <div class="selection-actions">
+            @if (selectedArchivableEmergencies().length > 0) {
+              <button
+                type="button"
+                class="btn-batch-archive"
+                (click)="archiveSelectedEmergencies()"
+                [disabled]="isBatchArchiving() || isBatchExporting()"
+                matTooltip="Ausgewählte abgeschlossene Notfälle ins Archiv verschieben"
+              >
+                <mat-icon aria-hidden="true">archive</mat-icon>
+                <span>
+                  {{
+                    isBatchArchiving()
+                      ? 'Archiviere...'
+                      : 'Archivieren (' + selectedArchivableEmergencies().length + ')'
+                  }}
+                </span>
+              </button>
+            }
+            <button
+              type="button"
+              class="btn-batch-export"
+              (click)="exportSelectedPdfs()"
+              [disabled]="isBatchExporting() || isBatchArchiving()"
+              matTooltip="Ausgewählte Protokolle gebündelt als PDF exportieren"
+            >
+              <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>
+              <span>
+                {{
+                  isBatchExporting()
+                    ? 'Exportiere...'
+                    : (batchExportError() ? 'Erneut versuchen' : 'Als PDF exportieren')
+                }}
+              </span>
+            </button>
+            <button
+              type="button"
+              class="btn-clear-selection"
+              (click)="clearSelection()"
+              [disabled]="isBatchExporting() || isBatchArchiving()"
+            >
+              Auswahl aufheben
+            </button>
+          </div>
+        </div>
       }
     </section>
-  }
-
-  @if (selectedCount() > 0) {
-    <div class="selection-bar" role="region" aria-label="Ausgewählte Notrufe" aria-live="polite">
-      <div class="selection-info">
-        <mat-icon aria-hidden="true">check_box</mat-icon>
-        <span>
-          <strong>{{ selectedCount() }}</strong>
-          {{ selectedCount() === 1 ? 'Notfall' : 'Notfälle' }} ausgewählt
-        </span>
-        @if (hiddenSelectedCount() > 0) {
-          <span class="selection-hidden-hint">
-            ({{ hiddenSelectedCount() }} in anderer Ansicht/Seite)
-          </span>
-        }
-        @if (batchExportError()) {
-          <span class="selection-error">{{ batchExportError() }}</span>
-        }
-      </div>
-      <div class="selection-actions">
-        <button
-          type="button"
-          class="btn-batch-export"
-          (click)="exportSelectedPdfs()"
-          [disabled]="isBatchExporting()"
-          title="Ausgewählte Protokolle gebündelt als PDF exportieren"
-        >
-          <mat-icon>picture_as_pdf</mat-icon>
-          <span>{{ isBatchExporting() ? 'Exportiere...' : 'Als PDF exportieren' }}</span>
-        </button>
-        <button
-          type="button"
-          class="btn-clear-selection"
-          (click)="clearSelection()"
-          [disabled]="isBatchExporting()"
-        >
-          Auswahl aufheben
-        </button>
-      </div>
-    </div>
+    }
   }
 
   @if (actionNotice(); as notice) {
-    <div
-      class="action-toast"
-      [class.is-error]="notice.kind === 'error'"
-      [class.has-selection-bar]="selectedCount() > 0"
-      [attr.role]="notice.kind === 'error' ? 'alert' : 'status'"
-      aria-live="polite"
-    >
-      <mat-icon aria-hidden="true">{{ notice.kind === 'error' ? 'error_outline' : 'inventory_2' }}</mat-icon>
-      <span class="toast-msg">{{ notice.message }}</span>
-      @if (notice.undoEmergency) {
-        <button type="button" class="toast-undo-btn" (click)="undoArchiveFromNotice()">
-          Rückgängig
-        </button>
-      }
-      <button
-        type="button"
-        class="toast-close-btn"
-        (click)="dismissNotice()"
-        aria-label="Meldung schließen"
-        title="Meldung schließen"
+    <div class="dashboard-bottom-stack">
+      <div
+        class="action-toast"
+        [class.is-error]="notice.kind === 'error'"
+        [attr.role]="notice.kind === 'error' ? 'alert' : 'status'"
+        [attr.aria-live]="notice.kind === 'error' ? 'assertive' : 'polite'"
+        aria-atomic="true"
+        (mouseenter)="pauseNoticeTimer()"
+        (mouseleave)="resumeNoticeTimer()"
+        (focusin)="pauseNoticeTimer()"
+        (focusout)="resumeNoticeTimer()"
       >
-        <mat-icon>close</mat-icon>
-      </button>
+        <mat-icon aria-hidden="true">{{ notice.kind === 'error' ? 'error_outline' : 'inventory_2' }}</mat-icon>
+        <span class="toast-msg">{{ notice.message }}</span>
+        @if (notice.undoEmergency) {
+          <button type="button" class="toast-undo-btn" (click)="undoArchiveFromNotice()">
+            Rückgängig
+          </button>
+        }
+        @if (notice.retryAction) {
+          <button type="button" class="toast-undo-btn" (click)="retryFromNotice()">
+            {{ notice.retryLabel || 'Erneut versuchen' }}
+          </button>
+        }
+        <button
+          type="button"
+          class="toast-close-btn"
+          (click)="dismissNotice()"
+          aria-label="Meldung schließen"
+          matTooltip="Meldung schließen"
+        >
+          <mat-icon aria-hidden="true">close</mat-icon>
+        </button>
+      </div>
     </div>
   }
 
@@ -550,7 +835,7 @@
         <header class="modal-header">
           <div class="modal-title-left">
             <div class="title-icon-bubble">
-              <mat-icon>edit_document</mat-icon>
+              <mat-icon aria-hidden="true">edit_document</mat-icon>
             </div>
             <div class="title-text">
               <div class="title-primary-row">
@@ -580,52 +865,67 @@
           <div class="modal-header-actions">
             @if (saveSuccess()) {
               <span class="save-toast-msg success" role="status" aria-live="polite">
-                <mat-icon>check_circle</mat-icon> Änderungen erfolgreich gespeichert!
+                <mat-icon aria-hidden="true">check_circle</mat-icon> Änderungen erfolgreich gespeichert!
               </span>
             }
-
-            <button
-              type="button"
-              class="btn-export-pdf"
-              (click)="exportEmergencyPdf(selectedEmergency()!)"
-              [disabled]="loadingProtocol() || !selectedProtocol()"
-              title="Dieses Protokoll als offizielles PDF exportieren"
-            >
-              <mat-icon>picture_as_pdf</mat-icon>
-              <span>Protokoll exportieren</span>
-            </button>
-
-            <button
-              type="button"
-              class="btn-archive-protocol"
-              (click)="toggleArchiveSelectedEmergency()"
-              [disabled]="isArchivingProtocol() || loadingProtocol() || (!selectedEmergency()!.isArchived && hasUnsavedChanges())"
-              [title]="
-                !selectedEmergency()!.isArchived && hasUnsavedChanges()
-                  ? 'Bitte Änderungen zuerst speichern, bevor der Notfall archiviert wird'
-                  : (selectedEmergency()!.isArchived
-                      ? 'Diesen Notfall aus dem Archiv wiederherstellen'
-                      : 'Diesen Notfall archivieren (bleibt erhalten)')
-              "
-            >
-              <mat-icon>{{ selectedEmergency()!.isArchived ? 'unarchive' : 'archive' }}</mat-icon>
-              <span>
-                @if (selectedEmergency()!.isArchived) {
-                  {{ isArchivingProtocol() ? 'Wird wiederhergestellt...' : 'Aus Archiv wiederherstellen' }}
-                } @else {
-                  {{ isArchivingProtocol() ? 'Wird archiviert...' : 'Notfall archivieren' }}
-                }
-              </span>
-            </button>
 
             @if (!isEditingProtocol()) {
               <button
                 type="button"
+                class="btn-export-pdf"
+                (click)="exportEmergencyPdf(selectedEmergency()!)"
+                [disabled]="
+                  loadingProtocol() ||
+                  !selectedProtocol() ||
+                  hasUnsavedChanges() ||
+                  isExportingPdf(selectedEmergency()!.id)
+                "
+                [matTooltip]="
+                  hasUnsavedChanges()
+                    ? 'Bitte Änderungen zuerst speichern, bevor das Protokoll exportiert wird'
+                    : 'Dieses Protokoll als offizielles PDF exportieren'
+                "
+              >
+                <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>
+                <span>{{ isExportingPdf(selectedEmergency()!.id) ? 'Exportiere...' : 'Protokoll exportieren' }}</span>
+              </button>
+
+              @if (selectedEmergency()!.isArchived || selectedEmergency()!.status !== 'Active') {
+                <button
+                  type="button"
+                  class="btn-archive-protocol"
+                  (click)="toggleArchiveSelectedEmergency()"
+                  [disabled]="
+                    isModalBusy() ||
+                    loadingProtocol() ||
+                    (!selectedEmergency()!.isArchived && hasUnsavedChanges())
+                  "
+                  [matTooltip]="
+                    !selectedEmergency()!.isArchived && hasUnsavedChanges()
+                      ? 'Bitte Änderungen zuerst speichern, bevor der Notfall archiviert wird'
+                      : (selectedEmergency()!.isArchived
+                          ? 'Diesen Notfall aus dem Archiv wiederherstellen'
+                          : 'Diesen Notfall archivieren (bleibt erhalten)')
+                  "
+                >
+                  <mat-icon aria-hidden="true">{{ selectedEmergency()!.isArchived ? 'unarchive' : 'archive' }}</mat-icon>
+                  <span>
+                    @if (selectedEmergency()!.isArchived) {
+                      {{ isArchivingProtocol() ? 'Wird wiederhergestellt...' : 'Aus Archiv wiederherstellen' }}
+                    } @else {
+                      {{ isArchivingProtocol() ? 'Wird archiviert...' : 'Notfall archivieren' }}
+                    }
+                  </span>
+                </button>
+              }
+
+              <button
+                type="button"
                 class="btn-edit-protocol"
                 (click)="startEditingProtocol()"
-                [disabled]="loadingProtocol() || !selectedProtocol()"
+                [disabled]="loadingProtocol() || !selectedProtocol() || isModalBusy()"
               >
-                <mat-icon>edit</mat-icon>
+                <mat-icon aria-hidden="true">edit</mat-icon>
                 <span>Protokoll bearbeiten</span>
               </button>
             } @else {
@@ -633,24 +933,19 @@
                 type="button"
                 class="btn-cancel-edit"
                 (click)="cancelEditingProtocol()"
-                [disabled]="isSavingProtocol()"
+                [disabled]="isModalBusy()"
               >
                 <span>Abbrechen</span>
               </button>
               <button
                 type="button"
                 class="btn-save-changes"
-                [class.saved]="saveSuccess()"
                 (click)="saveSelectedProtocol()"
-                [disabled]="isSavingProtocol() || loadingProtocol() || !selectedProtocol() || !hasUnsavedChanges()"
-                title="Änderungen im Einsatzprotokoll speichern"
+                [disabled]="isModalBusy() || loadingProtocol() || !selectedProtocol() || !hasUnsavedChanges()"
+                matTooltip="Änderungen im Einsatzprotokoll speichern"
               >
-                @if (saveSuccess()) {
-                  <mat-icon class="rg-icon-swap">check</mat-icon>
-                } @else {
-                  <mat-icon class="rg-icon-swap">save</mat-icon>
-                }
-                <span>{{ isSavingProtocol() ? 'Speichern...' : (saveSuccess() ? 'Gespeichert' : 'Änderungen speichern') }}</span>
+                <mat-icon aria-hidden="true">save</mat-icon>
+                <span>{{ isSavingProtocol() ? 'Speichern...' : 'Änderungen speichern' }}</span>
               </button>
             }
 
@@ -660,10 +955,11 @@
               type="button"
               class="btn-close-modal"
               (click)="closeProtocolDialog()"
+              [disabled]="isModalBusy()"
               aria-label="Schließen"
-              title="Fenster schließen"
+              matTooltip="Fenster schließen"
             >
-              <mat-icon>close</mat-icon>
+              <mat-icon aria-hidden="true">close</mat-icon>
             </button>
           </div>
         </header>
@@ -683,10 +979,14 @@
               }
             </div>
           } @else if (protocolLoadError()) {
-            <div class="modal-status-box error">
-              <mat-icon>error_outline</mat-icon>
+            <div class="modal-status-box error" role="alert">
+              <mat-icon aria-hidden="true">error_outline</mat-icon>
               <span>{{ protocolLoadError() }}</span>
-              <button mat-stroked-button (click)="openProtocolDialog(selectedEmergency()!)">
+              <button
+                mat-stroked-button
+                type="button"
+                (click)="retryLoadProtocol()"
+              >
                 Erneut versuchen
               </button>
             </div>

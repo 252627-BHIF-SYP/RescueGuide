@@ -351,6 +351,36 @@ export class EmergencyPage implements OnInit, OnDestroy {
     this.copyCoordsError.set(null);
   }
 
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (
+      this.emergencyService.isActive() ||
+      (this.isPostEmergencyReview() && this.hasUnsavedChanges())
+    ) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
+  canDeactivate(): boolean {
+    if (this.emergencyService.isActive()) {
+      if (!this.showEndConfirm()) {
+        this.requestEndCall();
+      }
+      return false;
+    }
+
+    if (this.isPostEmergencyReview() && this.hasUnsavedChanges()) {
+      return typeof window === 'undefined'
+        ? true
+        : window.confirm(
+            'Es gibt ungespeicherte Änderungen im Einsatzprotokoll. Seite wirklich verlassen?',
+          );
+    }
+
+    return true;
+  }
+
   @HostListener('window:keydown', ['$event'])
   handleKeyboardEvent(event: KeyboardEvent): void {
     if (document.fullscreenElement || document.querySelector('.alarm-overlay')) {
@@ -522,6 +552,8 @@ export class EmergencyPage implements OnInit, OnDestroy {
       .subscribe({
         next: () => {
           this.isFinishingReview.set(false);
+          this.isPostEmergencyReview.set(false);
+          this.hasUnsavedChanges.set(false);
           this.emergencyService.clearActiveEmergency();
           this.router.navigate(['/dashboard']);
         },
@@ -539,6 +571,9 @@ export class EmergencyPage implements OnInit, OnDestroy {
     if (this.isFinishingReview()) return;
     this.reviewSaveError.set('');
     this.confirmingForceExit.set(false);
+    this.isPostEmergencyReview.set(false);
+    this.hasUnsavedChanges.set(false);
+    this.emergencyService.closeActiveEmergency().subscribe({ error: () => {} });
     this.emergencyService.clearActiveEmergency();
     this.router.navigate(['/dashboard']);
   }

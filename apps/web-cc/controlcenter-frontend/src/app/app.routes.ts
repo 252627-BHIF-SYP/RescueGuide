@@ -1,4 +1,4 @@
-import { Routes, Router } from '@angular/router';
+import { Routes, Router, CanDeactivateFn } from '@angular/router';
 import { inject } from '@angular/core';
 import { AuthService } from './services/auth.service';
 import { EmergencyService } from './services/emergency.service';
@@ -28,12 +28,23 @@ const logoutGuard = () => {
   return router.parseUrl('/login');
 };
 
+const dashboardDeactivateGuard: CanDeactivateFn<Dashboard> = (component) =>
+  component.canDeactivate();
+
+const emergencyPageDeactivateGuard: CanDeactivateFn<EmergencyPage> = (component) =>
+  component.canDeactivate();
+
 export const routes: Routes = [
   // Fullscreen standalone pages (No sidebar navigation)
   { path: 'login', component: Login },
   { path: 'signup', component: Signup },
   { path: 'logout', component: Logout, canActivate: [logoutGuard] },
-  { path: 'emergency-page', component: EmergencyPage, canActivate: [authGuard] },
+  {
+    path: 'emergency-page',
+    component: EmergencyPage,
+    canActivate: [authGuard],
+    canDeactivate: [emergencyPageDeactivateGuard],
+  },
 
   // Dispatched operational pages (with Dispatcher Sidebar Navigation Rail)
   {
@@ -42,7 +53,7 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-      { path: 'dashboard', component: Dashboard },
+      { path: 'dashboard', component: Dashboard, canDeactivate: [dashboardDeactivateGuard] },
       { path: 'instruction-menu', component: InstructionMenu },
     ],
   },

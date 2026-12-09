@@ -298,14 +298,28 @@ describe('EmergencyChecklist', () => {
     expect(compiled.querySelector('.history-empty-state')).toBeTruthy();
   });
 
-  it('should render Read-Only Dossier instead of form controls when readOnly is true (Critique #4)', () => {
+  it('should render streamlined Read-Only Dossier without summary strip or form controls when readOnly is true (Critique #4)', () => {
     fixture.componentRef.setInput('modalLayout', true);
     fixture.componentRef.setInput('readOnly', true);
+    fixture.componentRef.setInput('emergencyData', {
+      ...mockProtocol,
+      type: '',
+      address: '',
+      injuredCount: 0,
+      callerName: '',
+      callbackNumber: '',
+      callerType: '',
+      dispatcherName: '',
+      description: '',
+    });
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.dossier-grid')).toBeTruthy();
     expect(compiled.querySelector('.protocol-form')).toBeNull();
+    expect(compiled.querySelector('.protocol-summary-strip')).toBeNull();
+    const emptyValues = Array.from(compiled.querySelectorAll('.dossier-empty-val')).map((n) => n.textContent?.trim());
+    expect(emptyValues).toContain('–');
   });
 
   it('should keep "Sonstiges" confirmed when opened in modalLayout (F28)', () => {
@@ -363,5 +377,51 @@ describe('EmergencyChecklist', () => {
     expect(copyBtn).toBeTruthy();
 
     sub.unsubscribe();
+  });
+
+  it('should safely render read-only dossier when backend protocol fields are null and surface copy errors (B1, B8)', () => {
+    fixture.componentRef.setInput('modalLayout', true);
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.componentRef.setInput('emergencyData', {
+      id: 77,
+      emergencyId: 77,
+      type: null as unknown as string,
+      callerName: null as unknown as string,
+      callerType: null as unknown as string,
+      callbackNumber: '+43 1234',
+      address: null as unknown as string,
+      injuredCount: null as unknown as string,
+      description: null as unknown as string,
+      dispatcherName: null as unknown as string,
+      date: '2026-12-09',
+      time: '12:00',
+      alarmedRD: false,
+      alarmedNA: false,
+      alarmedPol: false,
+      alarmedFW: false,
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.dossier-numeric')?.textContent?.trim()).toBe('0');
+    expect(compiled.querySelectorAll('.dossier-empty-val').length).toBeGreaterThanOrEqual(4);
+
+    component.copyCallbackError.set('Rückrufnummer konnte nicht kopiert werden.');
+    fixture.detectChanges();
+    expect(compiled.querySelector('.callback-copy-error[role="alert"]')?.textContent).toContain('Rückrufnummer');
+  });
+
+  it('should prevent stepper button mousedown from blurring input and keep stepper open on click (B6)', () => {
+    fixture.componentRef.setInput('modalLayout', true);
+    fixture.componentRef.setInput('readOnly', false);
+    fixture.componentRef.setInput('emergencyData', { ...mockProtocol, injuredCount: '' });
+    component.stepperOpen.set(true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const plusBtn = Array.from(compiled.querySelectorAll('.stepper-btn'))[1] as HTMLButtonElement;
+    const mdEvent = new MouseEvent('mousedown', { cancelable: true, bubbles: true });
+    plusBtn.dispatchEvent(mdEvent);
+    expect(mdEvent.defaultPrevented).toBeTrue();
   });
 });

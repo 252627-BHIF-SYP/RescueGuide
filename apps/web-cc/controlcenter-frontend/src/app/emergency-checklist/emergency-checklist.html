@@ -1,11 +1,11 @@
 <div class="checklist-shell" [class.is-modal-shell]="modalLayout()">
   <div class="protocol-content">
-    @if (modalLayout()) {
+    @if (modalLayout() && !readOnly()) {
       <div class="protocol-summary-strip" role="region" aria-label="Einsatz-Kurzübersicht">
         <div class="summary-chip">
           <span class="summary-label">Kategorie</span>
-          <span class="summary-value" [title]="emergencyData().type.trim() || 'Nicht festgelegt'">
-            {{ emergencyData().type.trim() || 'Nicht festgelegt' }}
+          <span class="summary-value" [title]="textVal(emergencyData().type) || 'Nicht festgelegt'">
+            {{ textVal(emergencyData().type) || 'Nicht festgelegt' }}
           </span>
         </div>
         <div class="summary-chip">
@@ -14,14 +14,14 @@
         </div>
         <div class="summary-chip">
           <span class="summary-label">Einsatzort</span>
-          <span class="summary-value" [title]="emergencyData().address.trim() || 'Nicht erfasst'">
-            {{ emergencyData().address.trim() || 'Nicht erfasst' }}
+          <span class="summary-value" [title]="textVal(emergencyData().address) || 'Nicht erfasst'">
+            {{ textVal(emergencyData().address) || 'Nicht erfasst' }}
           </span>
         </div>
         <div class="summary-chip">
           <span class="summary-label">Verletzte</span>
-          <span class="summary-value" [title]="emergencyData().injuredCount !== '' ? emergencyData().injuredCount : 0">
-            {{ emergencyData().injuredCount !== '' ? emergencyData().injuredCount : 0 }}
+          <span class="summary-value" [title]="normalizedInjuredCount ?? 0">
+            {{ normalizedInjuredCount ?? 0 }}
           </span>
         </div>
         <div class="summary-chip">
@@ -35,66 +35,101 @@
 
     @if (readOnly()) {
       <div class="dossier-grid">
-        <section class="protocol-sheet dossier-card">
-          <div class="modal-section-header">
-            <mat-icon aria-hidden="true">fact_check</mat-icon>
-            <h3>1. Einsatzklassifizierung &amp; Lage</h3>
-          </div>
-          <dl class="dossier-dl">
-            <div class="dossier-item">
-              <dt>Art des Notrufs</dt>
-              <dd>{{ emergencyData().type.trim() || 'Nicht erfasst' }}</dd>
-            </div>
-            <div class="dossier-item">
-              <dt>Alarmierte Kräfte</dt>
-              <dd>
-                @if (activeAlarms.length > 0) {
-                  <span class="dossier-alarm-pills">
-                    @for (alarm of activeAlarms; track alarm.code) {
-                      <span class="dossier-alarm-pill" [class]="'dossier-alarm-pill ' + alarm.cssClass">
-                        <strong>{{ alarm.code }}</strong> {{ alarm.label }}
-                      </span>
-                    }
-                  </span>
-                } @else {
-                  <span class="dossier-empty-val">Keine Alarmierung erfasst</span>
-                }
-              </dd>
-            </div>
-            <div class="dossier-row-2">
-              <div class="dossier-item">
-                <dt>Einsatzadresse / Standort</dt>
-                <dd>{{ emergencyData().address.trim() || 'Nicht erfasst' }}</dd>
+        <section class="protocol-sheet dossier-sheet" aria-label="Einsatzprotokoll Leseansicht">
+          <div class="dossier-main">
+            <h3 class="dossier-section-title">Einsatzdaten</h3>
+            <dl class="dossier-fields">
+              <div class="dossier-field">
+                <dt>Art des Notrufs</dt>
+                <dd>
+                  @if (textVal(emergencyData().type)) {
+                    {{ textVal(emergencyData().type) }}
+                  } @else {
+                    <span class="dossier-empty-val" aria-label="Nicht erfasst">–</span>
+                  }
+                </dd>
               </div>
-              <div class="dossier-item">
-                <dt>Anzahl Verletzte</dt>
-                <dd>{{ emergencyData().injuredCount !== '' ? emergencyData().injuredCount : 0 }}</dd>
-              </div>
-            </div>
-            <div class="dossier-item">
-              <dt>Lagebeschreibung</dt>
-              <dd class="dossier-description">{{ emergencyData().description.trim() || 'Keine Lagebeschreibung erfasst' }}</dd>
-            </div>
-          </dl>
-        </section>
 
-        <div class="modal-side-column">
-          <section class="protocol-sheet dossier-card">
-            <div class="modal-section-header">
-              <mat-icon aria-hidden="true">person_outline</mat-icon>
-              <h3>2. Anrufer &amp; Disponent</h3>
-            </div>
-            <dl class="dossier-dl dossier-row-2-grid">
-              <div class="dossier-item">
-                <dt>Name des Anrufers</dt>
-                <dd>{{ emergencyData().callerName.trim() || 'Nicht erfasst' }}</dd>
+              <div class="dossier-field">
+                <dt>Verletzte</dt>
+                <dd
+                  class="dossier-numeric"
+                  [class.is-zero]="(normalizedInjuredCount ?? 0) === 0"
+                >
+                  {{ normalizedInjuredCount ?? 0 }}
+                </dd>
               </div>
-              <div class="dossier-item">
+
+              <div class="dossier-field is-full">
+                <dt>Einsatzort</dt>
+                <dd>
+                  @if (textVal(emergencyData().address)) {
+                    {{ textVal(emergencyData().address) }}
+                  } @else {
+                    <span class="dossier-empty-val" aria-label="Nicht erfasst">–</span>
+                  }
+                </dd>
+              </div>
+
+              <div class="dossier-field is-full">
+                <dt>Alarmierte Kräfte</dt>
+                <dd>
+                  @if (activeAlarms.length > 0) {
+                    <span class="dossier-alarm-pills">
+                      @for (alarm of activeAlarms; track alarm.code) {
+                        <span class="dossier-alarm-pill" [class]="'dossier-alarm-pill ' + alarm.cssClass">
+                          <strong>{{ alarm.code }}</strong> {{ alarm.label }}
+                        </span>
+                      }
+                    </span>
+                  } @else {
+                    <span class="dossier-empty-val">Keine</span>
+                  }
+                </dd>
+              </div>
+            </dl>
+
+            <div class="dossier-subsection">
+              <h3 class="dossier-section-title">Lagebeschreibung</h3>
+              <p class="dossier-description" [class.is-empty]="!textVal(emergencyData().description)">
+                {{ textVal(emergencyData().description) || 'Keine Lagebeschreibung dokumentiert.' }}
+              </p>
+            </div>
+          </div>
+
+          <div class="dossier-divider" aria-hidden="true"></div>
+
+          <div class="dossier-aside">
+            <h3 class="dossier-section-title">Beteiligte</h3>
+            <dl class="dossier-fields">
+              <div class="dossier-field">
+                <dt>Anrufer</dt>
+                <dd>
+                  @if (textVal(emergencyData().callerName)) {
+                    {{ textVal(emergencyData().callerName) }}
+                  } @else {
+                    <span class="dossier-empty-val" aria-label="Nicht erfasst">–</span>
+                  }
+                </dd>
+              </div>
+
+              <div class="dossier-field">
+                <dt>Anrufer-Typ</dt>
+                <dd>
+                  @if (textVal(emergencyData().callerType)) {
+                    {{ textVal(emergencyData().callerType) }}
+                  } @else {
+                    <span class="dossier-empty-val" aria-label="Nicht erfasst">–</span>
+                  }
+                </dd>
+              </div>
+
+              <div class="dossier-field">
                 <dt>Rückrufnummer</dt>
                 <dd>
-                  @if (emergencyData().callbackNumber.trim()) {
+                  @if (textVal(emergencyData().callbackNumber)) {
                     <div class="dossier-callback-row">
-                      <span>{{ emergencyData().callbackNumber.trim() }}</span>
+                      <span>{{ textVal(emergencyData().callbackNumber) }}</span>
                       @if (callbackTelHref) {
                         <a class="callback-action-btn is-call" [href]="callbackTelHref"
                           aria-label="Anrufer telefonisch zurückrufen" title="Telefonisch zurückrufen">
@@ -108,28 +143,83 @@
                         <mat-icon aria-hidden="true">{{ copiedCallback() ? 'check' : 'content_copy' }}</mat-icon>
                       </button>
                     </div>
+                    <span class="sr-only" aria-live="polite">
+                      {{ copiedCallback() ? 'Rückrufnummer in Zwischenablage kopiert.' : '' }}
+                    </span>
+                    @if (copyCallbackError()) {
+                      <div class="callback-copy-error" role="alert">
+                        <span>{{ copyCallbackError() }}</span>
+                        <button
+                          type="button"
+                          class="btn-dismiss-callback-error"
+                          (click)="dismissCopyCallbackError()"
+                          aria-label="Kopierfehler schließen"
+                        >
+                          <mat-icon aria-hidden="true">close</mat-icon>
+                        </button>
+                      </div>
+                    }
                   } @else {
-                    <span class="dossier-empty-val">Nicht erfasst</span>
+                    <span class="dossier-empty-val" aria-label="Nicht erfasst">–</span>
                   }
                 </dd>
               </div>
-              <div class="dossier-item">
-                <dt>Anrufer-Typ</dt>
-                <dd>{{ emergencyData().callerType.trim() || 'Nicht erfasst' }}</dd>
-              </div>
-              <div class="dossier-item">
-                <dt>Disponent (Leitstelle)</dt>
-                <dd>{{ emergencyData().dispatcherName.trim() || 'Nicht erfasst' }}</dd>
+
+              <div class="dossier-field">
+                <dt>Disponent</dt>
+                <dd>
+                  @if (textVal(emergencyData().dispatcherName)) {
+                    {{ textVal(emergencyData().dispatcherName) }}
+                  } @else {
+                    <span class="dossier-empty-val" aria-label="Nicht erfasst">–</span>
+                  }
+                </dd>
               </div>
             </dl>
-          </section>
-          <ng-container [ngTemplateOutlet]="historySectionBlock"></ng-container>
-        </div>
+
+            <div class="dossier-subsection">
+              <div class="dossier-history-header">
+                <h3 class="dossier-section-title">Maßnahmenverlauf</h3>
+                <span class="dossier-history-count">
+                  {{ completedHistoryCount }} / {{ instructionHistory.length }} erledigt
+                </span>
+              </div>
+
+              @if (instructionHistory.length > 0) {
+                <ol class="history-list dossier-history-list">
+                  @for (entry of instructionHistory; track entry.order) {
+                    <li class="history-entry" [class.open]="entry.status !== 'erledigt'">
+                      <mat-icon class="history-status-icon" aria-hidden="true">
+                        {{ entry.status === 'erledigt' ? 'check_circle' : 'radio_button_unchecked' }}
+                      </mat-icon>
+                      <span class="history-order">{{ entry.order }}.</span>
+                      <span class="history-name">
+                        {{ entry.name }}
+                        @if (entry.planName) {
+                          <small>{{ entry.planName }}</small>
+                        }
+                      </span>
+                      <span class="history-time">
+                        @if (entry.status === 'erledigt') {
+                          erledigt {{ formatHistoryTime(entry.completedAt) }}
+                        } @else {
+                          nicht erledigt
+                        }
+                      </span>
+                    </li>
+                  }
+                </ol>
+              } @else {
+                <p class="history-empty-state">Keine Maßnahmen dokumentiert.</p>
+              }
+            </div>
+          </div>
+        </section>
       </div>
     } @else {
     <form class="protocol-form" [class.is-modal-layout]="modalLayout()" (ngSubmit)="$event.preventDefault()">
       <section class="protocol-sheet">
-        @if (modalLayout()) {
+        @if (modalLayout() && !readOnly()) {
           <div class="modal-section-header">
             <mat-icon aria-hidden="true">edit_note</mat-icon>
             <h3>1. Einsatzklassifizierung &amp; Lage</h3>
@@ -277,8 +367,8 @@
 
               @if (stepperOpen() || isInjuredCountThreeOrMore()) {
               <div class="injured-stepper">
-                <button type="button" class="stepper-btn" (click)="stepInjuredCount(-1)"
-                  aria-label="Anzahl Verletzte verringern">
+                <button type="button" class="stepper-btn" (mousedown)="$event.preventDefault()"
+                  (click)="stepInjuredCount(-1)" aria-label="Anzahl Verletzte verringern">
                   −
                 </button>
                 <input #injuredCountInput id="injuredCount" type="text" inputmode="numeric" pattern="[0-9]*"
@@ -288,8 +378,8 @@
                   (ngModelChange)="onInjuredInputChange($event)"
                   (blur)="onInjuredInputBlur()"
                   placeholder="3" />
-                <button type="button" class="stepper-btn" (click)="stepInjuredCount(1)"
-                  aria-label="Anzahl Verletzte erhöhen">
+                <button type="button" class="stepper-btn" (mousedown)="$event.preventDefault()"
+                  (click)="stepInjuredCount(1)" aria-label="Anzahl Verletzte erhöhen">
                   +
                 </button>
               </div>
@@ -317,7 +407,7 @@
         }
       </section>
 
-      @if (modalLayout()) {
+      @if (modalLayout() && !readOnly()) {
         <div class="modal-side-column">
           <section class="protocol-sheet modal-details-card">
             <ng-container [ngTemplateOutlet]="callerDetailsBlock"></ng-container>
@@ -494,7 +584,7 @@
     </ng-template>
 
     <ng-template #callerDetailsBlock>
-      @if (modalLayout()) {
+      @if (modalLayout() && !readOnly()) {
         <div class="modal-section-header">
           <mat-icon aria-hidden="true">person_outline</mat-icon>
           <h3>2. Anrufer &amp; Disponent</h3>

@@ -9,36 +9,41 @@ export interface PdfExportMetadata {
   startedAt?: string | Date | null;
   endedAt?: string | Date | null;
   status?: string | null;
+  isArchived?: boolean;
+}
+
+interface EmbeddedPdfFonts {
+  regular: string;
+  bold: string;
 }
 
 @Injectable({
   providedIn: 'root',
 })
 export class PdfExportService {
+  private cachedFontsPromise?: Promise<EmbeddedPdfFonts | null>;
+
   /**
    * Generiert und lädt das offizielle PDF-Einsatzprotokoll herunter.
    * Dateiname: Protokoll_<NotfallID>_<Datum>.pdf
    */
   async exportProtocol(protocol: EmergencyProtocol, meta?: PdfExportMetadata): Promise<void> {
-    const doc = new jsPDF({
-      orientation: 'portrait',
-      unit: 'mm',
-      format: 'a4',
-    });
+    const doc = this.createDocument();
 
     const emergencyId = meta?.emergencyId || protocol.emergencyId || protocol.id || 'Einsatz';
-    const rawDate = protocol.date || new Date().toISOString().split('T')[0];
+    const rawDate = protocol.date || this.formatLocalDate(new Date());
     const safeDate = rawDate.replace(/[^0-9-]/g, '_');
     const fileName = `Protokoll_${emergencyId}_${safeDate}.pdf`;
 
-    const logoImg = await this.tryLoadLogo();
+    const [logoImg, fonts] = await Promise.all([this.tryLoadLogo(), this.loadEmbeddedFonts()]);
+    const fontName = this.applyPdfFont(doc, fonts);
     const printedAt = new Date().toLocaleString('de-AT', {
       dateStyle: 'medium',
       timeStyle: 'short',
     });
 
-    this.renderProtocolPages(doc, protocol, meta, logoImg, printedAt);
-    this.renderFooters(doc);
+    this.renderProtocolPages(doc, protocol, meta, logoImg, printedAt, fontName);
+    this.renderFooters(doc, fontName);
     doc.save(fileName);
   }
 
@@ -53,13 +58,10 @@ export class PdfExportService {
       return this.exportProtocol(items[0].protocol, items[0].meta);
     }
 
-    const doc = new jsPDF({
-      orientation: 'portrait',
-      unit: 'mm',
-      format: 'a4',
-    });
+    const doc = this.createDocument();
 
-    const logoImg = await this.tryLoadLogo();
+    const [logoImg, fonts] = await Promise.all([this.tryLoadLogo(), this.loadEmbeddedFonts()]);
+    const fontName = this.applyPdfFont(doc, fonts);
     const printedAt = new Date().toLocaleString('de-AT', {
       dateStyle: 'medium',
       timeStyle: 'short',
@@ -69,12 +71,84 @@ export class PdfExportService {
       if (index > 0) {
         doc.addPage();
       }
-      this.renderProtocolPages(doc, item.protocol, item.meta, logoImg, printedAt);
+      this.renderProtocolPages(doc, item.protocol, item.meta, logoImg, printedAt, fontName);
     });
 
-    this.renderFooters(doc);
-    const todayIso = new Date().toISOString().split('T')[0];
-    doc.save(`Protokolle_Export_${todayIso}_${items.length}x.pdf`);
+    this.renderFooters(doc, fontName);
+    const todayLocal = this.formatLocalDate(new Date());
+    doc.save(`Protokolle_Export_${todayLocal}_${items.length}x.pdf`);
+  }
+
+  private createDocument(): jsPDF {
+    return new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4',
+    });
+  }
+
+  private formatLocalDate(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  private async loadEmbeddedFonts(): Promise<EmbeddedPdfFonts | null> {
+    if (!this.cachedFontsPromise) {
+      this.cachedFontsPromise = (async () => {
+        try {
+          const [regular, bold] = await Promise.all([
+            this.fetchFontAsBase64('assets/fonts/NotoSans-Regular.ttf'),
+            this.fetchFontAsBase64('assets/fonts/NotoSans-Bold.ttf'),
+          ]);
+          return { regular, bold };
+        } catch {
+          return null;
+        }
+      })();
+    }
+    return this.cachedFontsPromise;
+  }
+
+  private async fetchFontAsBase64(url: string): Promise<string> {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`Font fetch failed (${response.status}): ${url}`);
+    }
+    const buffer = await response.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    const isTtf =
+      bytes.length >= 4 &&
+      ((bytes[0] === 0 && bytes[1] === 1 && bytes[2] === 0 && bytes[3] === 0) ||
+        (bytes[0] === 0x4f && bytes[1] === 0x54 && bytes[2] === 0x54 && bytes[3] === 0x4f));
+    if (!isTtf) {
+      throw new Error(`Invalid TTF/OTF font binary: ${url}`);
+    }
+    return this.uint8ArrayToBase64(bytes);
+  }
+
+  private uint8ArrayToBase64(bytes: Uint8Array): string {
+    const chunkSize = 8192;
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      const chunk = bytes.subarray(i, i + chunkSize);
+      binary += String.fromCharCode(...chunk);
+    }
+    return btoa(binary);
+  }
+
+  private applyPdfFont(doc: jsPDF, fonts: EmbeddedPdfFonts | null): string {
+    if (!fonts) {
+      doc.setFont('helvetica', 'normal');
+      return 'helvetica';
+    }
+    doc.addFileToVFS('NotoSans-Regular.ttf', fonts.regular);
+    doc.addFont('NotoSans-Regular.ttf', 'NotoSans', 'normal');
+    doc.addFileToVFS('NotoSans-Bold.ttf', fonts.bold);
+    doc.addFont('NotoSans-Bold.ttf', 'NotoSans', 'bold');
+    doc.setFont('NotoSans', 'normal');
+    return 'NotoSans';
   }
 
   private async tryLoadLogo(): Promise<HTMLImageElement | null> {
@@ -91,10 +165,12 @@ export class PdfExportService {
     meta: PdfExportMetadata | undefined,
     logoImg: HTMLImageElement | null,
     printedAt: string,
+    fontName: string,
   ): void {
     const emergencyId = meta?.emergencyId || protocol.emergencyId || protocol.id || 'Einsatz';
     const pageWidth = doc.internal.pageSize.getWidth();
     const margin = 14;
+    const tableMargin = { left: margin, right: margin, bottom: 18 };
 
     // Farben (RG+ Brand Identity)
     const primaryColor: [number, number, number] = [35, 83, 161]; // RG+ Royal Blue #2353a1
@@ -112,7 +188,7 @@ export class PdfExportService {
       doc.setFillColor(238, 244, 252);
       doc.roundedRect(margin, 10, 24, 24, 3, 3, 'F');
       doc.setTextColor(...primaryColor);
-      doc.setFont('helvetica', 'bold');
+      doc.setFont(fontName, 'bold');
       doc.setFontSize(14);
       doc.text('RG+', margin + 4, 24);
     }
@@ -120,23 +196,23 @@ export class PdfExportService {
     // Kopfzeilen-Titel & Systemname
     const titleX = margin + 30;
     doc.setTextColor(...darkSlate);
-    doc.setFont('helvetica', 'bold');
+    doc.setFont(fontName, 'bold');
     doc.setFontSize(18);
     doc.text('RescueGuide Leitstelle', titleX, 17);
 
-    doc.setFont('helvetica', 'normal');
+    doc.setFont(fontName, 'normal');
     doc.setFontSize(10);
     doc.setTextColor(...mutedColor);
     doc.text('Integriertes Notfall- & Dispositions-Einsatzprotokoll', titleX, 23);
 
     // Rechtsbündige Dokument-Kennung
     const rightX = pageWidth - margin;
-    doc.setFont('helvetica', 'bold');
+    doc.setFont(fontName, 'bold');
     doc.setFontSize(14);
     doc.setTextColor(...primaryColor);
     doc.text(`Einsatz #${emergencyId}`, rightX, 17, { align: 'right' });
 
-    doc.setFont('helvetica', 'normal');
+    doc.setFont(fontName, 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(...mutedColor);
     doc.text(`Exportiert: ${printedAt} Uhr`, rightX, 23, { align: 'right' });
@@ -186,10 +262,12 @@ export class PdfExportService {
       headStyles: {
         fillColor: primaryColor,
         textColor: 255,
+        font: fontName,
         fontStyle: 'bold',
         fontSize: 9,
       },
       styles: {
+        font: fontName,
         fontSize: 8.5,
         cellPadding: 2.6,
         textColor: darkSlate,
@@ -199,7 +277,7 @@ export class PdfExportService {
         0: { fontStyle: 'bold', cellWidth: 62 },
         1: { cellWidth: 'auto' },
       },
-      margin: { left: margin, right: margin },
+      margin: tableMargin,
     });
 
     startY = (doc as any).lastAutoTable.finalY + 6;
@@ -218,10 +296,12 @@ export class PdfExportService {
       headStyles: {
         fillColor: [71, 85, 105],
         textColor: 255,
+        font: fontName,
         fontStyle: 'bold',
         fontSize: 9,
       },
       styles: {
+        font: fontName,
         fontSize: 8.5,
         cellPadding: 2.6,
         textColor: darkSlate,
@@ -231,7 +311,7 @@ export class PdfExportService {
         0: { fontStyle: 'bold', cellWidth: 62 },
         1: { cellWidth: 'auto' },
       },
-      margin: { left: margin, right: margin },
+      margin: tableMargin,
     });
 
     startY = (doc as any).lastAutoTable.finalY + 6;
@@ -260,10 +340,12 @@ export class PdfExportService {
       headStyles: {
         fillColor: [71, 85, 105],
         textColor: 255,
+        font: fontName,
         fontStyle: 'bold',
         fontSize: 9,
       },
       styles: {
+        font: fontName,
         fontSize: 8.5,
         cellPadding: 2.6,
         textColor: darkSlate,
@@ -273,7 +355,7 @@ export class PdfExportService {
         0: { fontStyle: 'bold', cellWidth: 62 },
         1: { cellWidth: 'auto' },
       },
-      margin: { left: margin, right: margin },
+      margin: tableMargin,
     });
 
     startY = (doc as any).lastAutoTable.finalY + 6;
@@ -301,10 +383,12 @@ export class PdfExportService {
         headStyles: {
           fillColor: [71, 85, 105],
           textColor: 255,
+          font: fontName,
           fontStyle: 'bold',
           fontSize: 9,
         },
         styles: {
+          font: fontName,
           fontSize: 8.5,
           cellPadding: 2.6,
           textColor: darkSlate,
@@ -316,13 +400,26 @@ export class PdfExportService {
           2: { cellWidth: 30 },
           3: { cellWidth: 32 },
         },
-        margin: { left: margin, right: margin },
+        margin: tableMargin,
       });
 
       startY = (doc as any).lastAutoTable.finalY + 6;
     }
 
     // Sektion 5: Zeitstempel relevanter Ereignisse
+    let endTimelineRow: [string, string, string];
+    if (!meta?.endedAt && meta?.status === 'Aktiv') {
+      endTimelineRow = ['Einsatzstatus', 'Laufend', 'Einsatz zum Exportzeitpunkt noch aktiv'];
+    } else if (meta?.endedAt && meta?.isArchived) {
+      endTimelineRow = ['Einsatzbeendigung', formatTimestamp(meta.endedAt), 'Einsatz beendet & archiviert'];
+    } else if (meta?.endedAt) {
+      endTimelineRow = ['Einsatzbeendigung', formatTimestamp(meta.endedAt), 'Einsatz beendet'];
+    } else if (meta?.isArchived) {
+      endTimelineRow = ['Einsatzstatus', '–', 'Einsatz archiviert'];
+    } else {
+      endTimelineRow = ['Einsatzbeendigung', '–', 'Kein Endzeitpunkt dokumentiert'];
+    }
+
     const timelineBody = [
       ['Notrufeingang / Einsatzstart', formatTimestamp(meta?.startedAt), 'Eröffnung des Notfalls im System'],
       [
@@ -330,7 +427,7 @@ export class PdfExportService {
         `${protocol.date || '–'} ${protocol.time || '–'}`,
         'Primäre Erfassung der Einsatzdetails',
       ],
-      ['Einsatzbeendigung', formatTimestamp(meta?.endedAt), 'Videoanruf beendet / Einsatz archiviert'],
+      endTimelineRow,
       ['PDF-Protokollexport', `${printedAt} Uhr`, 'Offizielles Protokolldokument erzeugt'],
     ];
 
@@ -342,10 +439,12 @@ export class PdfExportService {
       headStyles: {
         fillColor: primaryColor,
         textColor: 255,
+        font: fontName,
         fontStyle: 'bold',
         fontSize: 9,
       },
       styles: {
+        font: fontName,
         fontSize: 8.5,
         cellPadding: 2.6,
         textColor: darkSlate,
@@ -356,11 +455,11 @@ export class PdfExportService {
         1: { cellWidth: 45 },
         2: { cellWidth: 'auto' },
       },
-      margin: { left: margin, right: margin },
+      margin: tableMargin,
     });
   }
 
-  private renderFooters(doc: jsPDF): void {
+  private renderFooters(doc: jsPDF, fontName: string): void {
     const pageWidth = doc.internal.pageSize.getWidth();
     const margin = 14;
     const rightX = pageWidth - margin;
@@ -373,7 +472,7 @@ export class PdfExportService {
       doc.setLineWidth(0.4);
       doc.line(margin, 285, pageWidth - margin, 285);
 
-      doc.setFont('helvetica', 'normal');
+      doc.setFont(fontName, 'normal');
       doc.setFontSize(7.5);
       doc.setTextColor(...mutedColor);
       doc.text(
